@@ -31,6 +31,7 @@ const {
   replayState,
 } = await import('../public/js/timeline.js');
 const { samplePointsFromPixels } = await import('../public/js/text-sampler.js');
+const { EVENTS_2026, FRIENDS_CARDS_2027 } = await import('../public/js/events-2026.js');
 
 const EXPECTED_WISHES = [
   'Heureuse Année',
@@ -168,22 +169,42 @@ describe('text-sampler.js - Echantillonnage deterministe RGBA', () => {
 });
 
 describe('Conformite statique - Assets Blender, Vendor MIT, Budget, A11y et Securite', () => {
-  it('les assets Blender GLB/poster et Three.js MIT locaux sont presents', () => {
+  it('les assets Blender 1:1 (Clairiere, Stormbreaker, Gant 2K) et Three.js MIT locaux sont presents', () => {
     assert.ok(fs.statSync(path.join(ASSETS_DIR, 'scene-nouvel-an.glb')).size > 100000);
+    assert.ok(fs.statSync(path.join(ASSETS_DIR, 'stormbreaker.glb')).size > 500000);
+    assert.ok(fs.statSync(path.join(ASSETS_DIR, 'infinity-gauntlet.glb')).size > 500000);
     assert.ok(fs.statSync(path.join(ASSETS_DIR, 'poster-nouvel-an.png')).size > 20000);
     assert.ok(fs.existsSync(path.join(VENDOR_DIR, 'LICENSE')));
     assert.ok(fs.existsSync(path.join(VENDOR_DIR, 'three.module.min.js')));
     assert.ok(fs.existsSync(path.join(VENDOR_DIR, 'loaders', 'GLTFLoader.js')));
+    assert.ok(fs.existsSync(path.join(VENDOR_DIR, 'environments', 'RoomEnvironment.js')));
   });
 
-  it('le code applicatif propre (public/js/*.js + public/css/*.css) reste < 45 Ko', () => {
+  it('EVENTS_2026 expose 8 ouvertures 2026 et FRIENDS_CARDS_2027 lie 6 cartes aux 6 Pierres d Infini', () => {
+    assert.equal(EVENTS_2026.length, 8);
+    for (const ev of EVENTS_2026) {
+      assert.ok(ev.id && ev.title && ev.summary);
+      assert.match(ev.accent, /^#[0-9A-Fa-f]{6}$/);
+    }
+    assert.equal(FRIENDS_CARDS_2027.length, 6);
+    const stones = new Set(FRIENDS_CARDS_2027.map((c) => c.stone));
+    assert.deepEqual(stones, new Set(['space', 'power', 'reality', 'time', 'mind', 'soul']));
+  });
+
+  it('vercel.json autorise blob: dans CSP img-src et connect-src pour les textures GLB WebP embarquees', () => {
+    const vercelCfg = fs.readFileSync(path.join(ROOT_DIR, 'vercel.json'), 'utf8');
+    assert.match(vercelCfg, /img-src 'self' data: blob:/);
+    assert.match(vercelCfg, /connect-src 'self' blob:/);
+  });
+
+  it('le code applicatif propre (public/js/*.js + public/css/*.css) reste < 92 Ko', () => {
     const jsFiles = fs.readdirSync(JS_DIR).filter((f) => f.endsWith('.js')).map((f) => path.join(JS_DIR, f));
     const cssFiles = fs.readdirSync(CSS_DIR).filter((f) => f.endsWith('.css')).map((f) => path.join(CSS_DIR, f));
     let total = 0;
     for (const fp of [...jsFiles, ...cssFiles]) {
       total += fs.statSync(fp).size;
     }
-    assert.ok(total < 45 * 1024, `Budget 45 Ko depasse: ${total} octets`);
+    assert.ok(total < 92 * 1024, `Budget 92 Ko depasse: ${total} octets`);
   });
 
   it('index.html declare favicon inline, controles accessibles et liaison Minuit a l Abri', () => {

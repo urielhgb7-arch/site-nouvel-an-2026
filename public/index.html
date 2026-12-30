@@ -3,9 +3,9 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Bonne Année 2027</title>
-    <meta name="description" content="Scène 3D interactive du Nouvel An 2027 : clairière hivernale illuminée, sapins enneigés, fissure spatio-temporelle, chute du 7 et bouquet final." />
-    <meta name="theme-color" content="#060B18" />
+    <title>Bonne Année 2027 · L'Odyssée du Bifröst & Snap</title>
+    <meta name="description" content="Expérience 3D interactive Nouvel An 2027 : Stormbreaker, Pont Arc-en-Ciel du Bifröst, cylindre 360 des événements marquants de 2026, Gant de l'Infini et Snap vers 2027." />
+    <meta name="theme-color" content="#040711" />
     <meta name="referrer" content="no-referrer" />
     <link rel="icon" href="data:," />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -16,13 +16,22 @@
   <body>
     <img class="poster-bg" src="/assets/poster-nouvel-an.png" alt="" aria-hidden="true" />
     <canvas id="scene-3d" aria-hidden="true"></canvas>
-    <canvas id="vfx-canvas" role="img" aria-label="Animation 3D du Nouvel An 2027 : rassemblement sous les sapins enneigés, fissure lumineuse, vœux en feux d'artifice, chute du 7 pour former 2027 et bouquet final."></canvas>
+    <canvas id="vfx-canvas" role="img" aria-label="Expérience 3D Nouvel An 2027 : Stormbreaker, Pont Arc-en-Ciel du Bifröst, galerie cylindrique 360 des événements marquants de 2026, Gant de l'Infini et Snap."></canvas>
 
+    <div id="snap-flash" class="snap-flash" aria-hidden="true"></div>
     <div id="live-announcer" class="sr" aria-live="polite"></div>
 
-    <header class="top-badge" aria-hidden="true">
-      <span class="dot"></span>
-      <span id="stage-label">2026 · Le rassemblement</span>
+    <header class="top-bar" aria-label="Chapitres de l'expérience">
+      <div class="top-badge">
+        <span class="dot"></span>
+        <span id="stage-label">1 · L'Appel de Stormbreaker</span>
+      </div>
+      <div class="phase-pills" role="group" aria-label="Accès direct aux actes">
+        <button type="button" class="pill-btn is-active" data-phase="CHALET_AXE">1 · Stormbreaker</button>
+        <button type="button" class="pill-btn" data-phase="BIFROST_GALLERY">2 · Pont Bifröst 360°</button>
+        <button type="button" class="pill-btn" data-phase="AURORA_GAUNTLET">3 · Aurore &amp; Gant</button>
+        <button type="button" class="pill-btn" data-phase="SNAP_WHITE">4 · Cartes Amis</button>
+      </div>
     </header>
 
     <main class="r-hero" aria-label="Vœux du Nouvel An 2027">
@@ -31,10 +40,47 @@
       <p class="r-txt">Santé, paix, réussite... et surtout de l'argent.</p>
     </main>
 
-    <aside id="epilogue-card" class="epilogue-card" aria-label="Message final 2027">
-      <p class="ep-wish">Santé, paix, joie, réussite... et surtout de l'argent.</p>
-      <p class="ep-hint">Touchez le ciel pour lancer une salve</p>
+    <!-- Invite contextuelle discrete selon l'acte -->
+    <aside id="prompt-banner" class="prompt-banner">
+      <p id="prompt-text" class="ep-wish">Stormbreaker vibre dans la neige : cliquez sur la hache pour appeler le Bifröst.</p>
+      <button id="action-cta" type="button" class="cta-btn">Saisir Stormbreaker ⚡</button>
     </aside>
+
+    <!-- Modale d'ouverture agrandie quand on traverse un portail "Evenement Marquant 2026" dans le cylindre -->
+    <section id="event-modal" class="portal-modal" hidden aria-label="Événement marquant de 2026">
+      <div class="portal-card">
+        <p id="ev-badge" class="portal-badge">2026</p>
+        <h2 id="ev-title" class="portal-title">Événement</h2>
+        <p id="ev-date" class="portal-date"></p>
+        <p id="ev-summary" class="portal-summary"></p>
+        <div class="portal-actions">
+          <button id="ev-close" type="button" class="btn">← Revenir sur le Pont Arc-en-Ciel</button>
+          <button id="ev-next-act" type="button" class="cta-btn">Atterrir sous l'Aurore 2027 →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Sanctuaire apres la Faille Blanche du Snap : Cartes Cadeaux Amis + Amplification par une Pierre d'Infini -->
+    <section id="friends-sanctuary" class="sanctuary" hidden aria-label="Cartes de vœux 2027 amplifiées par les Pierres d'Infini">
+      <div class="sanctuary-head">
+        <p class="sanc-kicker">FAILLE OUVERTE · BONNE ANNÉE 2027</p>
+        <h2 class="sanc-title">Choisis une carte : la Pierre d'Infini l'agrandit</h2>
+      </div>
+      <div id="cards-grid" class="cards-grid"></div>
+    </section>
+
+    <!-- Carte Ami agrandie par le rayon d'une Pierre d'Infini -->
+    <section id="friend-zoom" class="portal-modal" hidden aria-label="Carte cadeau agrandie">
+      <div id="zoom-card-box" class="portal-card zoom-stone-card">
+        <p id="zc-stone" class="portal-badge"></p>
+        <h2 id="zc-title" class="portal-title"></h2>
+        <p id="zc-recipient" class="portal-date"></p>
+        <p id="zc-message" class="portal-summary"></p>
+        <div class="portal-actions">
+          <button id="zc-close" type="button" class="btn">Refermer la Pierre</button>
+        </div>
+      </div>
+    </section>
 
     <nav class="hud" aria-label="Contrôles de la scène">
       <button id="snow-toggle" type="button" class="btn" aria-pressed="true">Neige : ON</button>

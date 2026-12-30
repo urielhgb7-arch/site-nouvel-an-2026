@@ -1,20 +1,32 @@
-# Site Nouvel An 2026 → 2027 (Scène 3D Blender + Three.js + VFX)
+# Site Nouvel An 2026 -> 2027 : L'Odyssée du Bifröst & Snap 3D
 
-Site compagnon de **Minuit à l'Abri** (`https://minuit-a-labri.vercel.app/`), déclenché automatiquement par redirection à minuit pile le **1er janvier 2027 (00:00:00 heure locale)**.
+Site compagnon de **Minuit à l'Abri** (`https://minuit-a-labri.vercel.app/`), conçu pour le passage au **1er janvier 2027 à 00:00:00**.
 
-## Scénario en 5 actes & Direction Artistique (`60 / 28 / 9 / 3`)
-- **Actifs 3D sculptés sous Blender 5.3.0** (`blender/*.py` → `blender/scene-nouvel-an-2027.blend`, `public/assets/scene-nouvel-an.glb` et `public/assets/poster-nouvel-an.png`) :
-  - Clairière enneigée, **pavillon illuminé** d'accueil (guirlandes or & rubis, brasero chaleureux), **12 sapins sculptés**, cadeaux, **11 personnages hivernaux sculptés** (manteaux, écharpes, bonnets à pompon, lanterne), chiffres 3D séparés `2`, `0`, `2`, `6`, `7`.
-- **Palette** : 60 % bleu nuit profond (`#060B18`), 28 % blanc givré (`#F4F7FC`), 9 % vert sapin (`#144A39`/`#2A7F62`), 3 % rouge rubis (`#D93848`/`#F0525E`) + accents champagne (`#F5CF76`).
-- **Actes** :
-  1. `S1_GATHERING` : rassemblement autour du pavillon illuminé sous `2026`.
-  2. `S2_RIFT_WISHES` : fissure lumineuse dans l'espace-temps, lanternes célestes, éclats/cadeaux et **7 vœux** en feux d'artifice (*Heureuse Année, Paix, Santé, Amour, Joie, Espoir, Réussite*).
-  3. `S3_DROP_SEVEN` : le `6` 3D s'efface tandis que le `7` 3D tombe du ciel pour former `2027`.
-  4. `S4_GRAND_FINALE` : dernière grosse boule de feu d'artifice et flash chaud maîtrisé (coupé sous `prefers-reduced-motion`).
-  5. `S5_EPILOGUE` : `Heureuse Année` en étincelles scintillantes au-dessus de `2027`, carte finale, clics/taps dans le ciel, `Neige : ON/OFF`, `Rejouer` et retour `Minuit à l'Abri`.
+## Parcours Interactif en 4 Actes (Blender 5.3 + Three.js 0.174 HDR)
 
-## Technique, Sécurité & Licences
-- **Zéro CDN JS tiers** : Three.js `0.174.0` (**MIT**, `public/vendor/three/LICENSE`) auto-hébergé avec imports relatifs réécrits pour garder une CSP stricte (`script-src 'self'`).
-- **En-têtes Vercel** (`vercel.json`) : `nosniff`, `DENY`, `no-referrer`, `CSP`, `Permissions-Policy`, `Strict-Transport-Security`, `Cross-Origin-Opener-Policy`.
-- **Tests BDD/TDD** : `node --test tests/storyboard.test.mjs` (`14/14` PASS).
-- **Reconstruire la scène Blender** : `"C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" --background --python blender/build_scene.py`.
+1. **Acte 1 · L'Appel de Stormbreaker (`CHALET_AXE` -> `SUMMON_WALK`)** :
+   - Clairière enneigée, pavillon illuminé, 12 sapins et personnages rassemblés (`public/assets/scene-nouvel-an.glb`).
+   - **Stormbreaker 2K HDR** (`public/assets/stormbreaker.glb`, reconstruit 1:1 en 3D volumétrique sous Blender 5.3 avec métal Uru, runes Bifröst émissives et manche Groot) est planté dans la neige.
+   - Cliquer sur Stormbreaker déclenche l'approche caméra, l'élévation de la hache et la chute verticale du faisceau prismatique du Bifröst.
+2. **Acte 2 · Pont Arc-en-Ciel & Galerie Cylindrique 360° de 2026 (`BIFROST_GALLERY` / `PORTAL_DIVE`)** :
+   - **Pont Arc-en-Ciel cristallin** horizontal sous la silhouette de l'observateur central.
+   - **Lignes de lumière parallèles du Bifröst** (style *Thor: Ragnarok* : émeraude, cyan électrique, blanc chaud, or ambré, magenta sur cosmos étoilé).
+   - **8 ouvertures dimensionnelles incurvées à 360°** retraçant les événements marquants de 2026 : rotation fluide à la souris, au doigt ou à la molette, et plongée interactive au clic sur chaque ouverture.
+3. **Acte 3 · Aurore Boréale, Sceau Asgardien & Gant de l'Infini 2K HDR (`AURORA_GAUNTLET`)** :
+   - Atterrissage sur le **sceau géométrique du Bifröst** gravé dans la neige sous une **Aurore Boréale GLSL** ondulante, avec Stormbreaker replanté à proximité.
+   - **Gant de l'Infini 2K HDR** (`public/assets/infinity-gauntlet.glb`, bronze ciselé + `RoomEnvironment` PMREM + **6 cabochons 3D facettés** alignés au millimètre sur les 6 Pierres d'Infini).
+4. **Acte 4 · Le Snap, la Faille Blanche 3D & les Cartes Cadeaux Amis (`SNAP_WHITE`)** :
+   - Claquer des doigts déclenche l'onde énergétique des 6 Pierres, un flash blanc maîtrisé (désactivé sous `prefers-reduced-motion`), l'ouverture d'une **faille blanche 3D** dans le ciel et la grille de **6 cartes cadeaux pour les proches**.
+   - Chaque carte active la **Pierre d'Infini** correspondante sur le Gant 3D pour amplifier et agrandir le vœu à l'écran, accompagnée d'effets sonores Web Audio procéduraux légers.
+
+## Technique, Sécurité & Tests
+
+- **Zéro CDN JS externe** : Three.js `0.174.0` (**MIT**, `public/vendor/three/LICENSE`, `GLTFLoader.js`, `RoomEnvironment.js`) servi localement.
+- **CSP & En-têtes Vercel** (`vercel.json`) : `script-src 'self'`, `img-src 'self' data: blob:`, `connect-src 'self' blob:`, `nosniff`, `DENY`, `HSTS`, `COOP`.
+- **Tests BDD/TDD & Audit Zen** :
+  - `node --test tests/storyboard.test.mjs` (`16/16` PASS).
+  - `node C:/Users/uriel/.claude/vouh-surgeon.mjs --security` (`0` alerte).
+- **Pipeline Blender 1:1** :
+  1. `python blender/extract_concept_textures.py`
+  2. `python blender/generate_1to1_meshes.py`
+  3. `"C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" --background --python blender/build_1to1_blender.py`

@@ -7,5 +7,7 @@ Thumbs.db
 blender/*.blend
 blender/*.blend1
 blender/renders/
+blender/textures/
+blender/generated_1to1/
 __pycache__/
 *.pyc

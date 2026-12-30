@@ -1,22 +1,52 @@
 /**
  * @file fireworks.js
- * @brief Orchestrateur principal Nouvel An 2027 (Blender 3D/Three.js + VFX 2D + accessibilite).
+ * @brief Controleur principal de l'Odyssee 2027 : Stormbreaker -> Pont Bifrost 360 -> Snap Gant -> Cartes Amis & Web Audio.
  */
 
-import { createPlaybackState, getStageForTime, toggleSnow, replayState } from './timeline.js';
-import { createScene3D } from './scene-3d.js';
+import { createPlaybackState, toggleSnow, replayState } from './timeline.js';
+import { createBifrostWorld } from './bifrost-world.js';
 import { createSkyVfx } from './sky-vfx.js';
+import { FRIENDS_CARDS_2027 } from './events-2026.js';
 
-const STAGE_LABELS = Object.freeze({
-  S1_GATHERING: 'Clairière hivernale illuminée : le rassemblement attend minuit sous 2026.',
-  S2_RIFT_WISHES: 'Une fissure lumineuse s ouvre dans le ciel et libère les vœux.',
-  S3_DROP_SEVEN: 'Le 6 s efface et le 7 tombe du ciel pour former 2027.',
-  S4_GRAND_FINALE: 'Bouquet final dans le ciel.',
-  S5_EPILOGUE: 'Heureuse Année 2027.',
-});
+let audioCtx = null;
 
 /**
- * @brief Demarre la scene 3D Blender et la surcouche VFX en boucle rAF unique.
+ * @brief Synthetiseur Web Audio leger (< 1 Ko, zero MP3 requis) pour l'impact Bifrost, le Snap et les Pierres.
+ * @param {'summon'|'portal'|'snap'|'stone'} kind Effet sonore.
+ * @return {void}
+ */
+function playCosmicSfx(kind) {
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx) return;
+  if (!audioCtx) audioCtx = new Ctx();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  const now = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+
+  if (kind === 'snap') {
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(1450, now);
+    osc.frequency.exponentialRampToValueAtTime(90, now + 0.18);
+    gain.gain.setValueAtTime(0.28, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+    osc.start(now);
+    osc.stop(now + 0.23);
+    return;
+  }
+  osc.type = kind === 'summon' ? 'sawtooth' : 'sine';
+  osc.frequency.setValueAtTime(kind === 'summon' ? 72 : 340, now);
+  osc.frequency.exponentialRampToValueAtTime(kind === 'summon' ? 280 : 680, now + 0.42);
+  gain.gain.setValueAtTime(0.12, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+  osc.start(now);
+  osc.stop(now + 0.46);
+}
+
+/**
+ * @brief Demarre l'experience interactive Nouvel An 2027 en boucle rAF unique.
  * @return {void}
  */
 export function startNewYearShow() {
@@ -25,146 +55,225 @@ export function startNewYearShow() {
   const snowBtn = document.getElementById('snow-toggle');
   const replayBtn = document.getElementById('replay-btn');
   const announcer = document.getElementById('live-announcer');
-  const wishCard = document.getElementById('epilogue-card');
-  const statusBadge = document.getElementById('stage-label');
+  const stageLabel = document.getElementById('stage-label');
+  const promptBanner = document.getElementById('prompt-banner');
+  const promptText = document.getElementById('prompt-text');
+  const actionCta = document.getElementById('action-cta');
+  const snapFlash = document.getElementById('snap-flash');
+  const sanctuary = document.getElementById('friends-sanctuary');
+  const cardsGrid = document.getElementById('cards-grid');
+  const eventModal = document.getElementById('event-modal');
+  const friendZoom = document.getElementById('friend-zoom');
+  const pillBtns = Array.from(document.querySelectorAll('.pill-btn'));
   const mqReduced = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   let pb = createPlaybackState({ snowEnabled: true, reducedMotion: mqReduced.matches });
-  let lastStage = '';
-  let lastTs = performance.now();
   let clockSec = 0;
+  let lastTs = performance.now();
   let rafId = 0;
-  let usingFallback = false;
 
-  const updateSnowUi = () => {
-    if (!snowBtn) return;
-    snowBtn.setAttribute('aria-pressed', String(pb.snowEnabled));
-    snowBtn.textContent = pb.snowEnabled ? 'Neige : ON' : 'Neige : OFF';
-  };
+  const vfx = createSkyVfx(vfxCanvas);
 
-  const announceStage = (stage) => {
-    if (stage === lastStage) return;
-    lastStage = stage;
-    const msg = STAGE_LABELS[stage] || '';
-    if (announcer) announcer.textContent = msg;
-    if (statusBadge) {
-      const shortNames = {
-        S1_GATHERING: '2026 · Le rassemblement',
-        S2_RIFT_WISHES: 'Fissure & vœux',
-        S3_DROP_SEVEN: 'Chute du 7 → 2027',
-        S4_GRAND_FINALE: 'Bouquet final',
-        S5_EPILOGUE: 'Heureuse Année 2027',
-      };
-      statusBadge.textContent = shortNames[stage] || '';
+  const syncPhaseUi = (phase) => {
+    for (const b of pillBtns) {
+      b.classList.toggle('is-active', b.dataset.phase === phase || (phase === 'SUMMON_WALK' && b.dataset.phase === 'CHALET_AXE'));
     }
-    if (wishCard) {
-      wishCard.classList.toggle('is-visible', stage === 'S5_EPILOGUE');
+    if (sanctuary) sanctuary.hidden = phase !== 'SNAP_WHITE';
+    if (promptBanner) promptBanner.hidden = phase === 'SNAP_WHITE' || phase === 'PORTAL_DIVE';
+
+    const copy = {
+      CHALET_AXE: ['1 · L\'Appel de Stormbreaker', 'Stormbreaker est planté dans la neige : cliquez dessus pour appeler le Bifröst.', 'Saisir Stormbreaker ⚡'],
+      SUMMON_WALK: ['1 · Faisceau du Bifröst', 'Le Bifröst descend verticalement du ciel...', 'Traversée...'],
+      BIFROST_GALLERY: ['2 · Pont Arc-en-Ciel & Cylindre 2026', 'Glissez pour tourner à 360° autour du pont et cliquez sur une ouverture 2026 pour y entrer.', 'Atterrir en 2027 →'],
+      PORTAL_DIVE: ['2 · Ouverture 2026', 'Exploration d\'un événement marquant de 2026.', 'Continuer'],
+      AURORA_GAUNTLET: ['3 · Aurore Boréale & Gant de l\'Infini', 'Faites tourner le Gant 2K HDR ou claquez des doigts pour ouvrir la faille de 2027 !', 'Claquer des doigts (SNAP) 🫰'],
+      SNAP_WHITE: ['4 · Sanctuaire 2027 & Cartes Amis', 'Choisissez une carte pour l\'agrandir avec une Pierre d\'Infini.', 'Revoir le Gant'],
+    };
+    const [lbl, txt, cta] = copy[phase] || copy.CHALET_AXE;
+    if (stageLabel) stageLabel.textContent = lbl;
+    if (promptText) promptText.textContent = txt;
+    if (actionCta) actionCta.textContent = cta;
+    if (announcer) announcer.textContent = `${lbl}. ${txt}`;
+
+    if (phase === 'SNAP_WHITE' && snapFlash && !pb.reducedMotion) {
+      snapFlash.classList.add('is-blinding');
+      window.setTimeout(() => snapFlash.classList.remove('is-blinding'), 420);
+      vfx.burstAt(window.innerWidth * 0.5, window.innerHeight * 0.25);
     }
   };
 
-  const markFallback = () => {
-    if (usingFallback) return;
-    usingFallback = true;
-    document.documentElement.classList.add('webgl-fallback');
+  const openEventModal = (ev) => {
+    playCosmicSfx('portal');
+    if (!eventModal) return;
+    document.getElementById('ev-badge').textContent = ev.badge;
+    document.getElementById('ev-title').textContent = ev.title;
+    document.getElementById('ev-date').textContent = ev.date;
+    document.getElementById('ev-summary').textContent = ev.summary;
+    eventModal.hidden = false;
   };
 
-  const vfx = createSkyVfx(vfxCanvas, {
-    onImpact: (amount) => {
-      if (scene3d) scene3d.triggerShake(amount);
-    },
-  });
-
-  const scene3d = mqReduced.matches
+  const world = mqReduced.matches
     ? null
-    : createScene3D(
-      glCanvas,
-      () => {
-        document.documentElement.classList.add('scene-ready');
-      },
-      () => {
-        markFallback();
-      },
-    );
+    : createBifrostWorld(glCanvas, {
+      onReady: () => document.documentElement.classList.add('scene-ready'),
+      onError: () => document.documentElement.classList.add('webgl-fallback'),
+      onOpenEvent: openEventModal,
+      onPhaseChange: syncPhaseUi,
+    });
 
-  if (mqReduced.matches || !scene3d) {
-    markFallback();
+  if (!world) document.documentElement.classList.add('webgl-fallback');
+
+  // Construction DOM securisee via createElement et textContent des 6 Cartes Cadeaux Amis liees aux 6 Pierres
+  if (cardsGrid) {
+    for (const card of FRIENDS_CARDS_2027) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'friend-card';
+      const st = document.createElement('span');
+      st.className = 'fc-stone';
+      st.style.color = card.stoneColor;
+      st.textContent = `◆ ${card.stoneName}`;
+      const ti = document.createElement('span');
+      ti.className = 'fc-title';
+      ti.textContent = card.title;
+      const rc = document.createElement('span');
+      rc.className = 'fc-rec';
+      rc.textContent = `Pour : ${card.recipient}`;
+      btn.append(st, ti, rc);
+
+      btn.addEventListener('click', () => {
+        playCosmicSfx('stone');
+        if (world) world.highlightStone(card.stone);
+        document.getElementById('zc-stone').textContent = `◆ Amplifié par la ${card.stoneName}`;
+        document.getElementById('zc-stone').style.color = card.stoneColor;
+        document.getElementById('zc-title').textContent = card.title;
+        document.getElementById('zc-recipient').textContent = `Dédié à : ${card.recipient}`;
+        document.getElementById('zc-message').textContent = card.message;
+        const box = document.getElementById('zoom-card-box');
+        if (box) box.style.borderColor = card.stoneColor;
+        if (friendZoom) friendZoom.hidden = false;
+      });
+      cardsGrid.appendChild(btn);
+    }
   }
 
-  const handleResize = () => {
-    const w = window.innerWidth;
-    const h = window.innerHeight;
-    if (scene3d) scene3d.resize(w, h);
-    vfx.resize(w, h);
-  };
-
-  const handlePointerMove = (ev) => {
-    const nx = (ev.clientX / Math.max(1, window.innerWidth)) * 2 - 1;
-    const ny = (ev.clientY / Math.max(1, window.innerHeight)) * 2 - 1;
-    if (scene3d) scene3d.setPointer(nx, ny);
-    vfx.setPointer(ev.clientX, ev.clientY);
-  };
-
-  const handleSkyClick = (ev) => {
-    if (pb.reducedMotion) return;
-    vfx.burstAt(ev.clientX, ev.clientY);
-    if (scene3d) scene3d.triggerShake(0.14);
-  };
-
-  const handleReplay = () => {
-    pb = replayState(pb);
-    vfx.reset();
-    lastStage = '';
-    announceStage(pb.stage);
-  };
-
-  const handleSnowToggle = () => {
-    pb = toggleSnow(pb);
-    updateSnowUi();
-  };
-
-  if (snowBtn) snowBtn.addEventListener('click', handleSnowToggle);
-  if (replayBtn) replayBtn.addEventListener('click', handleReplay);
-  if (vfxCanvas) vfxCanvas.addEventListener('pointerdown', handleSkyClick);
-  window.addEventListener('pointermove', handlePointerMove, { passive: true });
-  window.addEventListener('resize', handleResize, { passive: true });
-
-  mqReduced.addEventListener('change', (ev) => {
-    pb = { ...pb, reducedMotion: ev.matches };
-    if (ev.matches) {
-      pb = createPlaybackState({ snowEnabled: pb.snowEnabled, reducedMotion: true });
-      markFallback();
-    } else if (usingFallback && scene3d) {
-      usingFallback = false;
-      document.documentElement.classList.remove('webgl-fallback');
-    }
-    announceStage(pb.stage);
+  document.getElementById('ev-close')?.addEventListener('click', () => {
+    if (eventModal) eventModal.hidden = true;
+    world?.exitPortalDive();
+    syncPhaseUi('BIFROST_GALLERY');
   });
 
-  updateSnowUi();
-  announceStage(pb.stage);
+  document.getElementById('ev-next-act')?.addEventListener('click', () => {
+    if (eventModal) eventModal.hidden = true;
+    world?.setPhase('AURORA_GAUNTLET');
+  });
+
+  document.getElementById('zc-close')?.addEventListener('click', () => {
+    if (friendZoom) friendZoom.hidden = true;
+    world?.highlightStone(null);
+  });
+
+  actionCta?.addEventListener('click', () => {
+    if (!world) return;
+    const ph = world.getPhase();
+    if (ph === 'CHALET_AXE') {
+      playCosmicSfx('summon');
+      world.setPhase('SUMMON_WALK');
+    } else if (ph === 'BIFROST_GALLERY') {
+      world.setPhase('AURORA_GAUNTLET');
+    } else if (ph === 'AURORA_GAUNTLET') {
+      playCosmicSfx('snap');
+      world.triggerSnap();
+    } else if (ph === 'SNAP_WHITE') {
+      world.setPhase('AURORA_GAUNTLET');
+    }
+  });
+
+  for (const b of pillBtns) {
+    b.addEventListener('click', () => {
+      if (eventModal) eventModal.hidden = true;
+      if (friendZoom) friendZoom.hidden = true;
+      world?.setPhase(b.dataset.phase);
+    });
+  }
+
+  // Rotation cylindrique 360 fluide (drag souris/tactile + molette) & clic raycasting sur les ouvertures
+  let dragging = false;
+  let downX = 0, downY = 0, lastX = 0, lastY = 0, movedDist = 0;
+
+  glCanvas?.addEventListener('pointerdown', (ev) => {
+    dragging = true;
+    downX = lastX = ev.clientX;
+    downY = lastY = ev.clientY;
+    movedDist = 0;
+  });
+
+  window.addEventListener('pointermove', (ev) => {
+    vfx.setPointer(ev.clientX, ev.clientY);
+    if (!world) return;
+    if (dragging) {
+      const dx = ev.clientX - lastX;
+      const dy = ev.clientY - lastY;
+      lastX = ev.clientX;
+      lastY = ev.clientY;
+      movedDist += Math.hypot(dx, dy);
+      world.rotateView(dx, dy);
+    } else {
+      world.pickAt(ev.clientX, ev.clientY, false);
+    }
+  }, { passive: true });
+
+  window.addEventListener('pointerup', (ev) => {
+    if (!dragging) return;
+    dragging = false;
+    if (movedDist < 7 && world) {
+      const handled = world.pickAt(ev.clientX, ev.clientY, true);
+      if (handled) playCosmicSfx(world.getPhase() === 'SUMMON_WALK' ? 'summon' : 'portal');
+      else if (!pb.reducedMotion) vfx.burstAt(ev.clientX, ev.clientY);
+    }
+  });
+
+  window.addEventListener('wheel', (ev) => {
+    if (!world) return;
+    if (Math.abs(ev.deltaX) > Math.abs(ev.deltaY)) world.rotateView(-ev.deltaX * 0.6, 0);
+    else {
+      world.rotateView(-ev.deltaY * 0.42, 0);
+      world.advanceBridge(-ev.deltaY * 0.15);
+    }
+  }, { passive: true });
+
+  snowBtn?.addEventListener('click', () => {
+    pb = toggleSnow(pb);
+    snowBtn.setAttribute('aria-pressed', String(pb.snowEnabled));
+    snowBtn.textContent = pb.snowEnabled ? 'Neige : ON' : 'Neige : OFF';
+  });
+
+  replayBtn?.addEventListener('click', () => {
+    pb = replayState(pb);
+    vfx.reset();
+    if (eventModal) eventModal.hidden = true;
+    if (friendZoom) friendZoom.hidden = true;
+    world?.setPhase('CHALET_AXE');
+  });
+
+  window.addEventListener('resize', () => {
+    world?.resize(window.innerWidth, window.innerHeight);
+    vfx.resize(window.innerWidth, window.innerHeight);
+  }, { passive: true });
+
+  syncPhaseUi(world ? world.getPhase() : 'SNAP_WHITE');
 
   const tick = (now) => {
     const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
     lastTs = now;
     clockSec += dt;
-
-    if (!pb.reducedMotion) {
-      pb.elapsedMs += dt * 1000;
-      pb.stage = getStageForTime(pb.elapsedMs);
-      announceStage(pb.stage);
-    }
-
-    if (scene3d && !usingFallback) scene3d.update(dt, pb, clockSec);
-    vfx.update(dt, pb, clockSec);
+    if (world) world.update(dt, clockSec);
+    const ph = world ? world.getPhase() : 'SNAP_WHITE';
+    const inCosmicTunnel = ph === 'BIFROST_GALLERY' || ph === 'PORTAL_DIVE';
+    vfx.update(dt, inCosmicTunnel ? { ...pb, snowEnabled: false } : pb, clockSec);
     rafId = window.requestAnimationFrame(tick);
   };
-
   rafId = window.requestAnimationFrame(tick);
-
-  window.addEventListener('pagehide', () => {
-    if (rafId) window.cancelAnimationFrame(rafId);
-    if (scene3d) scene3d.dispose();
-  }, { once: true });
 }
 
 startNewYearShow();
