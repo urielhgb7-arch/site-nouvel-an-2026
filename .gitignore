@@ -4,3 +4,8 @@ Thumbs.db
 .env
 .env.*
 *.log
+blender/*.blend
+blender/*.blend1
+blender/renders/
+__pycache__/
+*.pyc

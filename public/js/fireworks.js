@@ -1,163 +1,170 @@
 /**
  * @file fireworks.js
- * @brief Moteur leger de feux d'artifice 2D pour le passage au 1er janvier 2027.
+ * @brief Orchestrateur principal Nouvel An 2027 (Blender 3D/Three.js + VFX 2D + accessibilite).
  */
 
-const PALETTE = ['#FFE29A', '#F3BE5B', '#F47E87', '#9AD0FF', '#FFFFFF', '#C6A8FF'];
+import { createPlaybackState, getStageForTime, toggleSnow, replayState } from './timeline.js';
+import { createScene3D } from './scene-3d.js';
+import { createSkyVfx } from './sky-vfx.js';
+
+const STAGE_LABELS = Object.freeze({
+  S1_GATHERING: 'Clairière hivernale illuminée : le rassemblement attend minuit sous 2026.',
+  S2_RIFT_WISHES: 'Une fissure lumineuse s ouvre dans le ciel et libère les vœux.',
+  S3_DROP_SEVEN: 'Le 6 s efface et le 7 tombe du ciel pour former 2027.',
+  S4_GRAND_FINALE: 'Bouquet final dans le ciel.',
+  S5_EPILOGUE: 'Heureuse Année 2027.',
+});
 
 /**
- * @brief Demarre les explosions de feux d'artifice sur le canvas plein ecran.
- * @param {HTMLCanvasElement|null} canvas Element canvas cible.
+ * @brief Demarre la scene 3D Blender et la surcouche VFX en boucle rAF unique.
  * @return {void}
  */
-function startFireworks(canvas) {
-  if (!canvas) return;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return;
+export function startNewYearShow() {
+  const glCanvas = document.getElementById('scene-3d');
+  const vfxCanvas = document.getElementById('vfx-canvas');
+  const snowBtn = document.getElementById('snow-toggle');
+  const replayBtn = document.getElementById('replay-btn');
+  const announcer = document.getElementById('live-announcer');
+  const wishCard = document.getElementById('epilogue-card');
+  const statusBadge = document.getElementById('stage-label');
+  const mqReduced = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let width = 0;
-  let height = 0;
-  let dpr = 1;
-  /** @type {Array<{ x: number, y: number, vx: number, vy: number, color: string, life: number, maxLife: number, r: number }>} */
-  const sparks = [];
-  /** @type {Array<{ x: number, y: number, vy: number, targetY: number, color: string }>} */
-  const rockets = [];
+  let pb = createPlaybackState({ snowEnabled: true, reducedMotion: mqReduced.matches });
+  let lastStage = '';
+  let lastTs = performance.now();
+  let clockSec = 0;
+  let rafId = 0;
+  let usingFallback = false;
 
-  const resize = () => {
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
-    width = window.innerWidth;
-    height = window.innerHeight;
-    canvas.width = Math.max(1, Math.floor(width * dpr));
-    canvas.height = Math.max(1, Math.floor(height * dpr));
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const updateSnowUi = () => {
+    if (!snowBtn) return;
+    snowBtn.setAttribute('aria-pressed', String(pb.snowEnabled));
+    snowBtn.textContent = pb.snowEnabled ? 'Neige : ON' : 'Neige : OFF';
   };
 
-  /**
-   * @brief Declenche une explosion circulaire d'etincelles a la position donnee.
-   * @param {number} x Position X en pixels.
-   * @param {number} y Position Y en pixels.
-   * @param {string} color Couleur dominante.
-   * @return {void}
-   */
-  const burst = (x, y, color) => {
-    const count = width < 600 ? 44 : 78;
-    for (let i = 0; i < count; i += 1) {
-      if (sparks.length > 650) sparks.shift();
-      const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.16;
-      const speed = 60 + Math.random() * (width < 600 ? 150 : 230);
-      sparks.push({
-        x,
-        y,
-        vx: Math.cos(angle) * speed,
-        vy: Math.sin(angle) * speed,
-        color: i % 5 === 0 ? '#FFFFFF' : color,
-        life: 0,
-        maxLife: 1.05 + Math.random() * 0.85,
-        r: 1.5 + Math.random() * 2.1,
-      });
+  const announceStage = (stage) => {
+    if (stage === lastStage) return;
+    lastStage = stage;
+    const msg = STAGE_LABELS[stage] || '';
+    if (announcer) announcer.textContent = msg;
+    if (statusBadge) {
+      const shortNames = {
+        S1_GATHERING: '2026 · Le rassemblement',
+        S2_RIFT_WISHES: 'Fissure & vœux',
+        S3_DROP_SEVEN: 'Chute du 7 → 2027',
+        S4_GRAND_FINALE: 'Bouquet final',
+        S5_EPILOGUE: 'Heureuse Année 2027',
+      };
+      statusBadge.textContent = shortNames[stage] || '';
+    }
+    if (wishCard) {
+      wishCard.classList.toggle('is-visible', stage === 'S5_EPILOGUE');
     }
   };
 
-  /**
-   * @brief Lance une fusee ascendante vers une hauteur aleatoire ou ciblee.
-   * @param {number} [x] Position horizontale facultative.
-   * @param {number} [targetY] Hauteur d'explosion facultative.
-   * @return {void}
-   */
-  const launchRocket = (x, targetY) => {
-    if (reducedMotion) {
-      burst(x ?? width * 0.5, targetY ?? height * 0.35, PALETTE[0]);
-      return;
-    }
-    const rx = x ?? width * (0.14 + Math.random() * 0.72);
-    const ry = targetY ?? height * (0.14 + Math.random() * 0.36);
-    rockets.push({
-      x: rx,
-      y: height + 10,
-      vy: -(420 + Math.random() * 190),
-      targetY: ry,
-      color: PALETTE[Math.floor(Math.random() * PALETTE.length)],
-    });
+  const markFallback = () => {
+    if (usingFallback) return;
+    usingFallback = true;
+    document.documentElement.classList.add('webgl-fallback');
   };
 
-  resize();
-  window.addEventListener('resize', resize, { passive: true });
-  canvas.addEventListener('pointerdown', (ev) => {
-    const color = PALETTE[Math.floor(Math.random() * PALETTE.length)];
-    burst(ev.clientX, ev.clientY, color);
+  const vfx = createSkyVfx(vfxCanvas, {
+    onImpact: (amount) => {
+      if (scene3d) scene3d.triggerShake(amount);
+    },
   });
 
-  if (reducedMotion) {
-    burst(width * 0.35, height * 0.3, '#FFE29A');
-    burst(width * 0.65, height * 0.28, '#9AD0FF');
-    ctx.clearRect(0, 0, width, height);
-    for (const s of sparks) {
-      ctx.globalAlpha = 0.85;
-      ctx.fillStyle = s.color;
-      ctx.beginPath();
-      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.globalAlpha = 1;
-    return;
+  const scene3d = mqReduced.matches
+    ? null
+    : createScene3D(
+      glCanvas,
+      () => {
+        document.documentElement.classList.add('scene-ready');
+      },
+      () => {
+        markFallback();
+      },
+    );
+
+  if (mqReduced.matches || !scene3d) {
+    markFallback();
   }
 
-  // Salve d'ouverture immediate des l'arrivee a minuit
-  burst(width * 0.5, height * 0.32, '#FFE29A');
-  window.setTimeout(() => burst(width * 0.28, height * 0.36, '#F47E87'), 180);
-  window.setTimeout(() => burst(width * 0.72, height * 0.30, '#9AD0FF'), 320);
+  const handleResize = () => {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    if (scene3d) scene3d.resize(w, h);
+    vfx.resize(w, h);
+  };
 
-  let last = performance.now();
-  let spawnAcc = 0;
+  const handlePointerMove = (ev) => {
+    const nx = (ev.clientX / Math.max(1, window.innerWidth)) * 2 - 1;
+    const ny = (ev.clientY / Math.max(1, window.innerHeight)) * 2 - 1;
+    if (scene3d) scene3d.setPointer(nx, ny);
+    vfx.setPointer(ev.clientX, ev.clientY);
+  };
+
+  const handleSkyClick = (ev) => {
+    if (pb.reducedMotion) return;
+    vfx.burstAt(ev.clientX, ev.clientY);
+    if (scene3d) scene3d.triggerShake(0.14);
+  };
+
+  const handleReplay = () => {
+    pb = replayState(pb);
+    vfx.reset();
+    lastStage = '';
+    announceStage(pb.stage);
+  };
+
+  const handleSnowToggle = () => {
+    pb = toggleSnow(pb);
+    updateSnowUi();
+  };
+
+  if (snowBtn) snowBtn.addEventListener('click', handleSnowToggle);
+  if (replayBtn) replayBtn.addEventListener('click', handleReplay);
+  if (vfxCanvas) vfxCanvas.addEventListener('pointerdown', handleSkyClick);
+  window.addEventListener('pointermove', handlePointerMove, { passive: true });
+  window.addEventListener('resize', handleResize, { passive: true });
+
+  mqReduced.addEventListener('change', (ev) => {
+    pb = { ...pb, reducedMotion: ev.matches };
+    if (ev.matches) {
+      pb = createPlaybackState({ snowEnabled: pb.snowEnabled, reducedMotion: true });
+      markFallback();
+    } else if (usingFallback && scene3d) {
+      usingFallback = false;
+      document.documentElement.classList.remove('webgl-fallback');
+    }
+    announceStage(pb.stage);
+  });
+
+  updateSnowUi();
+  announceStage(pb.stage);
 
   const tick = (now) => {
-    const dt = Math.min(0.05, (now - last) / 1000);
-    last = now;
-    spawnAcc += dt;
-    if (spawnAcc > 0.75) {
-      spawnAcc = 0;
-      launchRocket();
+    const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
+    lastTs = now;
+    clockSec += dt;
+
+    if (!pb.reducedMotion) {
+      pb.elapsedMs += dt * 1000;
+      pb.stage = getStageForTime(pb.elapsedMs);
+      announceStage(pb.stage);
     }
 
-    ctx.fillStyle = 'rgba(6, 10, 22, 0.22)';
-    ctx.fillRect(0, 0, width, height);
-
-    for (let i = rockets.length - 1; i >= 0; i -= 1) {
-      const r = rockets[i];
-      r.y += r.vy * dt;
-      ctx.fillStyle = r.color;
-      ctx.beginPath();
-      ctx.arc(r.x, r.y, 2.4, 0, Math.PI * 2);
-      ctx.fill();
-      if (r.y <= r.targetY) {
-        burst(r.x, r.y, r.color);
-        rockets.splice(i, 1);
-      }
-    }
-
-    for (let i = sparks.length - 1; i >= 0; i -= 1) {
-      const s = sparks[i];
-      s.life += dt;
-      if (s.life >= s.maxLife) {
-        sparks.splice(i, 1);
-        continue;
-      }
-      s.vy += 120 * dt;
-      s.vx *= 0.985;
-      s.x += s.vx * dt;
-      s.y += s.vy * dt;
-      const ratio = 1 - s.life / s.maxLife;
-      ctx.globalAlpha = ratio;
-      ctx.fillStyle = s.color;
-      ctx.beginPath();
-      ctx.arc(s.x, s.y, s.r * (0.4 + 0.6 * ratio), 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.globalAlpha = 1;
-    window.requestAnimationFrame(tick);
+    if (scene3d && !usingFallback) scene3d.update(dt, pb, clockSec);
+    vfx.update(dt, pb, clockSec);
+    rafId = window.requestAnimationFrame(tick);
   };
-  window.requestAnimationFrame(tick);
+
+  rafId = window.requestAnimationFrame(tick);
+
+  window.addEventListener('pagehide', () => {
+    if (rafId) window.cancelAnimationFrame(rafId);
+    if (scene3d) scene3d.dispose();
+  }, { once: true });
 }
 
-startFireworks(document.getElementById('fireworks-canvas'));
+startNewYearShow();

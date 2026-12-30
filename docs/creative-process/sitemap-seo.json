@@ -1,0 +1,35 @@
+{
+  "project": "Site Nouvel An 2027 - Compagnon Minuit à l'Abri",
+  "canonicalOrigin": "https://site-nouvel-an-2026.vercel.app",
+  "parentOrigin": "https://minuit-a-labri.vercel.app/",
+  "pages": [
+    {
+      "path": "/",
+      "purpose": "Célébration interactive du passage en 2027 déclenchée à minuit depuis Minuit à l'Abri",
+      "targetKeyword": "feux d'artifice bonne année 2027",
+      "title": "Bonne Année 2027 - Feux d'artifice & vœux de minuit",
+      "metaDescription": "Célébrez le passage en 2027 sous un ciel étoilé : descente vers la Terre, vœux en feux d'artifice, neige douce et étincelles interactives.",
+      "h1": "Bonne Année 2027",
+      "sections": [
+        "Acte 1 : Descente nocturne vers l'horizon courbe de la Terre",
+        "Acte 2 : Feux d'artifice écrivant les vœux un par un",
+        "Acte 3 : Convergence des braises et zoom vers 2027",
+        "Acte 4 : Déploiement en étincelles Bonne Année 2027 et salves au clic",
+        "HUD de contrôle : Toggle Neige, Bouton Rejouer et Retour Minuit à l'Abri"
+      ],
+      "schemaOrg": [
+        "WebSite",
+        "Event"
+      ],
+      "internalLinksTo": [
+        "https://minuit-a-labri.vercel.app/"
+      ]
+    }
+  ],
+  "performanceBudget": {
+    "maxUncompressedBundleBytes": 35840,
+    "targetFps": 60,
+    "maxDpr": 2,
+    "cls": 0
+  }
+}

@@ -4,28 +4,43 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Bonne Année 2027</title>
-    <meta name="description" content="Feu d'artifice de minuit pour célébrer le passage en 2027." />
-    <meta name="theme-color" content="#070B14" />
+    <meta name="description" content="Scène 3D interactive du Nouvel An 2027 : clairière hivernale illuminée, sapins enneigés, fissure spatio-temporelle, chute du 7 et bouquet final." />
+    <meta name="theme-color" content="#060B18" />
     <meta name="referrer" content="no-referrer" />
+    <link rel="icon" href="data:," />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,700;1,500&family=DM+Sans:wght@400;500;600&display=swap"
-    />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=DM+Sans:wght@400;500;700&display=swap" />
     <link rel="stylesheet" href="/css/style.css" />
   </head>
   <body>
-    <canvas id="fireworks-canvas" aria-hidden="true"></canvas>
+    <img class="poster-bg" src="/assets/poster-nouvel-an.png" alt="" aria-hidden="true" />
+    <canvas id="scene-3d" aria-hidden="true"></canvas>
+    <canvas id="vfx-canvas" role="img" aria-label="Animation 3D du Nouvel An 2027 : rassemblement sous les sapins enneigés, fissure lumineuse, vœux en feux d'artifice, chute du 7 pour former 2027 et bouquet final."></canvas>
 
-    <main class="hero" aria-label="Célébration du Nouvel An 2027">
-      <p class="eyebrow">1er janvier 2027 · 00:00</p>
-      <h1 class="title">Bonne Année<br /><span>2027</span></h1>
-      <p class="subtitle">Touchez le ciel pour lancer une salve de feux d'artifice.</p>
-      <a class="back-link" href="https://minuit-a-labri.vercel.app/" rel="noopener">
-        Revenir à Minuit à l'Abri
-      </a>
+    <div id="live-announcer" class="sr" aria-live="polite"></div>
+
+    <header class="top-badge" aria-hidden="true">
+      <span class="dot"></span>
+      <span id="stage-label">2026 · Le rassemblement</span>
+    </header>
+
+    <main class="r-hero" aria-label="Vœux du Nouvel An 2027">
+      <p class="r-kick">1er janvier 2027 · 00:00</p>
+      <h1 class="r-tit">Heureuse Année 2027</h1>
+      <p class="r-txt">Santé, paix, réussite... et surtout de l'argent.</p>
     </main>
+
+    <aside id="epilogue-card" class="epilogue-card" aria-label="Message final 2027">
+      <p class="ep-wish">Santé, paix, joie, réussite... et surtout de l'argent.</p>
+      <p class="ep-hint">Touchez le ciel pour lancer une salve</p>
+    </aside>
+
+    <nav class="hud" aria-label="Contrôles de la scène">
+      <button id="snow-toggle" type="button" class="btn" aria-pressed="true">Neige : ON</button>
+      <button id="replay-btn" type="button" class="btn">Rejouer</button>
+      <a class="btn link" href="https://minuit-a-labri.vercel.app/" rel="noopener">Minuit à l'Abri</a>
+    </nav>
 
     <script type="module" src="/js/fireworks.js"></script>
   </body>
