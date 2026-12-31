@@ -60,6 +60,7 @@ function bootstrap() {
 
   const openCardDetail = (card) => {
     sound.playCardTone();
+    scene3d?.setStoneRemoved(card.id || 'active');
     detailRecipient.textContent = card.recipient || 'Pour toi';
     detailTitle.textContent = card.title || 'Bonne année 2027';
     detailMessage.textContent = card.message || '';
@@ -68,6 +69,7 @@ function bootstrap() {
   };
 
   const showCardsGrid = () => {
+    scene3d?.setStoneRemoved(null);
     cardDetail.hidden = true;
     cardsGrid.hidden = false;
   };
@@ -117,10 +119,16 @@ function bootstrap() {
 
   launchBtn?.addEventListener('click', () => scene3d?.startCelebration());
   openCardsBtn?.addEventListener('click', openCardsModal);
-  cardsCloseBtn?.addEventListener('click', () => { cardsModal.hidden = true; });
+  cardsCloseBtn?.addEventListener('click', () => {
+    scene3d?.setStoneRemoved(null);
+    cardsModal.hidden = true;
+  });
   detailBackBtn?.addEventListener('click', showCardsGrid);
   cardsModal?.addEventListener('click', (ev) => {
-    if (ev.target === cardsModal) cardsModal.hidden = true;
+    if (ev.target === cardsModal) {
+      scene3d?.setStoneRemoved(null);
+      cardsModal.hidden = true;
+    }
   });
 
   snowBtn?.addEventListener('click', () => {
@@ -149,6 +157,7 @@ function bootstrap() {
 
   window.addEventListener('keydown', (ev) => {
     if (ev.key === 'Escape' && !cardsModal.hidden) {
+      scene3d?.setStoneRemoved(null);
       cardsModal.hidden = true;
     } else if (ev.code === 'Space' && scene3d?.getAct() === 'ARRIVAL') {
       ev.preventDefault();

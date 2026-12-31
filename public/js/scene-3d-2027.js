@@ -85,17 +85,19 @@ export function createScene3D2027(canvas, options = {}) {
   camera.rotation.order = 'YXZ';
   camera.position.set(0, 1.85, 8.2);
 
-  // Eclairages : clair de lune froid + sanctuaire cache ambre (s'allume a la revelation) + eclair dynamique de feu d'artifice
-  const hemi = new THREE.HemisphereLight('#6B92D6', '#0A1224', 0.48);
-  const moon = new THREE.DirectionalLight('#BFD6FF', 0.85);
+  // Eclairages : clair de lune froid + sanctuaire cache ambre + eclair dynamique de feu d'artifice
+  const hemi = new THREE.HemisphereLight('#7AA8F0', '#0B162E', 0.62);
+  const moon = new THREE.DirectionalLight('#CCE0FF', 1.05);
   moon.position.set(8, 18, 10);
-  const sanctuaryWarm = new THREE.PointLight('#FFB04E', 2.0, 18, 1.3);
+  const pineRim = new THREE.DirectionalLight('#60AFFF', 0.55);
+  pineRim.position.set(-10, 8, -12);
+  const sanctuaryWarm = new THREE.PointLight('#FFB04E', 2.0, 20, 1.3);
   sanctuaryWarm.position.set(0, 2.75, -6.0);
-  const altarGlow = new THREE.PointLight('#FFD27A', 0.5, 8.5, 1.4);
+  const altarGlow = new THREE.PointLight('#48B8FF', 0.8, 10.5, 1.35);
   altarGlow.position.set(0, 2.25, -5.85);
-  const burstLight = new THREE.PointLight('#FFD06A', 0, 52, 1.15);
+  const burstLight = new THREE.PointLight('#FFD06A', 0, 56, 1.12);
   burstLight.position.set(0, 10, -4);
-  scene.add(hemi, moon, sanctuaryWarm, altarGlow, burstLight);
+  scene.add(hemi, moon, pineRim, sanctuaryWarm, altarGlow, burstLight);
 
   const cloudTex = createSoftSprite('cloud');
   const sparkTex = createSoftSprite('spark');
@@ -182,33 +184,78 @@ export function createScene3D2027(canvas, options = {}) {
   scene.add(petalPoints);
   let petalsActive = false;
 
-  // Cadeaux flottants au-dessus de l'autel dans le sanctuaire cache (reveles a la fin !)
+  // --- ORBITE DES 6 PIERRES D'INFINITE (facon l'Ancien / Smart Hulk : anneaux dores + flux bleu celeste) ---
   const floatingGifts = new THREE.Group();
-  floatingGifts.position.set(0, 2.35, -6.05);
+  floatingGifts.position.set(0, 2.38, -6.05);
   floatingGifts.visible = false;
+
+  const timelineRings = [];
+  const ringSpecs = [
+    { r: 1.05, tiltX: Math.PI * 0.48, tiltZ: 0.14, col: '#FFD46E', op: 0.62 },
+    { r: 1.18, tiltX: Math.PI * 0.54, tiltZ: -0.22, col: '#58C4FF', op: 0.46 },
+    { r: 0.82, tiltX: Math.PI * 0.36, tiltZ: 0.35, col: '#FFE4A3', op: 0.38 },
+  ];
+  for (const spec of ringSpecs) {
+    const rMat = new THREE.MeshBasicMaterial({
+      color: spec.col,
+      transparent: true,
+      opacity: spec.op,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const rMesh = new THREE.Mesh(new THREE.TorusGeometry(spec.r, 0.014, 8, 72), rMat);
+    rMesh.rotation.set(spec.tiltX, 0, spec.tiltZ);
+    floatingGifts.add(rMesh);
+    timelineRings.push({ mesh: rMesh, mat: rMat, baseOp: spec.op });
+  }
+
   const giftOrbs = [];
-  const giftColors = ['#FFD06A', '#72D6FF', '#FF9AB0', '#8FF0C4', '#C3A6FF', '#FFB86C'];
-  for (let i = 0; i < 6; i += 1) {
+  const stoneDefs = [
+    { id: 'card-space', color: '#2998FF', geo: new THREE.OctahedronGeometry(0.15, 0) },
+    { id: 'card-power', color: '#A845FF', geo: new THREE.OctahedronGeometry(0.14, 1) },
+    { id: 'card-reality', color: '#FF2E4C', geo: new THREE.DodecahedronGeometry(0.135, 0) },
+    { id: 'card-time', color: '#1CF06A', geo: new THREE.OctahedronGeometry(0.145, 0) },
+    { id: 'card-mind', color: '#FFD22E', geo: new THREE.OctahedronGeometry(0.16, 1) },
+    { id: 'card-soul', color: '#FF7B1C', geo: new THREE.DodecahedronGeometry(0.135, 0) },
+  ];
+  for (let i = 0; i < stoneDefs.length; i += 1) {
+    const sd = stoneDefs[i];
     const holder = new THREE.Group();
-    const box = new THREE.Mesh(
-      new THREE.BoxGeometry(0.28, 0.28, 0.28),
+    const crystal = new THREE.Mesh(
+      sd.geo,
       new THREE.MeshStandardMaterial({
-        color: '#17233F',
-        emissive: new THREE.Color(giftColors[i]),
-        emissiveIntensity: 0.55,
-        metalness: 0.65,
-        roughness: 0.28,
+        color: new THREE.Color(sd.color),
+        emissive: new THREE.Color(sd.color),
+        emissiveIntensity: 1.35,
+        metalness: 0.25,
+        roughness: 0.12,
       }),
     );
-    const ribbon = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.22, 0),
-      new THREE.MeshBasicMaterial({ color: giftColors[i], wireframe: true, transparent: true, opacity: 0.65 }),
-    );
-    holder.add(box, ribbon);
+    crystal.scale.set(0.85, 1.35, 0.72);
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: sparkTex,
+      color: sd.color,
+      transparent: true,
+      opacity: 0.85,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    }));
+    halo.scale.set(0.75, 0.75, 1);
+    holder.userData = { stoneId: sd.id };
+    holder.add(crystal, halo);
     floatingGifts.add(holder);
-    giftOrbs.push({ holder, angle: (i / 6) * Math.PI * 2, index: i });
+    giftOrbs.push({ id: sd.id, holder, halo, crystal, angle: (i / stoneDefs.length) * Math.PI * 2, index: i });
   }
   scene.add(floatingGifts);
+  let removedStoneId = null;
+
+  /**
+   * @brief Quand une Pierre est retiree, tout s'assombrit vers le noir ; quand elle est remise, la lueur bleue & dorée revient.
+   * @param {string|null} stoneId Identifiant de la carte/pierre retiree, ou null.
+   */
+  const setStoneRemoved = (stoneId) => {
+    removedStoneId = stoneId || null;
+  };
 
   // Systeme de feux d'artifice 3D (fusees + gerbes d'etincelles additives)
   const sparks = [];
@@ -236,13 +283,16 @@ export function createScene3D2027(canvas, options = {}) {
   const raycaster = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
 
-  // Chargement du decor PBR 3D (clairiere + hangar bois couvert + sapins boreaux sans mannequin)
+  // Chargement du decor PBR 3D (clairiere + hangar bois couvert + sapins boreaux avec feuillage detaille)
   const loader = new GLTFLoader();
   loader.load('/assets/scene-nouvel-an.glb', (gltf) => {
     gltf.scene.traverse((obj) => {
       if (obj.name.startsWith('Num_')) obj.visible = false;
       if (obj.isMesh && obj.material) {
-        obj.material.envMapIntensity = 0.28;
+        const isPine = obj.name.toLowerCase().includes('pine') || (obj.material.name || '').toLowerCase().includes('needle');
+        obj.material.envMapIntensity = isPine ? 0.45 : 0.30;
+        if (isPine && obj.material.normalScale) obj.material.normalScale.set(1.6, 1.6);
+        if (isPine) obj.material.roughness = 0.72;
         for (const k of ['map', 'normalMap', 'roughnessMap']) {
           if (obj.material[k]) {
             obj.material[k].anisotropy = maxAniso;
@@ -512,11 +562,16 @@ export function createScene3D2027(canvas, options = {}) {
       }
     }
 
-    // Revelation progressive du sanctuaire couvert (brume se dissipe + lumiere ambre + cadeaux flottants)
+    // Revelation du sanctuaire + effet L'Ancien (quand une Pierre est retiree, tout vire au noir ; remise = flux bleu & or)
+    const isDarkVoid = Boolean(removedStoneId);
     const revealed = act === 'SANCTUARY' ? 1 : (act === 'CELEBRATION' ? Math.min(0.65, actTime / 18) : 0);
-    scene.fog.density = THREE.MathUtils.lerp(scene.fog.density, act === 'SANCTUARY' ? 0.015 : 0.030, dt * 1.4);
-    sanctuaryWarm.intensity = THREE.MathUtils.lerp(sanctuaryWarm.intensity, 2.5 + revealed * 42.0, dt * 1.6);
-    altarGlow.intensity = THREE.MathUtils.lerp(altarGlow.intensity, 0.6 + revealed * 16.0, dt * 1.6);
+    const bgTarget = new THREE.Color(isDarkVoid ? '#000000' : (act === 'SANCTUARY' ? '#051126' : '#040814'));
+    scene.background.lerp(bgTarget, Math.min(1, dt * 3.5));
+    scene.fog.color.copy(scene.background);
+    scene.fog.density = THREE.MathUtils.lerp(scene.fog.density, isDarkVoid ? 0.055 : (act === 'SANCTUARY' ? 0.015 : 0.030), dt * 2.2);
+    sanctuaryWarm.intensity = THREE.MathUtils.lerp(sanctuaryWarm.intensity, isDarkVoid ? 0.8 : (2.5 + revealed * 40.0), dt * 2.6);
+    altarGlow.intensity = THREE.MathUtils.lerp(altarGlow.intensity, isDarkVoid ? 0.1 : (0.8 + revealed * 24.0), dt * 2.6);
+    hemi.intensity = THREE.MathUtils.lerp(hemi.intensity, isDarkVoid ? 0.08 : 0.62, dt * 2.6);
 
     // Camera fluide : regarde en l'air pendant les feux, puis s'avance vers le sanctuaire revele
     const goalPos = act === 'SANCTUARY'
@@ -561,13 +616,22 @@ export function createScene3D2027(canvas, options = {}) {
       petalGeo.attributes.position.needsUpdate = true;
     }
 
-    // Cadeaux flottants au-dessus de l'autel
+    // Orbite des 6 Pierres d'Infini et anneaux holographiques dores/bleus
     if (floatingGifts.visible) {
+      for (let i = 0; i < timelineRings.length; i += 1) {
+        const rg = timelineRings[i];
+        rg.mesh.rotation.z += (i % 2 === 0 ? 0.28 : -0.22) * dt;
+        rg.mat.opacity = THREE.MathUtils.lerp(rg.mat.opacity, isDarkVoid ? 0.06 : rg.baseOp, Math.min(1, dt * 3.5));
+      }
       for (const g of giftOrbs) {
-        const ang = g.angle + elapsed * 0.42;
-        g.holder.position.set(Math.cos(ang) * 0.92, Math.sin(elapsed * 1.6 + g.index) * 0.18, Math.sin(ang) * 0.92);
-        g.holder.rotation.y = elapsed * 0.8 + g.index;
-        g.holder.rotation.x = Math.sin(elapsed * 0.9 + g.index) * 0.22;
+        const isRemoved = removedStoneId === g.id;
+        const ang = g.angle + elapsed * 0.48;
+        const radius = isRemoved ? 0.0 : 1.02;
+        const targetY = isRemoved ? 0.55 : Math.sin(elapsed * 1.8 + g.index) * 0.16;
+        g.holder.position.lerp(new THREE.Vector3(Math.cos(ang) * radius, targetY, Math.sin(ang) * radius), Math.min(1, dt * 5.0));
+        g.crystal.rotation.y = elapsed * 1.2 + g.index;
+        g.crystal.scale.set(0.85, 1.35, 0.72).multiplyScalar(isRemoved ? 1.55 : 1.0);
+        g.halo.material.opacity = THREE.MathUtils.lerp(g.halo.material.opacity, isRemoved ? 1.0 : (isDarkVoid ? 0.18 : 0.85), Math.min(1, dt * 4.0));
       }
     }
 
@@ -639,6 +703,7 @@ export function createScene3D2027(canvas, options = {}) {
     replay,
     tapAt,
     setPointerLook,
+    setStoneRemoved,
     toggleSnow() {
       snowEnabled = !snowEnabled;
       return snowEnabled;
