@@ -79,11 +79,12 @@ describe('crypto.mjs v2 - Slug SHA-256 & PBKDF2-SHA256 AES-256-GCM', () => {
 });
 
 describe('vercel.json & scripts/build-slug-cards.mjs', () => {
-  it('vercel.json definit un rewrite generique sans prenom vers /index.html', () => {
+  it('vercel.json definit un rewrite generique sans prenom vers / (compatible cleanUrls)', () => {
     const cfg = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'vercel.json'), 'utf8'));
     assert.ok(Array.isArray(cfg.rewrites) && cfg.rewrites.length >= 1);
     const raw = JSON.stringify(cfg.rewrites);
-    assert.match(raw, /\/index\.html/);
+    assert.equal(cfg.rewrites[0].destination, '/');
+    assert.equal(raw.includes('.html'), false, 'destination ne doit pas contenir .html avec cleanUrls: true');
     for (const name of ['exau', 'berenice', 'mariano', 'adler', 'samuel', 'marion']) {
       assert.equal(raw.toLowerCase().includes(name), false, `Nom prive expose dans vercel.json: ${name}`);
     }

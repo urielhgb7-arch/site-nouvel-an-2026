@@ -3,7 +3,7 @@
   "cleanUrls": true,
   "trailingSlash": false,
   "rewrites": [
-    { "source": "/:slug([a-z0-9-]+)", "destination": "/index.html" }
+    { "source": "/:slug([a-zA-Z0-9-]+)", "destination": "/" }
   ],
   "headers": [
     {
