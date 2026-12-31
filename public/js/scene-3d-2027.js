@@ -192,13 +192,13 @@ function createAlpineLakeMesh(lanternCount) {
 function createAncientOneTimeline(mandalaTex, sparkTex) {
   const group = new THREE.Group();
 
-  // Courbe VERTICALE du flux temporel ambre-or au-dessus de l'autel (les 6 diamants sont alignes verticalement !)
+  // Courbe VERTICALE compacte (100% visible entre le dessus de l'autel et la poutre du toit !)
   const pts = [];
   for (let i = 0; i <= 44; i += 1) {
     const u = i / 44;
-    const y = -0.55 + u * 2.15;
-    const x = Math.sin(u * Math.PI * 1.8) * 0.14;
-    const z = Math.cos(u * Math.PI * 1.6) * 0.10;
+    const y = -0.62 + u * 1.48;
+    const x = Math.sin(u * Math.PI * 1.8) * 0.11;
+    const z = Math.cos(u * Math.PI * 1.6) * 0.08;
     pts.push(new THREE.Vector3(x, y, z));
   }
   const curve = new THREE.CatmullRomCurve3(pts);
@@ -472,10 +472,10 @@ export function createScene3D2027(canvas, options = {}) {
   }
   scene.add(waterLanternGroup);
 
-  // Lanternes suspendues sous le sanctuaire bois (rive gauche x = -3.8)
+  // Lanternes suspendues encadrant l'axe central (sans masquer la colonne verticale des 6 diamants !)
   const hangingSpots = [
     [-5.65, 3.32, -5.1],
-    [-3.80, 3.38, -5.1],
+    [-4.75, 3.34, -5.9],
     [-1.95, 3.32, -5.1],
     [-5.20, 3.28, -6.9],
     [-2.40, 3.28, -6.9],
@@ -495,7 +495,7 @@ export function createScene3D2027(canvas, options = {}) {
 
   // Ligne de vie ambre-feu de L'Ancien + 6 Pierres brutes organiques sous le sanctuaire (x = -3.8, z = -6.05)
   const sanctuaryCore = new THREE.Group();
-  sanctuaryCore.position.set(-3.8, 2.34, -6.05);
+  sanctuaryCore.position.set(-3.8, 2.12, -6.05);
   sanctuaryCore.visible = false;
   const ancientTimeline = createAncientOneTimeline(mandalaTex, sparkTex);
   sanctuaryCore.add(ancientTimeline.group);

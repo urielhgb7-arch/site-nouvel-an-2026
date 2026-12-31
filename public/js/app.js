@@ -81,7 +81,7 @@ function bootstrap() {
     detailMessage.textContent = card.message || '';
     if (detailSpecialLink) {
       const slug = slugByCardId[card.id] || 'espace';
-      detailSpecialLink.href = `./carte.html?pierre=${encodeURIComponent(slug)}`;
+      detailSpecialLink.href = `./carte?pierre=${encodeURIComponent(slug)}#${encodeURIComponent(slug)}`;
     }
     cardsGrid.hidden = true;
     cardDetail.hidden = false;

@@ -55,7 +55,8 @@ function startAmbientCanvas(cvs, hex) {
 
 function initSpecialPage() {
   const params = new URLSearchParams(window.location.search);
-  const slug = (params.get('pierre') || 'espace').toLowerCase();
+  const hashSlug = window.location.hash.replace(/^#/, '').trim().toLowerCase();
+  const slug = (params.get('pierre') || hashSlug || 'espace').toLowerCase();
   const card = SPECIAL_CARDS_2027.find((c) => c.slug === slug) || SPECIAL_CARDS_2027[0];
 
   document.title = `${card.stoneLabel} · ${card.title}`;

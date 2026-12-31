@@ -208,7 +208,7 @@ export function buildShadowboxCardElement(card, opts = {}) {
   if (opts.showPageLink) {
     const link = document.createElement('a');
     link.className = 'sb-page-link';
-    link.href = `./carte.html?pierre=${encodeURIComponent(card.slug)}`;
+    link.href = `./carte?pierre=${encodeURIComponent(card.slug)}#${encodeURIComponent(card.slug)}`;
     link.textContent = 'Page spéciale →';
     footer.appendChild(link);
   }
