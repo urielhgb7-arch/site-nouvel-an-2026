@@ -657,7 +657,15 @@ export function createScene3D2027(canvas, options = {}) {
       const id = mapId[obj.name];
       if (!id || !obj.isMesh) return;
       const orb = stoneOrbs.find((s) => s.id === id);
-      if (orb) orb.crystal.geometry = obj.geometry;
+      if (orb) {
+        orb.crystal.geometry = obj.geometry;
+        if (obj.material) {
+          orb.crystal.material = obj.material;
+          orb.crystal.material.envMapIntensity = 1.15;
+          if (orb.crystal.material.map) orb.crystal.material.map.anisotropy = maxAniso;
+          if (orb.crystal.material.normalMap) orb.crystal.material.normalMap.anisotropy = maxAniso;
+        }
+      }
     });
   });
 

@@ -172,10 +172,29 @@ export function buildShadowboxCardElement(card, opts = {}) {
   frame.className = 'sb-inner-frame';
   surface.appendChild(frame);
 
-  // Calque detache en vrai relief 3D (translateZ 36px) : Diamant facette
+  // Calque 3D principal (translateZ 42px) : la VRAIE photo detouree de la Pierre d'Infini !
   const floatGem = document.createElement('div');
   floatGem.className = 'sb-float-gem';
-  floatGem.appendChild(createDiamondOrnamentSvg(card.gemHex));
+  const stoneImg = document.createElement('img');
+  stoneImg.className = 'sb-real-stone-img';
+  stoneImg.src = `./assets/stones/stone-${card.slug}.png`;
+  stoneImg.alt = card.stoneLabel;
+  stoneImg.loading = 'lazy';
+  floatGem.appendChild(stoneImg);
+
+  // Sticker die-cut Nano Banana en relief 3D (translateZ 34px) en coin superieur droit !
+  const topSticker = document.createElement('img');
+  topSticker.className = 'sb-sticker sb-sticker-top';
+  topSticker.src = `./assets/stickers/sticker-${card.slug}.png`;
+  topSticker.alt = '';
+  topSticker.setAttribute('aria-hidden', 'true');
+  topSticker.loading = 'lazy';
+
+  // Micro-sticker sceau d'angle en relief intermediaire (translateZ 28px) en bas a gauche !
+  const botSticker = document.createElement('div');
+  botSticker.className = 'sb-sticker sb-sticker-badge';
+  botSticker.setAttribute('aria-hidden', 'true');
+  botSticker.appendChild(createDiamondOrnamentSvg(card.gemHex));
 
   // Contenu typographique en relief intermediaire (translateZ 18px)
   const content = document.createElement('div');
@@ -214,7 +233,7 @@ export function buildShadowboxCardElement(card, opts = {}) {
   }
 
   content.append(kicker, recipient, title, body, footer);
-  tilt.append(edge, surface, floatGem, content);
+  tilt.append(edge, surface, topSticker, botSticker, floatGem, content);
   stage.appendChild(tilt);
 
   // Inclinaison 3D douce au survol souris / tactile

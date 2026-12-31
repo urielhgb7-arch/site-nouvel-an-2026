@@ -203,15 +203,53 @@ body[data-scene='day'] .da-btn {
   pointer-events: none;
 }
 
-/* Calque Diamant flottant a translateZ(36px) */
+/* Calque Vraie Pierre d'Infini flottante a translateZ(42px) */
 .sb-float-gem {
   position: relative;
-  width: 84px;
-  height: 84px;
-  margin: 26px auto 4px;
-  transform: translateZ(36px);
-  filter: drop-shadow(calc(var(--px, 0) * -6px) calc(9px - var(--py, 0) * 5px) 9px rgba(0, 0, 0, 0.34));
+  width: 96px;
+  height: 96px;
+  margin: 26px auto 6px;
+  transform: translateZ(42px);
+  filter: drop-shadow(0 0 18px var(--gem-color))
+    drop-shadow(calc(var(--px, 0) * -7px) calc(11px - var(--py, 0) * 6px) 10px rgba(0, 0, 0, 0.45));
   pointer-events: none;
+}
+
+.sb-real-stone-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+/* Stickers die-cut detaches en relief 3D sur les coins de la carte ! */
+.sb-sticker {
+  position: absolute;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.sb-sticker-top {
+  top: -16px;
+  right: -14px;
+  width: 86px;
+  height: 86px;
+  object-fit: contain;
+  transform: translateZ(34px) rotate(11deg);
+  filter: drop-shadow(calc(var(--px, 0) * -6px) calc(9px - var(--py, 0) * 5px) 9px rgba(0, 0, 0, 0.36));
+}
+
+.sb-sticker-badge {
+  bottom: 58px;
+  left: -12px;
+  width: 52px;
+  height: 52px;
+  padding: 6px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.92);
+  border: 2px solid #ffffff;
+  transform: translateZ(28px) rotate(-9deg);
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.32);
 }
 
 .sb-diamond-svg {
