@@ -184,6 +184,32 @@ export function createScene3D2027(canvas, options = {}) {
   const isMobileInit = window.innerWidth < 640;
 
   // Lanternes realistes suspendues sous la charpente du hangar
+  // Lanternes celestes flottantes INTERACTIVES (cliquer dessus declenche un feu d'artifice dore + voeu !)
+  const skyLanternGroup = new THREE.Group();
+  const skyLanterns = [];
+  const skyLanternCount = isMobileInit ? 8 : 14;
+  const slGeo = new THREE.CylinderGeometry(0.16, 0.13, 0.28, 8);
+  for (let i = 0; i < skyLanternCount; i += 1) {
+    const slMat = new THREE.MeshBasicMaterial({ color: '#FFCF70', transparent: true, opacity: 0.88 });
+    const mesh = new THREE.Mesh(slGeo, slMat);
+    mesh.position.set((Math.random() - 0.5) * 18, 2.2 + Math.random() * 8.5, -4 - Math.random() * 14);
+    mesh.userData = { skyLanternIndex: i };
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: lanternTex,
+      color: '#FFB44C',
+      transparent: true,
+      opacity: 0.56,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    }));
+    halo.scale.set(1.25, 1.25, 1);
+    halo.userData = { skyLanternIndex: i };
+    mesh.add(halo);
+    skyLanternGroup.add(mesh);
+    skyLanterns.push({ mesh, vy: 0.26 + Math.random() * 0.34, phase: Math.random() * Math.PI * 2 });
+  }
+  scene.add(skyLanternGroup);
+
   const lanterns = [
     buildRealisticLantern(lanternTex, -1.95, 3.65, -5.1, true),
     buildRealisticLantern(lanternTex, 0.0, 3.72, -5.1, false),
@@ -630,6 +656,15 @@ export function createScene3D2027(canvas, options = {}) {
         return;
       }
     }
+    const slHits = raycaster.intersectObjects(skyLanternGroup.children, true);
+    const slFound = slHits.find((h) => typeof h.object.userData?.skyLanternIndex === 'number');
+    if (slFound) {
+      const sl = skyLanterns[slFound.object.userData.skyLanternIndex];
+      const wish = WISHES[slFound.object.userData.skyLanternIndex % WISHES.length];
+      explodeAt(sl.mesh.position.clone(), '#FFD06A', 1.15, wish.label);
+      sl.mesh.position.set((Math.random() - 0.5) * 16, 1.8, -6 - Math.random() * 10);
+      return;
+    }
     const dir = raycaster.ray.direction.clone();
     const hitPt = raycaster.ray.origin.clone().addScaledVector(dir, 16);
     launch3D(hitPt.x, Math.max(6.0, hitPt.y), Math.min(-6, hitPt.z), undefined, 1.0, null);
@@ -676,12 +711,21 @@ export function createScene3D2027(canvas, options = {}) {
     altarGlow.intensity = THREE.MathUtils.lerp(altarGlow.intensity, isDarkVoid ? 0.0 : (1.2 + revealed * 22.0), dt * 2.6);
     hemi.intensity = THREE.MathUtils.lerp(hemi.intensity, isDarkVoid ? 0.08 : 0.65, dt * 2.6);
 
-    // Lanternes realistes qui se balancent
+    // Lanternes realistes qui se balancent + lanternes celestes flottantes
     for (const l of lanterns) {
       l.group.rotation.z = Math.sin(elapsed * 0.9 + l.phase) * 0.045;
       const flicker = 0.88 + 0.12 * Math.sin(elapsed * 5.2 + l.phase);
       l.halo.material.opacity = isDarkVoid ? 0.08 : 0.72 * flicker;
       if (l.light) l.light.intensity = isDarkVoid ? 0.4 : 11.5 * flicker;
+    }
+    for (const sl of skyLanterns) {
+      sl.mesh.position.y += sl.vy * dt;
+      sl.mesh.position.x += Math.sin(elapsed * 0.7 + sl.phase) * 0.16 * dt;
+      sl.mesh.visible = !isDarkVoid;
+      if (sl.mesh.position.y > 14.5) {
+        sl.mesh.position.y = 1.6;
+        sl.mesh.position.x = (Math.random() - 0.5) * 18;
+      }
     }
 
     // Camera fluide + mode exploration libre
