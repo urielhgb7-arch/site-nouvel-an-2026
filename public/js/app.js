@@ -53,6 +53,7 @@ function bootstrap() {
   const detailRecipient = document.getElementById('detail-recipient');
   const detailTitle = document.getElementById('detail-title');
   const detailMessage = document.getElementById('detail-message');
+  const detailSpecialLink = document.getElementById('detail-special-link');
   const detailBackBtn = document.getElementById('detail-back-btn');
   const snowBtn = document.getElementById('snow-btn');
   const soundBtn = document.getElementById('sound-btn');
@@ -62,6 +63,15 @@ function bootstrap() {
   const sound = createSoundEngine();
   let wishTimer = 0;
 
+  const slugByCardId = {
+    'card-space': 'espace',
+    'card-mind': 'esprit',
+    'card-reality': 'realite',
+    'card-power': 'pouvoir',
+    'card-time': 'temps',
+    'card-soul': 'ame',
+  };
+
   const openCardDetail = (card) => {
     sound.unlock();
     sound.playCardTone();
@@ -69,6 +79,10 @@ function bootstrap() {
     detailRecipient.textContent = card.recipient || 'Pour toi';
     detailTitle.textContent = card.title || 'Bonne année 2027';
     detailMessage.textContent = card.message || '';
+    if (detailSpecialLink) {
+      const slug = slugByCardId[card.id] || 'espace';
+      detailSpecialLink.href = `./carte.html?pierre=${encodeURIComponent(slug)}`;
+    }
     cardsGrid.hidden = true;
     cardDetail.hidden = false;
     cardsModal.hidden = false;

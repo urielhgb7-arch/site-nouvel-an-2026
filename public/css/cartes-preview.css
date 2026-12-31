@@ -1,0 +1,432 @@
+/**
+ * @file cartes-preview.css
+ * @brief Styles Shadowbox 3D multicouche (preserve-3d sans aplatissement) pour :
+ *        1) La planche DA comparative des 6 cartes (cartes-preview.html, comme Minuit a l'Abri),
+ *        2) La page speciale dediee a chaque Pierre / destinataire (carte.html?pierre=...).
+ */
+
+:root {
+  --bg-night: #060c1a;
+  --chrome-bg: rgba(7, 13, 28, 0.90);
+  --gold: #ffd47a;
+  --gold-line: rgba(255, 212, 122, 0.32);
+  --ink-light: #f5f7ff;
+  --muted-light: rgba(214, 226, 246, 0.75);
+  --font-display: 'Cormorant Garamond', Georgia, serif;
+  --font-sans: 'DM Sans', system-ui, -apple-system, sans-serif;
+}
+
+body[data-scene='day'] {
+  --bg-night: #f2ece1;
+  --chrome-bg: rgba(250, 246, 238, 0.94);
+  --ink-light: #182032;
+  --muted-light: #4a556b;
+  --gold: #8c5c16;
+  --gold-line: rgba(24, 32, 50, 0.2);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background: radial-gradient(circle at 20% 0%, rgba(255, 208, 106, 0.09), transparent 45%),
+    radial-gradient(circle at 80% 10%, rgba(72, 168, 255, 0.1), transparent 45%),
+    var(--bg-night);
+  color: var(--ink-light);
+  font-family: var(--font-sans);
+  overflow-x: hidden;
+}
+
+/* Barre d'outils DA (facon Minuit a l'Abri) */
+.da-bar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background: var(--chrome-bg);
+  border-bottom: 1px solid var(--gold-line);
+  backdrop-filter: blur(12px);
+  padding: 14px 22px;
+}
+
+.da-bar-inner {
+  max-width: 1320px;
+  margin: 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.da-eyebrow {
+  margin: 0;
+  font-size: 0.68rem;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--gold);
+  font-weight: 600;
+}
+
+.da-heading {
+  margin: 2px 0 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.35rem, 2.4vw, 1.9rem);
+  font-weight: 600;
+}
+
+.da-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.da-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--gold-line);
+  background: rgba(12, 22, 44, 0.5);
+  color: var(--ink-light);
+  font-family: var(--font-sans);
+  font-size: 0.76rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+body[data-scene='day'] .da-btn {
+  background: #fdfaf4;
+}
+
+.da-btn:hover,
+.da-btn[aria-pressed='true'] {
+  border-color: var(--gold);
+  background: rgba(255, 212, 122, 0.16);
+}
+
+/* Grille de la planche DA */
+.board-wrap {
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 36px 20px 72px;
+}
+
+.board-intro {
+  max-width: 68ch;
+  margin: 0 0 32px;
+  color: var(--muted-light);
+  line-height: 1.65;
+}
+
+.board-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 34px;
+}
+
+.board-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.cell-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.75rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted-light);
+}
+
+/* =========================================================
+   ARCHITECTURE SHADOWBOX 3D (preserve-3d sans overflow:hidden parent)
+   ========================================================= */
+.sb-stage {
+  perspective: 1100px;
+  width: 100%;
+  max-width: 390px;
+  margin: 0 auto;
+}
+
+.sb-card {
+  position: relative;
+  min-height: 470px;
+  transform-style: preserve-3d;
+  transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: sbBreathe 7s ease-in-out infinite;
+}
+
+.sb-stage.is-tilting .sb-card {
+  animation: none;
+}
+
+@keyframes sbBreathe {
+  0%, 100% { transform: rotateX(2.4deg) rotateY(-4.8deg); }
+  50% { transform: rotateX(-2.4deg) rotateY(4.8deg); }
+}
+
+.sb-edge {
+  position: absolute;
+  inset: 0;
+  border-radius: 22px;
+  background: var(--edge-color, #1a2644);
+  transform: translateZ(-8px) translateY(6px);
+  box-shadow: 0 26px 56px rgba(0, 0, 0, 0.5);
+}
+
+.sb-surface {
+  position: absolute;
+  inset: 0;
+  border-radius: 22px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+}
+
+.sb-inner-frame {
+  position: absolute;
+  inset: 14px;
+  border-radius: 14px;
+  border: 1px solid currentColor;
+  opacity: 0.24;
+  pointer-events: none;
+}
+
+/* Calque Diamant flottant a translateZ(36px) */
+.sb-float-gem {
+  position: relative;
+  width: 84px;
+  height: 84px;
+  margin: 26px auto 4px;
+  transform: translateZ(36px);
+  filter: drop-shadow(calc(var(--px, 0) * -6px) calc(9px - var(--py, 0) * 5px) 9px rgba(0, 0, 0, 0.34));
+  pointer-events: none;
+}
+
+.sb-diamond-svg {
+  width: 100%;
+  height: 100%;
+}
+
+.sb-content {
+  position: relative;
+  padding: 6px 30px 28px;
+  display: flex;
+  flex-direction: column;
+  text-align: center;
+  transform: translateZ(18px);
+}
+
+.sb-kicker {
+  margin: 0 0 6px;
+  font-size: 0.66rem;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  font-weight: 600;
+  opacity: 0.78;
+}
+
+.sb-recipient {
+  margin: 0 0 6px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--gem-color);
+  letter-spacing: 0.08em;
+}
+
+.sb-title {
+  margin: 0 0 14px;
+  font-family: var(--font-display);
+  font-size: 2.05rem;
+  font-weight: 600;
+  line-height: 1.06;
+}
+
+.sb-body {
+  margin: 0 0 24px;
+  font-size: 0.94rem;
+  line-height: 1.66;
+  opacity: 0.9;
+}
+
+.sb-footer {
+  margin-top: auto;
+  padding-top: 14px;
+  border-top: 1px solid rgba(128, 128, 128, 0.24);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.78rem;
+}
+
+.sb-sig {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 1rem;
+}
+
+.sb-page-link {
+  color: inherit;
+  font-weight: 600;
+  font-size: 0.72rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-decoration: none;
+  padding: 8px 12px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+}
+
+/* 6 Palettes Collector haute lisibilite WCAG AA/AAA */
+.sb-theme-sapphire .sb-surface {
+  background: linear-gradient(165deg, #0b1b3a 0%, #071228 58%, #0e2854 100%);
+}
+.sb-theme-sapphire .sb-card { color: #f2f7ff; }
+
+.sb-theme-atelier .sb-surface {
+  background: linear-gradient(180deg, #faf7f0 0%, #f1eadc 100%);
+  border-color: rgba(35, 35, 38, 0.18);
+}
+.sb-theme-atelier .sb-card { color: #222226; }
+.sb-theme-atelier .sb-recipient { color: #8f6308; }
+
+.sb-theme-velvet .sb-surface {
+  background: linear-gradient(165deg, #6e0d1d 0%, #440712 65%, #2a050c 100%);
+}
+.sb-theme-velvet .sb-card { color: #faf2ec; }
+
+.sb-theme-amethyst .sb-surface {
+  background: linear-gradient(180deg, #f5eefc 0%, #eadcf9 100%);
+}
+.sb-theme-amethyst .sb-card { color: #2a1640; }
+.sb-theme-amethyst .sb-recipient { color: #6732a8; }
+
+.sb-theme-emerald .sb-surface {
+  background: linear-gradient(165deg, #0a2b1e 0%, #061c14 64%, #0f3b29 100%);
+}
+.sb-theme-emerald .sb-card { color: #eefaf3; }
+
+.sb-theme-amber .sb-surface {
+  background: linear-gradient(165deg, #3b1908 0%, #240e04 64%, #4f220b 100%);
+}
+.sb-theme-amber .sb-card { color: #fff4e8; }
+
+/* =========================================================
+   PAGE SPECIALE DEDIEE (carte.html?pierre=...) AVEC CHAPITRES WRAPPED
+   ========================================================= */
+.special-bg-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.special-shell {
+  position: relative;
+  z-index: 2;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 22px 18px 28px;
+}
+
+.special-top {
+  width: min(100%, 540px);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.wrapped-dots {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.wrapped-step-btn {
+  min-height: 44px;
+  border: 0;
+  background: none;
+  padding: 10px 4px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--ink-light);
+  font-family: var(--font-sans);
+  font-size: 0.7rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  opacity: 0.52;
+}
+
+.wrapped-step-btn.is-active {
+  opacity: 1;
+  color: var(--gold);
+}
+
+.wrapped-track {
+  width: 100%;
+  height: 2px;
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.wrapped-step-btn.is-active .wrapped-track {
+  background: var(--stone-accent, var(--gold));
+}
+
+.chapter-panel {
+  max-width: 500px;
+  text-align: center;
+  padding: 28px 16px;
+}
+
+.chapter-num {
+  margin: 0 0 12px;
+  font-size: 0.75rem;
+  letter-spacing: 0.26em;
+  text-transform: uppercase;
+  color: var(--stone-accent, var(--gold));
+}
+
+.chapter-headline {
+  margin: 0 0 30px;
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 5.4vw, 3.1rem);
+  font-weight: 500;
+  line-height: 1.15;
+}
+
+.special-bottom {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sb-card {
+    animation: none !important;
+    transform: none !important;
+  }
+}

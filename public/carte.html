@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Page Spéciale · Carte 2027</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/cartes-preview.css" />
+</head>
+<body data-scene="night">
+  <canvas id="special-bg-canvas" class="special-bg-canvas" aria-hidden="true"></canvas>
+
+  <div class="special-shell">
+    <header class="special-top">
+      <div id="wrapped-dots" class="wrapped-dots" role="tablist" aria-label="Étapes de la carte"></div>
+    </header>
+
+    <main id="special-stage" aria-live="polite">
+      <section id="chapter-panel" class="chapter-panel">
+        <p id="chapter-num" class="chapter-num"></p>
+        <h1 id="chapter-headline" class="chapter-headline"></h1>
+        <button id="chapter-next-btn" type="button" class="da-btn">Continuer →</button>
+      </section>
+
+      <section id="card-holder" hidden></section>
+    </main>
+
+    <footer class="special-bottom">
+      <a class="da-btn" href="./cartes-preview.html">Toutes les 6 cartes (DA)</a>
+      <a class="da-btn" href="./index.html">← Retour au Lac &amp; Sanctuaire 3D</a>
+    </footer>
+  </div>
+
+  <script type="module" src="./js/carte-speciale.js"></script>
+</body>
+</html>

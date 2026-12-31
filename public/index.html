@@ -58,16 +58,24 @@
             <p class="eyebrow">OFFRANDES DE 2027</p>
             <h2 id="cards-heading" class="cards-heading">Pour mes proches</h2>
           </div>
-          <button id="cards-close-btn" type="button" class="btn-hairline btn-square" aria-label="Fermer">✕</button>
+          <div class="sanctuary-actions">
+            <a class="btn-hairline" href="./cartes-preview.html"><span>Planche DA (6 cartes)</span></a>
+            <button id="cards-close-btn" type="button" class="btn-hairline btn-square" aria-label="Fermer">✕</button>
+          </div>
         </div>
         <div id="cards-grid" class="cards-grid"></div>
         <article id="card-detail" class="card-detail" hidden>
           <p id="detail-recipient" class="eyebrow"></p>
           <h3 id="detail-title" class="detail-title"></h3>
           <p id="detail-message" class="detail-message"></p>
-          <button id="detail-back-btn" type="button" class="btn-hairline">
-            <span>← Retour aux vœux</span>
-          </button>
+          <div class="sanctuary-actions">
+            <a id="detail-special-link" class="btn-hairline btn-primary" href="./carte.html?pierre=espace">
+              <span>Ouvrir sa page spéciale →</span>
+            </a>
+            <button id="detail-back-btn" type="button" class="btn-hairline">
+              <span>← Retour aux vœux</span>
+            </button>
+          </div>
         </article>
       </div>
     </div>

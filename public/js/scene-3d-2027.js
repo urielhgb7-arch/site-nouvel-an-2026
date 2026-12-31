@@ -192,13 +192,13 @@ function createAlpineLakeMesh(lanternCount) {
 function createAncientOneTimeline(mandalaTex, sparkTex) {
   const group = new THREE.Group();
 
-  // Courbe principale du flux temporel ambre-or
+  // Courbe VERTICALE du flux temporel ambre-or au-dessus de l'autel (les 6 diamants sont alignes verticalement !)
   const pts = [];
   for (let i = 0; i <= 44; i += 1) {
     const u = i / 44;
-    const x = -2.3 + u * 4.6;
-    const y = Math.sin(u * Math.PI * 1.6) * 0.14;
-    const z = Math.cos(u * Math.PI * 1.4) * 0.10;
+    const y = -0.55 + u * 2.15;
+    const x = Math.sin(u * Math.PI * 1.8) * 0.14;
+    const z = Math.cos(u * Math.PI * 1.6) * 0.10;
     pts.push(new THREE.Vector3(x, y, z));
   }
   const curve = new THREE.CatmullRomCurve3(pts);
@@ -254,7 +254,7 @@ function createAncientOneTimeline(mandalaTex, sparkTex) {
     }),
   );
   mandala.position.copy(pts[0]);
-  mandala.rotation.y = Math.PI * 0.35;
+  mandala.rotation.x = Math.PI * 0.5;
   group.add(mandala);
 
   // Poussieres d'or dérivant le long du courant
@@ -501,35 +501,35 @@ export function createScene3D2027(canvas, options = {}) {
   sanctuaryCore.add(ancientTimeline.group);
 
   const stoneDefs = [
-    { id: 'card-space', color: '#2998FF', u: 0.18 },
-    { id: 'card-mind', color: '#FFD22E', u: 0.30 },
-    { id: 'card-reality', color: '#FF2E4C', u: 0.42 },
-    { id: 'card-power', color: '#A845FF', u: 0.54 },
-    { id: 'card-time', color: '#1CF06A', u: 0.66 },
-    { id: 'card-soul', color: '#FF7B1C', u: 0.78 },
+    { id: 'card-space', slug: 'espace', color: '#2998FF', u: 0.12 },
+    { id: 'card-mind', slug: 'esprit', color: '#FFD22E', u: 0.27 },
+    { id: 'card-reality', slug: 'realite', color: '#FF2E4C', u: 0.42 },
+    { id: 'card-power', slug: 'pouvoir', color: '#A845FF', u: 0.57 },
+    { id: 'card-time', slug: 'temps', color: '#1CF06A', u: 0.72 },
+    { id: 'card-soul', slug: 'ame', color: '#FF7B1C', u: 0.87 },
   ];
   const stoneOrbs = stoneDefs.map((sd, i) => {
     const holder = new THREE.Group();
     const crystal = new THREE.Mesh(
-      new THREE.IcosahedronGeometry(0.085, 1),
+      new THREE.OctahedronGeometry(0.10, 0),
       new THREE.MeshStandardMaterial({
         color: new THREE.Color(sd.color),
         emissive: new THREE.Color(sd.color),
         emissiveIntensity: 1.75,
-        roughness: 0.14,
-        metalness: 0.12,
+        roughness: 0.08,
+        metalness: 0.16,
       }),
     );
     const halo = new THREE.Sprite(new THREE.SpriteMaterial({
       map: sparkTex, color: sd.color, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false,
     }));
-    halo.scale.set(0.56, 0.56, 1);
-    crystal.userData = { stoneId: sd.id };
-    halo.userData = { stoneId: sd.id };
-    holder.userData = { stoneId: sd.id };
+    halo.scale.set(0.52, 0.52, 1);
+    crystal.userData = { stoneId: sd.id, stoneSlug: sd.slug };
+    halo.userData = { stoneId: sd.id, stoneSlug: sd.slug };
+    holder.userData = { stoneId: sd.id, stoneSlug: sd.slug };
     holder.add(crystal, halo);
     sanctuaryCore.add(holder);
-    return { id: sd.id, u: sd.u, holder, crystal, halo, index: i };
+    return { id: sd.id, slug: sd.slug, u: sd.u, holder, crystal, halo, index: i };
   });
   scene.add(sanctuaryCore);
 
@@ -984,14 +984,14 @@ export function createScene3D2027(canvas, options = {}) {
       for (const s of stoneOrbs) {
         const isRem = removedStoneId === s.id;
         const basePt = ancientTimeline.curve.getPoint(s.u);
-        const orbitY = Math.sin(elapsed * 2.1 + s.index * 1.05) * 0.11;
-        const orbitZ = Math.cos(elapsed * 2.1 + s.index * 1.05) * 0.11;
+        const gentleX = Math.sin(elapsed * 1.8 + s.index * 1.1) * 0.055;
+        const gentleZ = Math.cos(elapsed * 1.8 + s.index * 1.1) * 0.055;
         const targetPos = isRem
-          ? new THREE.Vector3(basePt.x, basePt.y + 0.44, basePt.z + 0.18)
-          : new THREE.Vector3(basePt.x, basePt.y + orbitY, basePt.z + orbitZ);
+          ? new THREE.Vector3(basePt.x + 0.36, basePt.y, basePt.z + 0.24)
+          : new THREE.Vector3(basePt.x + gentleX, basePt.y, basePt.z + gentleZ);
         s.holder.position.lerp(targetPos, Math.min(1, dt * 5.2));
-        s.crystal.rotation.y = elapsed * 1.4 + s.index;
-        s.crystal.rotation.x = elapsed * 0.7 + s.index;
+        // Chaque diamant tourne verticalement autour de son axe Y (pointe en bas, table en haut) !
+        s.crystal.rotation.set(0, elapsed * 1.35 + s.index, 0);
         s.crystal.scale.setScalar(isRem ? 1.45 : 1.0);
       }
     }

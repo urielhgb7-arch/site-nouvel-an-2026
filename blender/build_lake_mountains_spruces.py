@@ -39,34 +39,41 @@ def _clear():
 
 
 def build_raw_infinity_stones():
-    """@brief Sculpte les 6 Pierres d'Infini brutes organiques (comme dans la main de L'Ancien dans Endgame)."""
+    """@brief Sculpte 6 diamants simples et nets (table octogonale, couronne facettee, ceinture vive et pavillon en pointe)."""
     _clear()
     specs = [
-        ("Stone_Space", (-0.75, 0, 0), (0.14, 0.58, 1.0, 1.0), 11),
-        ("Stone_Mind", (-0.45, 0, 0), (1.0, 0.78, 0.14, 1.0), 22),
-        ("Stone_Reality", (-0.15, 0, 0), (1.0, 0.14, 0.24, 1.0), 33),
-        ("Stone_Power", (0.15, 0, 0), (0.68, 0.24, 1.0, 1.0), 44),
-        ("Stone_Time", (0.45, 0, 0), (0.10, 0.95, 0.42, 1.0), 55),
-        ("Stone_Soul", (0.75, 0, 0), (1.0, 0.46, 0.10, 1.0), 66),
+        ("Stone_Space", (-0.75, 0, 0), (0.16, 0.62, 1.0, 1.0)),
+        ("Stone_Mind", (-0.45, 0, 0), (1.0, 0.80, 0.16, 1.0)),
+        ("Stone_Reality", (-0.15, 0, 0), (1.0, 0.16, 0.28, 1.0)),
+        ("Stone_Power", (0.15, 0, 0), (0.68, 0.28, 1.0, 1.0)),
+        ("Stone_Time", (0.45, 0, 0), (0.10, 0.94, 0.45, 1.0)),
+        ("Stone_Soul", (0.75, 0, 0), (1.0, 0.48, 0.12, 1.0)),
     ]
     objs = []
-    for name, loc, rgba, seed in specs:
-        rng = random.Random(seed)
+    sides = 8
+    for name, loc, rgba in specs:
         bm = bmesh.new()
-        bmesh.ops.create_icosphere(bm, subdivisions=2, radius=0.095)
-        # Clivages cristallins bruts asymetriques (forme pepite allongee organique)
-        planes = [rng.uniform(0, math.pi * 2) for _ in range(5)]
-        for v in bm.verts:
-            p = Vector(v.co)
-            p.z *= 1.38
-            p.x *= 0.88
-            p.y *= 0.78
-            jag = 1.0 + 0.18 * math.sin(p.x * 26.0 + seed) * math.cos(p.z * 22.0 - seed)
-            for pl in planes:
-                d = p.x * math.cos(pl) + p.y * math.sin(pl)
-                if d > 0.045:
-                    p -= Vector((math.cos(pl), math.sin(pl), 0.15)) * (d - 0.045) * 0.42
-            v.co = p * jag * rng.uniform(0.93, 1.07)
+        r_table = 0.052
+        r_upper = 0.088
+        r_girdle = 0.096
+        z_top = 0.115
+        z_up = 0.045
+        z_gir = 0.010
+        z_tip = -0.135
+
+        ring_top = [bm.verts.new((math.cos(i * 2 * math.pi / sides) * r_table, math.sin(i * 2 * math.pi / sides) * r_table, z_top)) for i in range(sides)]
+        ring_up = [bm.verts.new((math.cos((i + 0.5) * 2 * math.pi / sides) * r_upper, math.sin((i + 0.5) * 2 * math.pi / sides) * r_upper, z_up)) for i in range(sides)]
+        ring_gir = [bm.verts.new((math.cos(i * 2 * math.pi / sides) * r_girdle, math.sin(i * 2 * math.pi / sides) * r_girdle, z_gir)) for i in range(sides)]
+        v_tip = bm.verts.new((0.0, 0.0, z_tip))
+
+        bm.faces.new(ring_top)
+        for i in range(sides):
+            inext = (i + 1) % sides
+            bm.faces.new((ring_top[i], ring_up[i], ring_top[inext]))
+            bm.faces.new((ring_top[inext], ring_up[i], ring_gir[inext]))
+            bm.faces.new((ring_top[i], ring_gir[i], ring_up[i]))
+            bm.faces.new((ring_gir[i], v_tip, ring_gir[inext]))
+
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
         mesh = bpy.data.meshes.new(name + "_Mesh")
         bm.to_mesh(mesh)
@@ -75,7 +82,7 @@ def build_raw_infinity_stones():
             poly.use_smooth = False
         obj = bpy.data.objects.new(name, mesh)
         obj.location = Vector(loc)
-        mat = _mk_mat(name + "_Mat", rgba, rough=0.12, metal=0.10, emit_rgba=rgba, emit_str=3.2)
+        mat = _mk_mat(name + "_Mat", rgba, rough=0.06, metal=0.14, emit_rgba=rgba, emit_str=2.8)
         obj.data.materials.append(mat)
         bpy.context.scene.collection.objects.link(obj)
         objs.append(obj)
@@ -85,7 +92,7 @@ def build_raw_infinity_stones():
         o.select_set(True)
     out = os.path.join(PUBLIC_ASSETS, "infinity-stones.glb")
     bpy.ops.export_scene.gltf(filepath=out, export_format="GLB", use_selection=True, export_yup=True, export_normals=True, export_materials="EXPORT")
-    print(f"EXPORTED_RAW_STONES={out} SIZE={os.path.getsize(out)}")
+    print(f"EXPORTED_DIAMOND_STONES={out} SIZE={os.path.getsize(out)}")
 
 
 def build_concept_spruce():
