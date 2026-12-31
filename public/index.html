@@ -215,17 +215,61 @@
     <span id="final-three-digit" class="final-three-digit">03</span>
   </div>
 
-  <!-- Zone inferieure : aide ephemere + UNE SEULE action principale -->
+  <!-- Zone inferieure : aide ephemere + action principale + selecteur des 6 Pierres -->
   <main class="hud-bottom">
     <p id="gesture-hint" class="gesture-hint">Touche l’eau, le ciel ou un personnage pour explorer</p>
 
-    <button id="make-wish-btn" type="button" class="brass-btn brass-btn--primary" data-brass>
-      <span class="brass-rim" aria-hidden="true"></span>
-      <span class="brass-ripple" aria-hidden="true"></span>
-      <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="4" width="10" height="13" rx="3.5" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="11.5" r="2" fill="currentColor"/><path d="M5 20h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
-      <span>Faire un vœu pour 2027</span>
-    </button>
+    <div class="hud-bottom-bar">
+      <button id="stones-toggle-btn" type="button" class="brass-btn" data-brass aria-expanded="false" aria-controls="stones-dock">
+        <span class="brass-rim" aria-hidden="true"></span>
+        <span class="stones-mini-dots" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>
+        <span>Les 6 Pierres</span>
+      </button>
+
+      <button id="make-wish-btn" type="button" class="brass-btn brass-btn--primary" data-brass>
+        <span class="brass-rim" aria-hidden="true"></span>
+        <span class="brass-ripple" aria-hidden="true"></span>
+        <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="4" width="10" height="13" rx="3.5" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="11.5" r="2" fill="currentColor"/><path d="M5 20h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        <span>Faire un vœu pour 2027</span>
+      </button>
+    </div>
+
+    <div id="stones-dock" class="stones-dock" hidden role="tablist" aria-label="Choisir une pierre pour révéler sa carte"></div>
   </main>
+
+  <!-- Carte laterale revelee au clic d'une Pierre (avec QR code scannable & telechargement direct) -->
+  <aside id="stone-side-panel" class="stone-side-panel" hidden aria-live="polite" aria-label="Carte révélée par la pierre">
+    <div class="glass-sheet stone-card-sheet">
+      <div class="sheet-head">
+        <div>
+          <p id="stone-card-kicker" class="eyebrow">BONNE ANNÉE 2027 · MEILLEURS VŒUX</p>
+          <h2 id="stone-card-title" class="sheet-title"></h2>
+        </div>
+        <button id="stone-card-close" type="button" class="brass-icon-btn" aria-label="Fermer la carte">✕</button>
+      </div>
+      <div class="stone-card-visual">
+        <img id="stone-card-gem" class="stone-card-gem" alt="" width="76" height="76" />
+        <img id="stone-card-sticker" class="stone-card-sticker" alt="" width="96" height="96" />
+      </div>
+      <p id="stone-card-theme" class="stone-card-theme"></p>
+      <p id="stone-card-body" class="stone-card-body"></p>
+      <p id="stone-card-sign" class="stone-card-sign"></p>
+      <div class="stone-qr-box">
+        <img id="stone-card-qr" class="qr-img" alt="QR code pour ouvrir et télécharger la carte" width="128" height="128" />
+        <span class="stone-qr-hint">Scanne pour ouvrir &amp; télécharger la carte</span>
+      </div>
+      <div class="share-buttons">
+        <button id="stone-card-dl-btn" type="button" class="brass-btn brass-btn--primary" data-brass>
+          <span class="brass-rim" aria-hidden="true"></span>
+          <span>Télécharger 1080×1920</span>
+        </button>
+        <a id="stone-card-page-link" class="brass-btn" href="./carte.html" data-brass>
+          <span class="brass-rim" aria-hidden="true"></span>
+          <span>Page spéciale →</span>
+        </a>
+      </div>
+    </div>
+  </aside>
 
   <!-- Panneau lateral de composition de voeu (laisse la lanterne 100% nette et visible juste a cote !) -->
   <div id="wish-composer-modal" class="wish-side-overlay" hidden role="dialog" aria-modal="false" aria-labelledby="wish-composer-title">
@@ -282,9 +326,13 @@
         </div>
       </div>
 
-      <!-- Vue partage apres l'envoi sur le lac -->
+      <!-- Vue partage apres l'envoi sur le lac (avec QR code scannable) -->
       <div id="wish-share-view" class="share-view" hidden>
-        <p class="sheet-sub">Ta carte s’est pliée dans une lanterne dorée et glisse maintenant sur le lac. Partage ce lien personnel (sans serveur) :</p>
+        <p class="sheet-sub">Bonne année 2027 · Meilleurs vœux ! Ta lanterne brille sur le lac. Scanne le QR code ou partage ce lien :</p>
+        <div class="stone-qr-box">
+          <img id="share-qr-img" class="qr-img" alt="QR code du vœu 2027" width="132" height="132" />
+          <span class="stone-qr-hint">Scanne pour télécharger la carte directement</span>
+        </div>
         <input id="share-url-input" class="share-url-input" type="text" readonly aria-label="Lien personnel du vœu" />
         <div class="share-buttons">
           <a id="share-wa-btn" class="brass-btn brass-btn--primary" href="https://wa.me/" target="_blank" rel="noopener noreferrer" data-brass>

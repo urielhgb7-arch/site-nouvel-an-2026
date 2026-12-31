@@ -482,66 +482,127 @@ function buildAnimatedCharacter(cfg, lanternTex, mistTex) {
   root.position.set(cfg.x, 0.28, cfg.z);
   const sc = cfg.scale;
 
-  const coatMat = new THREE.MeshStandardMaterial({ color: cfg.coat, roughness: 0.90, metalness: 0.0, envMapIntensity: 0.14 });
-  const skinMat = new THREE.MeshStandardMaterial({ color: '#b88262', roughness: 0.76, metalness: 0.0, envMapIntensity: 0.18 });
-  const knitMat = new THREE.MeshStandardMaterial({ color: cfg.beanie, roughness: 0.95, metalness: 0.0, envMapIntensity: 0.1 });
+  const coatMat = new THREE.MeshStandardMaterial({ color: cfg.coat, roughness: 0.90, metalness: 0.0, envMapIntensity: 0.16 });
+  const pantsMat = new THREE.MeshStandardMaterial({ color: '#1b2029', roughness: 0.92, metalness: 0.0, envMapIntensity: 0.1 });
+  const skinMat = new THREE.MeshStandardMaterial({ color: '#bd8565', roughness: 0.72, metalness: 0.0, envMapIntensity: 0.18 });
+  const knitMat = new THREE.MeshStandardMaterial({ color: cfg.beanie, roughness: 0.96, metalness: 0.0, envMapIntensity: 0.08 });
   const scarfMat = new THREE.MeshStandardMaterial({ color: cfg.scarf, roughness: 0.94, metalness: 0.0 });
-  const bootMat = new THREE.MeshStandardMaterial({ color: '#18181b', roughness: 0.85 });
+  const bootMat = new THREE.MeshStandardMaterial({ color: '#141312', roughness: 0.78 });
+  const gloveMat = new THREE.MeshStandardMaterial({ color: '#2b2420', roughness: 0.9 });
 
-  // Jambes & bottes
+  // Jambes humaines galbees + bottes d'hiver posees sur le ponton
   const hip = new THREE.Group();
-  hip.position.y = 0.78 * sc;
+  hip.position.y = 0.80 * sc;
   root.add(hip);
 
-  const legL = new THREE.Mesh(new THREE.CylinderGeometry(0.08 * sc, 0.07 * sc, 0.74 * sc, 8), bootMat);
-  legL.position.set(-0.11 * sc, -0.37 * sc, 0);
-  const legR = legL.clone();
-  legR.position.x = 0.11 * sc;
+  const buildLeg = (side) => {
+    const lg = new THREE.Group();
+    lg.position.set(side * 0.105 * sc, 0, 0);
+    const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.082 * sc, 0.066 * sc, 0.40 * sc, 12), pantsMat);
+    thigh.position.y = -0.20 * sc;
+    const knee = new THREE.Mesh(new THREE.SphereGeometry(0.065 * sc, 10, 8), pantsMat);
+    knee.position.y = -0.40 * sc;
+    const calf = new THREE.Mesh(new THREE.CylinderGeometry(0.062 * sc, 0.048 * sc, 0.34 * sc, 12), pantsMat);
+    calf.position.y = -0.57 * sc;
+    const bootShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.056 * sc, 0.058 * sc, 0.12 * sc, 10), bootMat);
+    bootShaft.position.y = -0.74 * sc;
+    const bootFoot = new THREE.Mesh(new THREE.BoxGeometry(0.095 * sc, 0.068 * sc, 0.21 * sc), bootMat);
+    bootFoot.position.set(0, -0.77 * sc, 0.045 * sc);
+    lg.add(thigh, knee, calf, bootShaft, bootFoot);
+    return lg;
+  };
+  const legL = buildLeg(-1);
+  const legR = buildLeg(1);
   hip.add(legL, legR);
 
-  // Torse articule (manteau + echarpe + tete + bonnet)
+  // Torse sculpte au tour (LatheGeometry) : manteau cintré + epaules arrondies + col + echarpe pendante
   const torso = new THREE.Group();
   hip.add(torso);
 
-  const coat = new THREE.Mesh(new THREE.CylinderGeometry(0.20 * sc, 0.26 * sc, 0.72 * sc, 10), coatMat);
-  coat.position.y = 0.36 * sc;
-  const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.14 * sc, 0.048 * sc, 7, 14), scarfMat);
-  scarf.rotation.x = Math.PI * 0.5;
-  scarf.position.y = 0.72 * sc;
+  const coatProfile = [
+    new THREE.Vector2(0.01, -0.10 * sc),
+    new THREE.Vector2(0.26 * sc, -0.09 * sc),
+    new THREE.Vector2(0.23 * sc, 0.08 * sc),
+    new THREE.Vector2(0.185 * sc, 0.28 * sc),
+    new THREE.Vector2(0.215 * sc, 0.48 * sc),
+    new THREE.Vector2(0.225 * sc, 0.60 * sc),
+    new THREE.Vector2(0.155 * sc, 0.68 * sc),
+    new THREE.Vector2(0.075 * sc, 0.72 * sc),
+  ];
+  const coatGeo = new THREE.LatheGeometry(coatProfile, 18);
+  coatGeo.scale(1.06, 1.0, 0.80);
+  const coat = new THREE.Mesh(coatGeo, coatMat);
 
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.14 * sc, 12, 10), skinMat);
-  head.position.y = 0.88 * sc;
-  const beanie = new THREE.Mesh(new THREE.SphereGeometry(0.148 * sc, 12, 9, 0, Math.PI * 2, 0, Math.PI * 0.58), knitMat);
-  beanie.position.y = 0.90 * sc;
-  const pom = new THREE.Mesh(new THREE.SphereGeometry(0.045 * sc, 8, 6), knitMat);
-  pom.position.y = 1.07 * sc;
+  // Epaules douces + cou + echarpe tricotee avec pan avant
+  const shoulderCap = new THREE.Mesh(new THREE.SphereGeometry(0.21 * sc, 14, 10), coatMat);
+  shoulderCap.scale.set(1.18, 0.52, 0.76);
+  shoulderCap.position.y = 0.62 * sc;
 
-  // Bras articules
-  const armL = new THREE.Group();
-  armL.position.set(-0.22 * sc, 0.64 * sc, 0);
-  const armLMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.055 * sc, 0.048 * sc, 0.54 * sc, 8), coatMat);
-  armLMesh.position.y = -0.25 * sc;
-  armL.add(armLMesh);
+  const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.115 * sc, 0.042 * sc, 10, 18), scarfMat);
+  scarf.rotation.x = Math.PI * 0.52;
+  scarf.position.y = 0.71 * sc;
+  const scarfTail = new THREE.Mesh(new THREE.BoxGeometry(0.068 * sc, 0.28 * sc, 0.026 * sc), scarfMat);
+  scarfTail.position.set(0.055 * sc, 0.54 * sc, 0.165 * sc);
+  scarfTail.rotation.x = -0.14;
+  scarfTail.rotation.z = 0.08;
 
-  const armR = new THREE.Group();
-  armR.position.set(0.22 * sc, 0.64 * sc, 0);
-  const armRMesh = armLMesh.clone();
-  armR.add(armRMesh);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.056 * sc, 0.064 * sc, 0.12 * sc, 10), skinMat);
+  neck.position.y = 0.75 * sc;
 
-  // Lanterne portee + lumiere chaude qui eclaire les mains et le visage
-  const heldLantern = buildPaperLantern('#ffcb70', 0.82 * sc, lanternTex);
-  heldLantern.group.position.set(0, -0.04 * sc, 0.44 * sc);
-  const faceGlow = new THREE.PointLight('#ffb14f', 2.8, 3.8, 1.8);
-  faceGlow.position.set(0, 0.52 * sc, 0.42 * sc);
+  // Tete ovale proportionnee + nez discret + bonnet en laine a revers
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.118 * sc, 16, 14), skinMat);
+  head.scale.set(0.92, 1.08, 0.98);
+  head.position.y = 0.89 * sc;
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.018 * sc, 0.042 * sc, 6), skinMat);
+  nose.rotation.x = Math.PI * 0.45;
+  nose.position.set(0, 0.88 * sc, 0.118 * sc);
+  const beanie = new THREE.Mesh(new THREE.SphereGeometry(0.124 * sc, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.58), knitMat);
+  beanie.scale.set(0.96, 1.08, 1.02);
+  beanie.position.set(0, 0.915 * sc, -0.008 * sc);
+  const beanieCuff = new THREE.Mesh(new THREE.TorusGeometry(0.118 * sc, 0.022 * sc, 8, 18), knitMat);
+  beanieCuff.rotation.x = Math.PI * 0.48;
+  beanieCuff.position.set(0, 0.925 * sc, -0.005 * sc);
+  const pom = new THREE.Mesh(new THREE.SphereGeometry(0.036 * sc, 10, 8), knitMat);
+  pom.position.set(0, 1.06 * sc, -0.035 * sc);
+
+  // Bras articules (epaule + coude flechi + avant-bras + moufle chaude)
+  const buildArm = (side) => {
+    const sh = new THREE.Group();
+    sh.position.set(side * 0.22 * sc, 0.61 * sc, 0.01 * sc);
+    const shCap = new THREE.Mesh(new THREE.SphereGeometry(0.062 * sc, 10, 8), coatMat);
+    const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.056 * sc, 0.048 * sc, 0.28 * sc, 10), coatMat);
+    upper.position.y = -0.14 * sc;
+    const elbow = new THREE.Group();
+    elbow.position.y = -0.28 * sc;
+    elbow.rotation.x = -0.58;
+    elbow.rotation.z = side * -0.12;
+    const elbowJoint = new THREE.Mesh(new THREE.SphereGeometry(0.048 * sc, 10, 8), coatMat);
+    const fore = new THREE.Mesh(new THREE.CylinderGeometry(0.048 * sc, 0.040 * sc, 0.24 * sc, 10), coatMat);
+    fore.position.y = -0.12 * sc;
+    const mitten = new THREE.Mesh(new THREE.SphereGeometry(0.044 * sc, 10, 8), gloveMat);
+    mitten.scale.set(0.95, 1.18, 0.85);
+    mitten.position.y = -0.26 * sc;
+    elbow.add(elbowJoint, fore, mitten);
+    sh.add(shCap, upper, elbow);
+    return sh;
+  };
+  const armL = buildArm(-1);
+  const armR = buildArm(1);
+
+  // Lanterne portee + lumiere chaude qui eclaire les mains, l'echarpe et le visage
+  const heldLantern = buildPaperLantern('#ffcb70', 0.78 * sc, lanternTex);
+  heldLantern.group.position.set(0, -0.02 * sc, 0.44 * sc);
+  const faceGlow = new THREE.PointLight('#ffb14f', 3.4, 4.2, 1.7);
+  faceGlow.position.set(0, 0.54 * sc, 0.44 * sc);
 
   // Buee de respiration visible dans le froid
   const breath = new THREE.Sprite(new THREE.SpriteMaterial({
     map: mistTex, color: '#dce8f6', transparent: true, opacity: 0.0, depthWrite: false,
   }));
-  breath.position.set(0, 0.86 * sc, 0.24 * sc);
-  breath.scale.set(0.32 * sc, 0.22 * sc, 1);
+  breath.position.set(0, 0.86 * sc, 0.22 * sc);
+  breath.scale.set(0.30 * sc, 0.20 * sc, 1);
 
-  torso.add(coat, scarf, head, beanie, pom, armL, armR, heldLantern.group, faceGlow, breath);
+  torso.add(coat, shoulderCap, scarf, scarfTail, neck, head, nose, beanie, beanieCuff, pom, armL, armR, heldLantern.group, faceGlow, breath);
 
   root.traverse((o) => {
     o.userData = { characterId: cfg.id };

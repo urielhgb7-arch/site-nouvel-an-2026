@@ -22,7 +22,9 @@ import {
   decodeWishFromHash,
   exportWishCard1080x1920,
   normalizeWish,
+  renderQrDataUrl,
 } from './wish-link.js';
+import { SPECIAL_CARDS_2027 } from './special-cards-data.js';
 
 /**
  * @brief Calcule un score de capacite materielle/reseau pour choisir automatiquement 3d, 2d5 ou lite.
@@ -177,10 +179,27 @@ function bootstrap() {
   const lwcFrom = document.getElementById('lwc-from');
   const wishShareView = document.getElementById('wish-share-view');
   const shareUrlInput = /** @type {HTMLInputElement|null} */ (document.getElementById('share-url-input'));
+  const shareQrImg = /** @type {HTMLImageElement|null} */ (document.getElementById('share-qr-img'));
   const shareWaBtn = /** @type {HTMLAnchorElement|null} */ (document.getElementById('share-wa-btn'));
   const shareCopyBtn = document.getElementById('share-copy-btn');
   const sharePngBtn = document.getElementById('share-png-btn');
   const shareFeedback = document.getElementById('share-feedback');
+
+  // Selecteur des 6 Pierres & carte laterale avec QR code
+  const stonesToggleBtn = document.getElementById('stones-toggle-btn');
+  const stonesDock = document.getElementById('stones-dock');
+  const stoneSidePanel = document.getElementById('stone-side-panel');
+  const stoneCardClose = document.getElementById('stone-card-close');
+  const stoneCardTitle = document.getElementById('stone-card-title');
+  const stoneCardKicker = document.getElementById('stone-card-kicker');
+  const stoneCardGem = /** @type {HTMLImageElement|null} */ (document.getElementById('stone-card-gem'));
+  const stoneCardSticker = /** @type {HTMLImageElement|null} */ (document.getElementById('stone-card-sticker'));
+  const stoneCardTheme = document.getElementById('stone-card-theme');
+  const stoneCardBody = document.getElementById('stone-card-body');
+  const stoneCardSign = document.getElementById('stone-card-sign');
+  const stoneCardQr = /** @type {HTMLImageElement|null} */ (document.getElementById('stone-card-qr'));
+  const stoneCardDlBtn = document.getElementById('stone-card-dl-btn');
+  const stoneCardPageLink = /** @type {HTMLAnchorElement|null} */ (document.getElementById('stone-card-page-link'));
 
   // Lanterne recue
   const recModal = document.getElementById('received-lantern-modal');
@@ -378,6 +397,13 @@ function bootstrap() {
         if (act === 'FINAL_THREE') playlist.setDucking(true);
         else if (act === 'CELEBRATION') {
           playlist.transitionToFestive2027().catch(() => {});
+          // Revele les 6 Pierres « Bonne annee 2027 » a la fin du feu d'artifice de minuit !
+          window.setTimeout(() => {
+            if (stonesDock) {
+              stonesDock.hidden = false;
+              stonesToggleBtn?.setAttribute('aria-expanded', 'true');
+            }
+          }, 4200);
         } else {
           playlist.setDucking(false);
         }
@@ -604,9 +630,78 @@ function bootstrap() {
     });
   });
 
+  let activeStoneCard = null;
+  const SLUG_TO_WISH_THEME = { espace: 'neige', esprit: 'or', realite: 'feu', pouvoir: 'feu', temps: 'aurore', ame: 'or' };
+
+  const openStoneCard = (card) => {
+    if (!card || !stoneSidePanel) return;
+    activeStoneCard = card;
+    stoneSidePanel.style.setProperty('--active-gem', card.gemHex);
+    if (stoneCardKicker) stoneCardKicker.textContent = 'BONNE ANNÉE 2027 · MEILLEURS VŒUX';
+    if (stoneCardTitle) stoneCardTitle.textContent = card.title;
+    if (stoneCardGem) { stoneCardGem.src = `./assets/stones/stone-${card.slug}.png`; stoneCardGem.alt = card.stoneLabel; }
+    if (stoneCardSticker) { stoneCardSticker.src = `./assets/stickers/sticker-${card.slug}.png`; stoneCardSticker.alt = card.styleName; }
+    if (stoneCardTheme) stoneCardTheme.textContent = `${card.stoneLabel} · ${card.styleName}`;
+    if (stoneCardBody) stoneCardBody.textContent = `« ${card.body} »`;
+    if (stoneCardSign) stoneCardSign.textContent = card.signature;
+    const targetUrl = `https://site-nouvel-an-2026-sooty.vercel.app/carte.html?stone=${encodeURIComponent(card.slug)}`;
+    if (stoneCardPageLink) stoneCardPageLink.href = `./carte.html?stone=${encodeURIComponent(card.slug)}`;
+    if (stoneCardQr) stoneCardQr.src = renderQrDataUrl(targetUrl, 136);
+    stonesDock?.querySelectorAll('.stone-orb-btn').forEach((b) => {
+      b.classList.toggle('is-active', b.getAttribute('data-slug') === card.slug);
+    });
+    stoneSidePanel.hidden = false;
+  };
+
+  if (stonesDock) {
+    SPECIAL_CARDS_2027.forEach((card) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'stone-orb-btn';
+      btn.dataset.slug = card.slug;
+      btn.setAttribute('role', 'tab');
+      btn.setAttribute('aria-label', `${card.stoneLabel} — ${card.title}`);
+      btn.title = card.stoneLabel;
+      btn.style.setProperty('--gem-color', card.gemHex);
+      const img = document.createElement('img');
+      img.src = `./assets/stones/stone-${card.slug}.png`;
+      img.alt = card.stoneLabel;
+      img.width = 34;
+      img.height = 34;
+      btn.appendChild(img);
+      btn.addEventListener('click', () => {
+        dismissHint();
+        openStoneCard(card);
+      });
+      stonesDock.appendChild(btn);
+    });
+  }
+
+  stonesToggleBtn?.addEventListener('click', () => {
+    dismissHint();
+    if (!stonesDock) return;
+    const willOpen = stonesDock.hidden;
+    stonesDock.hidden = !willOpen;
+    stonesToggleBtn.setAttribute('aria-expanded', String(willOpen));
+    if (!willOpen && stoneSidePanel) stoneSidePanel.hidden = true;
+  });
+  stoneCardClose?.addEventListener('click', () => {
+    if (stoneSidePanel) stoneSidePanel.hidden = true;
+  });
+  stoneCardDlBtn?.addEventListener('click', () => {
+    if (!activeStoneCard) return;
+    exportWishCard1080x1920({
+      to: activeStoneCard.recipient,
+      from: 'VOUH',
+      msg: `${activeStoneCard.body}`,
+      theme: SLUG_TO_WISH_THEME[activeStoneCard.slug] || 'or',
+    });
+  });
+
   const openComposer = () => {
     dismissHint();
     sound.unlock();
+    if (stoneSidePanel) stoneSidePanel.hidden = true;
     activeEngine?.focusPier();
     if (wishFormView) wishFormView.hidden = false;
     if (wishShareView) wishShareView.hidden = true;
@@ -639,6 +734,7 @@ function bootstrap() {
     window.setTimeout(() => {
       const { url, whatsappUrl } = buildWishShareLinks(clean);
       if (shareUrlInput) shareUrlInput.value = url;
+      if (shareQrImg) shareQrImg.src = renderQrDataUrl(url, 136);
       if (shareWaBtn) shareWaBtn.href = whatsappUrl;
       if (shareFeedback) shareFeedback.textContent = '';
       if (wishFormView) wishFormView.hidden = true;
@@ -697,6 +793,7 @@ function bootstrap() {
 
   window.addEventListener('keydown', (ev) => {
     if (ev.key === 'Escape') {
+      if (stoneSidePanel && !stoneSidePanel.hidden) stoneSidePanel.hidden = true;
       if (wishModal && !wishModal.hidden) {
         document.body.classList.remove('is-composing');
         wishModal.hidden = true;

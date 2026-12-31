@@ -6,6 +6,8 @@
  *        - Export vertical 1080x1920 PNG pret pour le statut WhatsApp.
  */
 
+import qrcode from './vendor/qrcode.mjs';
+
 export const WISH_THEMES = Object.freeze({
   aurore: Object.freeze({
     id: 'aurore',
@@ -385,7 +387,37 @@ export async function exportWishCard1080x1920(wish) {
 
   ctx.fillStyle = theme.muted;
   ctx.font = '500 24px "JetBrains Mono", monospace';
-  ctx.fillText('MINUIT · 1ER JANVIER 2027', W * 0.5, 1345);
+  ctx.fillText('BONNE ANNÉE 2027 · MEILLEURS VŒUX', W * 0.5, 1345);
+
+  // Sceau QR code scannable pour ouvrir et telecharger directement la carte
+  try {
+    const shareUrl = buildWishShareLinks(clean).url;
+    const qr = qrcode(0, 'M');
+    qr.addData(shareUrl);
+    qr.make();
+    const n = qr.getModuleCount();
+    const box = 216;
+    const qx = (W - box) * 0.5;
+    const qy = 1435;
+    ctx.fillStyle = '#fffdf8';
+    ctx.beginPath();
+    ctx.roundRect(qx - 18, qy - 18, box + 36, box + 36, 24);
+    ctx.fill();
+    const cell = box / n;
+    ctx.fillStyle = '#0e1624';
+    for (let r = 0; r < n; r += 1) {
+      for (let c = 0; c < n; c += 1) {
+        if (qr.isDark(r, c)) {
+          ctx.fillRect(qx + c * cell, qy + r * cell, Math.ceil(cell), Math.ceil(cell));
+        }
+      }
+    }
+    ctx.fillStyle = theme.muted;
+    ctx.font = '500 22px "DM Sans", sans-serif';
+    ctx.fillText('Scanne pour ouvrir & télécharger ta carte', W * 0.5, 1712);
+  } catch {
+    // Fallback silencieux si QR indisponible
+  }
 
   const blob = await new Promise((resolve) => cvs.toBlob(resolve, 'image/png'));
   if (blob) {
@@ -399,4 +431,35 @@ export async function exportWishCard1080x1920(wish) {
     window.setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   }
   return blob;
+}
+
+/**
+ * @brief Genere un QR code scannable en dataURL PNG hors-ligne (MIT qrcode.mjs).
+ * @param {string} url URL encodee dans le QR code.
+ * @param {number} [sizePx] Taille souhaitee en pixels.
+ * @return {string} Data URL PNG du QR code.
+ */
+export function renderQrDataUrl(url, sizePx = 156) {
+  const qr = qrcode(0, 'M');
+  qr.addData(String(url || 'https://site-nouvel-an-2026-sooty.vercel.app/'));
+  qr.make();
+  const count = qr.getModuleCount();
+  const cell = Math.max(2, Math.floor(sizePx / (count + 4)));
+  const total = cell * (count + 4);
+  const cvs = document.createElement('canvas');
+  cvs.width = total;
+  cvs.height = total;
+  const ctx = cvs.getContext('2d');
+  if (!ctx) return '';
+  ctx.fillStyle = '#fffdf8';
+  ctx.fillRect(0, 0, total, total);
+  ctx.fillStyle = '#0e1624';
+  for (let r = 0; r < count; r += 1) {
+    for (let c = 0; c < count; c += 1) {
+      if (qr.isDark(r, c)) {
+        ctx.fillRect((c + 2) * cell, (r + 2) * cell, cell, cell);
+      }
+    }
+  }
+  return cvs.toDataURL('image/png');
 }
