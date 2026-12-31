@@ -1,19 +1,13 @@
-/**
- * @file preview-boutons.css
- * @brief Feuille de style dediee pour la planche de comparaison des boutons & arrivees (A / B / C).
- */
-
 :root {
   --bg: #040814;
   --gold: #ffd47a;
+  --amber: #ff9436;
   --blue: #58b8ff;
   --ink: #f4f7ff;
-  --muted: rgba(214, 226, 246, 0.78);
+  --muted: rgba(214, 226, 246, 0.74);
 }
 
-*,
-*::before,
-*::after {
+* {
   box-sizing: border-box;
 }
 
@@ -27,56 +21,71 @@ body {
 }
 
 .wrap {
-  max-width: 1040px;
+  max-width: 1060px;
   margin: 0 auto;
 }
 
 h1 {
   font-family: 'Cormorant Garamond', Georgia, serif;
-  font-size: clamp(2rem, 5vw, 3.2rem);
+  font-size: clamp(2.1rem, 5vw, 3.3rem);
   font-weight: 500;
   margin: 0 0 10px;
 }
 
 .lead {
   color: var(--muted);
-  margin: 0 0 32px;
-  max-width: 60ch;
+  margin: 0 0 24px;
+  max-width: 62ch;
   line-height: 1.6;
+}
+
+.picked-banner {
+  min-height: 40px;
+  margin-bottom: 24px;
+  padding: 10px 16px;
+  border-left: 2px solid var(--gold);
+  background: rgba(255, 212, 122, 0.08);
+  color: #fff3d4;
+  font-size: 0.9rem;
 }
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
   gap: 20px;
 }
 
 .sample {
-  border: 1px solid rgba(255, 212, 122, 0.24);
-  background: rgba(8, 15, 32, 0.84);
+  border: 1px solid rgba(255, 212, 122, 0.22);
+  background: rgba(8, 15, 32, 0.82);
   padding: 28px 24px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 26px;
-  min-height: 300px;
+  gap: 28px;
+  min-height: 320px;
+  transition: border-color 0.25s ease, transform 0.25s ease;
+}
+
+.sample.is-selected {
+  border-color: var(--gold);
+  box-shadow: 0 16px 44px rgba(255, 174, 72, 0.16);
 }
 
 .tag {
-  margin: 0;
   font-size: 0.7rem;
   letter-spacing: 0.22em;
   text-transform: uppercase;
   color: var(--gold);
-  font-weight: 600;
+  margin: 0;
 }
 
 .title {
   font-family: 'Cormorant Garamond', Georgia, serif;
-  font-size: 2.1rem;
+  font-size: 2.15rem;
   font-weight: 500;
-  line-height: 1.06;
-  margin: 10px 0;
+  line-height: 1.05;
+  margin: 10px 0 12px;
 }
 
 .title em {
@@ -87,25 +96,27 @@ h1 {
 .desc {
   font-size: 0.9rem;
   color: var(--muted);
-  line-height: 1.55;
+  line-height: 1.58;
   margin: 0;
 }
 
-/* Style A : Horlogerie Or */
+/* Style A : Horlogerie Or & Reperes d'angle */
 .btn-a {
   position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 48px;
+  min-height: 46px;
   padding: 0 30px;
-  background: rgba(6, 12, 26, 0.65);
-  border: 1px solid rgba(255, 212, 122, 0.48);
+  background: rgba(6, 12, 26, 0.6);
+  border: 1px solid rgba(255, 212, 122, 0.45);
   color: #fff3d4;
+  font-family: inherit;
   font-size: 0.74rem;
   letter-spacing: 0.2em;
   text-transform: uppercase;
   cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease;
 }
 
 .btn-a::before,
@@ -135,7 +146,7 @@ h1 {
   border-color: var(--gold);
 }
 
-/* Style B : Flux Astral */
+/* Style B : Flux Temporel Ambre & Mandala */
 .btn-b {
   display: inline-flex;
   align-items: center;
@@ -144,28 +155,31 @@ h1 {
   min-height: 48px;
   padding: 0 28px;
   border-radius: 6px;
-  border: 1px solid rgba(88, 184, 255, 0.62);
-  background: linear-gradient(135deg, rgba(16, 42, 86, 0.85), rgba(8, 18, 42, 0.92));
-  color: #e9f6ff;
+  border: 1px solid rgba(255, 166, 72, 0.62);
+  background: linear-gradient(135deg, rgba(52, 24, 10, 0.82), rgba(16, 12, 28, 0.88));
+  color: #fff2dc;
+  font-family: inherit;
   font-size: 0.78rem;
   font-weight: 500;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
-  box-shadow: 0 0 24px rgba(88, 184, 255, 0.24), inset 0 1px 0 rgba(255, 212, 122, 0.35);
+  box-shadow: 0 0 26px rgba(255, 148, 54, 0.24), inset 0 1px 0 rgba(255, 224, 156, 0.38);
   cursor: pointer;
+  transition: box-shadow 0.2s ease, transform 0.2s ease;
 }
 
 .btn-b::before {
-  content: '◆';
+  content: '✦';
   color: var(--gold);
-  font-size: 0.72rem;
+  font-size: 0.85rem;
 }
 
 .btn-b:hover {
-  box-shadow: 0 0 32px rgba(255, 212, 122, 0.34), inset 0 1px 0 var(--gold);
+  transform: translateY(-1px);
+  box-shadow: 0 0 34px rgba(255, 166, 72, 0.4), inset 0 1px 0 var(--gold);
 }
 
-/* Style C : Signature Epuree */
+/* Style C : Signature Calligraphique & Filet d'Or */
 .btn-c {
   display: inline-flex;
   align-items: center;
@@ -173,13 +187,14 @@ h1 {
   padding: 10px 4px;
   background: none;
   border: 0;
-  border-bottom: 1px solid rgba(255, 212, 122, 0.72);
+  border-bottom: 1px solid rgba(255, 212, 122, 0.68);
   color: #fff6e0;
   font-family: 'Cormorant Garamond', Georgia, serif;
-  font-size: 1.4rem;
+  font-size: 1.42rem;
   font-style: italic;
   letter-spacing: 0.04em;
   cursor: pointer;
+  transition: gap 0.2s ease, border-color 0.2s ease;
 }
 
 .btn-c span {
@@ -189,19 +204,17 @@ h1 {
   color: var(--gold);
 }
 
-.status {
-  margin-top: 24px;
-  min-height: 24px;
-  color: var(--gold);
-  font-size: 0.9rem;
+.btn-c:hover {
+  border-bottom-color: #fff6e0;
+  gap: 20px;
 }
 
 .back {
   display: inline-block;
-  margin-top: 18px;
-  color: var(--blue);
+  margin-top: 32px;
+  color: var(--gold);
   text-decoration: none;
-  font-size: 0.82rem;
-  letter-spacing: 0.14em;
+  font-size: 0.8rem;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
 }

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Aperçu des styles · Boutons & Arrivée 2027</title>
+  <title>Aperçu des styles · Boutons &amp; Arrivée 2027</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -11,49 +11,42 @@
 </head>
 <body>
   <div class="wrap">
-    <p class="tag">DIRECTION ARTISTIQUE · CHOIX RAPIDE</p>
+    <p class="tag">DIRECTION ARTISTIQUE · COMPARATIF INTERACTIF</p>
     <h1>3 formats d'arrivée &amp; de boutons</h1>
-    <p class="lead">Clique sur un bouton pour tester le ressenti. Dis-moi juste <strong>A</strong>, <strong>B</strong> ou <strong>C</strong> et je l'applique tout de suite sur le site 3D.</p>
+    <p class="lead">Clique sur chaque bouton pour tester son ressenti. Les feuilles CSS et JS externes respectent désormais la politique CSP stricte de Vercel.</p>
+    <div id="picked-banner" class="picked-banner">Clique sur A, B ou C pour prévisualiser la sélection.</div>
 
     <div class="grid">
-      <section class="sample">
+      <section class="sample" data-style-card="A">
         <div>
           <p class="tag">Style A · Horlogerie Or</p>
-          <h2 class="title">La nuit s'ouvre sur <em>2027</em></h2>
-          <p class="desc">Cadre rectangulaire fin, filets d'or et repères d'angle. Sobre, chic et intemporel.</p>
+          <h2 class="title">Minuit <em>ensemble</em></h2>
+          <p class="desc">Cadre rectangulaire fin, filets d'or et repères d'angle. Sobre, précis et intemporel.</p>
         </div>
-        <div><button class="btn-a" type="button" data-choice="A">Entrer dans la nuit</button></div>
+        <div><button class="btn-a" type="button">Tester minuit</button></div>
       </section>
 
-      <section class="sample">
+      <section class="sample" data-style-card="B">
         <div>
-          <p class="tag">Style B · Flux Astral</p>
-          <h2 class="title">Les Pierres du <em>Sanctuaire</em></h2>
-          <p class="desc">Inspiré du flux bleu et or : lueur bleue céleste et losange doré discret.</p>
+          <p class="tag">Style B · Flux Temporel Ambre</p>
+          <h2 class="title">Le Flux de <em>2027</em></h2>
+          <p class="desc">Inspiré de la ligne de temps dorée-ambre de L'Ancien : lueur chaude et étoile mystique.</p>
         </div>
-        <div><button class="btn-b" type="button" data-choice="B">Révéler le sanctuaire</button></div>
+        <div><button class="btn-b" type="button">Ouvrir le flux</button></div>
       </section>
 
-      <section class="sample">
+      <section class="sample" data-style-card="C">
         <div>
           <p class="tag">Style C · Signature Épurée</p>
-          <h2 class="title">Minuit <em>ensemble</em></h2>
-          <p class="desc">Aucun rectangle lourd : une ligne d'or fine sous une invitation calligraphique.</p>
+          <h2 class="title">Sous les <em>lanternes</em></h2>
+          <p class="desc">Aucun cadre fermé : une simple ligne d'or sous une invitation calligraphique pour laisser respirer le lac et les montagnes.</p>
         </div>
-        <div><button class="btn-c" type="button" data-choice="C">Entrer dans la nuit <span>→</span></button></div>
+        <div><button class="btn-c" type="button">Entrer dans la nuit <span>→</span></button></div>
       </section>
     </div>
 
-    <p id="choice-status" class="status" aria-live="polite"></p>
     <a class="back" href="./index.html">← Retour au site 3D</a>
   </div>
-  <script type="module">
-    const status = document.getElementById('choice-status');
-    for (const btn of document.querySelectorAll('[data-choice]')) {
-      btn.addEventListener('click', () => {
-        status.textContent = `Style ${btn.dataset.choice} sélectionné — dis-moi "${btn.dataset.choice}" dans le chat pour l'appliquer.`;
-      });
-    }
-  </script>
+  <script type="module" src="./js/preview-boutons.js"></script>
 </body>
 </html>

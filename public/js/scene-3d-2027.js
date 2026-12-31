@@ -1,11 +1,10 @@
 /**
  * @file scene-3d-2027.js
- * @brief Experience 3D Three.js pour « Minuit 2027 · Le Sanctuaire Cache » :
- *        - Decompte automatique des l'arrivee + bouton Tester / Explorer librement (zoom + rotation + retour),
- *        - Lanternes en verre et filament ambre realistes suspendues sous la charpente bois (balancement doux),
- *        - Flux temporel dore de L'Ancien (ruban energetique + particules + 6 Pierres d'Infini facettees cliquables en 3D) :
- *          retirer une Pierre plonge le sanctuaire dans le noir et revele sa carte ; la remettre rallume le flux bleu & or,
- *        - Explosion pyrotechnique 3D qui se reforme en pointilles lumineux « 2026 -> 2027 » et voeux dans les nuages.
+ * @brief Scene 3D Three.js + GLSL photorealiste « Minuit 2027 · Le Lac & Le Sanctuaire » :
+ *        - Rive gauche : Sanctuaire bois eclaire aux lanternes 3D + Sapins boreaux 13 couronnes (nordic-spruce-hq.glb),
+ *        - Rive droite & fond : Lac alpin miroir GLSL (vagues + colonnes de reflets dores + ondes d'impact) & Montagnes enneigees (alpine-mountains.glb),
+ *        - Lanternes 3D (lake-lantern.glb) qui descendent du ciel et se posent sur le lac avec reflets reels et ondes dorees (cliquables !),
+ *        - Ligne de vie ambre-feu de L'Ancien + 6 Pierres brutes organiques (infinity-stones.glb) + Branche de fumee NOIRE (comme Endgame) quand on retire une Pierre.
  */
 
 import * as THREE from '../vendor/three/three.module.min.js';
@@ -15,19 +14,34 @@ import { buildCinematicNightEnv } from './bifrost-shaders.js';
 import { samplePointsFromPixels } from './text-sampler.js';
 
 /**
- * @brief Genere une texture douce en Canvas pour nuages, halos, etincelles et petales.
- * @param {'cloud'|'spark'|'petal'|'lantern'} kind Type de sprite.
+ * @brief Genere une texture Canvas douce (nuage, etincelle, petale, halo lanterne ou mandala mystique).
+ * @param {'cloud'|'spark'|'petal'|'lantern'|'mandala'} kind Type de texture.
  * @return {THREE.CanvasTexture} Texture Three.js.
  */
 function createSoftSprite(kind) {
-  const size = kind === 'cloud' ? 128 : 64;
+  const size = (kind === 'cloud' || kind === 'mandala') ? 128 : 64;
   const cvs = document.createElement('canvas');
   cvs.width = size;
   cvs.height = size;
   const ctx = cvs.getContext('2d');
   const mid = size * 0.5;
 
-  if (kind === 'petal') {
+  if (kind === 'mandala') {
+    ctx.strokeStyle = 'rgba(255, 168, 62, 0.88)';
+    ctx.lineWidth = 2;
+    for (const r of [54, 42, 24]) {
+      ctx.beginPath();
+      ctx.arc(mid, mid, r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    for (let k = 0; k < 2; k += 1) {
+      ctx.save();
+      ctx.translate(mid, mid);
+      ctx.rotate((k * Math.PI) / 4);
+      ctx.strokeRect(-29, -29, 58, 58);
+      ctx.restore();
+    }
+  } else if (kind === 'petal') {
     ctx.save();
     ctx.translate(mid, mid);
     ctx.fillStyle = '#FFF3D6';
@@ -38,17 +52,17 @@ function createSoftSprite(kind) {
   } else {
     const grad = ctx.createRadialGradient(mid, mid, kind === 'cloud' ? 4 : 1, mid, mid, mid);
     if (kind === 'cloud') {
-      grad.addColorStop(0, 'rgba(255, 255, 255, 0.55)');
-      grad.addColorStop(0.45, 'rgba(195, 218, 255, 0.22)');
+      grad.addColorStop(0, 'rgba(255, 255, 255, 0.52)');
+      grad.addColorStop(0.45, 'rgba(195, 218, 255, 0.20)');
       grad.addColorStop(1, 'rgba(12, 22, 46, 0)');
     } else if (kind === 'lantern') {
       grad.addColorStop(0, 'rgba(255, 248, 214, 0.96)');
-      grad.addColorStop(0.28, 'rgba(255, 186, 78, 0.52)');
-      grad.addColorStop(1, 'rgba(255, 128, 28, 0)');
+      grad.addColorStop(0.28, 'rgba(255, 178, 68, 0.54)');
+      grad.addColorStop(1, 'rgba(255, 118, 22, 0)');
     } else {
       grad.addColorStop(0, 'rgba(255, 255, 255, 1)');
-      grad.addColorStop(0.32, 'rgba(255, 232, 168, 0.72)');
-      grad.addColorStop(1, 'rgba(255, 180, 72, 0)');
+      grad.addColorStop(0.32, 'rgba(255, 228, 162, 0.75)');
+      grad.addColorStop(1, 'rgba(255, 168, 64, 0)');
     }
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, size, size);
@@ -59,10 +73,10 @@ function createSoftSprite(kind) {
 }
 
 /**
- * @brief Echantillonne une chaine (ex. '2026', '2027') en nuage de points 3D pointilles.
- * @param {string} text Texte a former dans le ciel.
+ * @brief Echantillonne un texte ('2026', '2027') en constellation de points 3D pointilles.
+ * @param {string} text Texte cible.
  * @param {number} maxPts Nombre maximal de points.
- * @return {Array<{x: number, y: number}>} Points locaux centres.
+ * @return {Array<{x: number, y: number}>} Points centres.
  */
 function sampleSkyText3D(text, maxPts = 260) {
   const cvs = document.createElement('canvas');
@@ -70,7 +84,6 @@ function sampleSkyText3D(text, maxPts = 260) {
   cvs.height = 140;
   const ctx = cvs.getContext('2d', { willReadFrequently: true });
   if (!ctx) return [];
-  ctx.clearRect(0, 0, 480, 140);
   ctx.fillStyle = '#FFFFFF';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -82,57 +95,256 @@ function sampleSkyText3D(text, maxPts = 260) {
 }
 
 /**
- * @brief Construit une lanterne realiste en verre ambre avec monture en fer forge, filament et halo volumetrique.
- * @param {THREE.CanvasTexture} haloTex Texture du halo chaud.
- * @param {number} px Position X.
- * @param {number} py Position Y d'accroche.
- * @param {number} pz Position Z.
- * @return {{group: THREE.Group, phase: number, light: THREE.PointLight|null}} Objet lanterne.
+ * @brief Cree le shader GLSL du Lac Alpin nocturne avec micro-vagues, colonnes de reflets dores des lanternes,
+ *        ondes circulaires quand une lanterne touche l'eau et reflet des feux d'artifice.
+ * @param {number} lanternCount Nombre de lanternes suivies par le shader (max 12).
+ * @return {{mesh: THREE.Mesh, uniforms: Record<string, {value: unknown}>}} Plan d'eau GLSL.
  */
-function buildRealisticLantern(haloTex, px, py, pz, withLight = false) {
-  const group = new THREE.Group();
-  group.position.set(px, py, pz);
+function createAlpineLakeMesh(lanternCount) {
+  const lanternVecs = Array.from({ length: 12 }, () => new THREE.Vector4(999, 99, 999, 0));
+  const uniforms = {
+    uTime: { value: 0 },
+    uLanternCount: { value: Math.min(12, lanternCount) },
+    uLanterns: { value: lanternVecs },
+    uBurstPos: { value: new THREE.Vector3(0, 10, -14) },
+    uBurstColor: { value: new THREE.Color('#FFD06A') },
+    uBurstPower: { value: 0 },
+    uDarkVoid: { value: 0 },
+  };
 
-  const ironMat = new THREE.MeshStandardMaterial({ color: '#1B1E24', metalness: 0.85, roughness: 0.42 });
-  const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.42, 6), ironMat);
-  chain.position.y = -0.21;
-  const cap = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.1, 6), ironMat);
-  cap.position.y = -0.45;
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.05, 6), ironMat);
-  base.position.y = -0.78;
-  const glass = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.095, 0.088, 0.28, 12),
-    new THREE.MeshBasicMaterial({ color: '#FFE0A3', transparent: true, opacity: 0.82 }),
-  );
-  glass.position.y = -0.62;
-  const filament = new THREE.Mesh(
-    new THREE.SphereGeometry(0.042, 8, 8),
-    new THREE.MeshBasicMaterial({ color: '#FFFDF0' }),
-  );
-  filament.position.y = -0.62;
-  const halo = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: haloTex,
-    color: '#FFB652',
+  const mat = new THREE.ShaderMaterial({
+    uniforms,
     transparent: true,
-    opacity: 0.72,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-  }));
-  halo.scale.set(1.45, 1.45, 1);
-  halo.position.y = -0.62;
+    vertexShader: `
+      varying vec3 vWorldPos;
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorldPos = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: `
+      uniform float uTime;
+      uniform int uLanternCount;
+      uniform vec4 uLanterns[12];
+      uniform vec3 uBurstPos;
+      uniform vec3 uBurstColor;
+      uniform float uBurstPower;
+      uniform float uDarkVoid;
+      varying vec3 vWorldPos;
 
-  group.add(chain, cap, base, glass, filament, halo);
-  let light = null;
-  if (withLight) {
-    light = new THREE.PointLight('#FFAE48', 11.5, 9.5, 1.45);
-    light.position.y = -0.62;
-    group.add(light);
-  }
-  return { group, phase: Math.random() * Math.PI * 2, light, halo };
+      void main() {
+        // Micro-ondulations croisees realistes a la surface du lac
+        float w1 = sin(vWorldPos.x * 2.8 + uTime * 1.45) * cos(vWorldPos.z * 3.4 - uTime * 1.15);
+        float w2 = sin(vWorldPos.x * 6.4 - vWorldPos.z * 5.2 + uTime * 2.3) * 0.5;
+        float ripple = (w1 + w2) * 0.5;
+
+        // Couleur profonde du lac alpin nocturne + reflet bleute des montagnes au loin
+        float distFactor = clamp((-vWorldPos.z - 2.0) / 42.0, 0.0, 1.0);
+        vec3 deepWater = mix(vec3(0.018, 0.036, 0.072), vec3(0.045, 0.088, 0.165), distFactor);
+        deepWater += vec3(0.025, 0.052, 0.095) * max(0.0, ripple) * (1.0 - distFactor * 0.4);
+
+        // Colonnes de reflets ambre-or sous chaque lanterne qui descend ou flotte sur l'eau !
+        vec3 lanternGlow = vec3(0.0);
+        for (int i = 0; i < 12; i++) {
+          if (i >= uLanternCount) break;
+          vec4 L = uLanterns[i];
+          float dx = (vWorldPos.x - L.x) + ripple * 0.22;
+          float dz = vWorldPos.z - L.z;
+          // Colonne de reflet etiree vers la camera (+Z) comme sur un vrai lac la nuit
+          float stretchZ = dz > -0.6 ? dz * 0.26 : dz * 0.75;
+          float colDist = sqrt(dx * dx * 3.4 + stretchZ * stretchZ * 0.45);
+          float heightAtten = exp(-max(0.0, L.y + 0.14) * 0.42);
+          float shimmer = 0.70 + 0.30 * sin(vWorldPos.z * 16.0 - uTime * 5.5 + float(i) * 1.7);
+          float streak = exp(-colDist * 2.25) * heightAtten * shimmer;
+
+          // Ondes concentriques dorees quand la lanterne repose sur le lac (L.w > 0)
+          float r2d = length(vec2(vWorldPos.x - L.x, vWorldPos.z - L.z));
+          float ringWave = sin(r2d * 14.0 - uTime * 4.6) * exp(-r2d * 1.35) * L.w;
+          lanternGlow += vec3(1.0, 0.66, 0.22) * (streak * 1.18 + max(0.0, ringWave) * 0.55);
+        }
+
+        // Reflet large du dernier feu d'artifice sur le lac
+        float bDx = (vWorldPos.x - uBurstPos.x) * 0.18 + ripple * 0.16;
+        float bDz = (vWorldPos.z - uBurstPos.z) * 0.08;
+        float bStreak = exp(-(bDx * bDx + bDz * bDz) * 1.8) * uBurstPower;
+        vec3 fireworkRefl = uBurstColor * bStreak * 0.85;
+
+        vec3 col = (deepWater + lanternGlow + fireworkRefl) * (1.0 - uDarkVoid * 0.86);
+        // Rive douce cote neige (x < -1.2)
+        float shoreAlpha = smoothstep(-2.6, -0.4, vWorldPos.x);
+        gl_FragColor = vec4(col, shoreAlpha * 0.97);
+      }
+    `,
+  });
+
+  const geo = new THREE.PlaneGeometry(66, 58, 1, 1);
+  geo.rotateX(-Math.PI * 0.5);
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.set(16.0, -0.14, -22.0);
+  return { mesh, uniforms };
 }
 
 /**
- * @brief Initialise le monde 3D complet de « Minuit 2027 · Le Sanctuaire Cache ».
+ * @brief Cree le flux temporel ambre-feu de L'Ancien + la branche de fumee NOIRE (comme dans la video Endgame) !
+ * @return {{group: THREE.Group, curve: THREE.CatmullRomCurve3, update: (t: number, dt: number, splitX: number|null) => void}} Flux de L'Ancien.
+ */
+function createAncientOneTimeline(mandalaTex, sparkTex) {
+  const group = new THREE.Group();
+
+  // Courbe principale du flux temporel ambre-or
+  const pts = [];
+  for (let i = 0; i <= 44; i += 1) {
+    const u = i / 44;
+    const x = -2.3 + u * 4.6;
+    const y = Math.sin(u * Math.PI * 1.6) * 0.14;
+    const z = Math.cos(u * Math.PI * 1.4) * 0.10;
+    pts.push(new THREE.Vector3(x, y, z));
+  }
+  const curve = new THREE.CatmullRomCurve3(pts);
+
+  // Shader plasma ambre-feu incandescent (fidele a vid_0.jpg / vid_stone_0.jpg !)
+  const streamUni = { uTime: { value: 0 }, uDim: { value: 1.0 } };
+  const plasmaMat = new THREE.ShaderMaterial({
+    uniforms: streamUni,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    vertexShader: `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform float uTime;
+      uniform float uDim;
+      varying vec2 vUv;
+      void main() {
+        float flow = vUv.x * 14.0 - uTime * 3.8;
+        float wisp = 0.55 + 0.45 * sin(flow + sin(vUv.y * 12.566 + uTime * 2.4) * 1.8);
+        float core = pow(sin(vUv.y * 3.14159), 1.6);
+        float ends = smoothstep(0.0, 0.08, vUv.x) * smoothstep(1.0, 0.90, vUv.x);
+        vec3 outerAmber = vec3(1.0, 0.40, 0.06);
+        vec3 hotGold = vec3(1.0, 0.84, 0.42);
+        vec3 col = mix(outerAmber, hotGold, core * wisp);
+        gl_FragColor = vec4(col * (0.85 + 0.65 * wisp) * uDim, core * ends * 0.90 * uDim);
+      }
+    `,
+  });
+
+  const innerCore = new THREE.Mesh(new THREE.TubeGeometry(curve, 72, 0.042, 10, false), plasmaMat);
+  const outerAuraMat = plasmaMat.clone();
+  outerAuraMat.uniforms = streamUni;
+  const outerAura = new THREE.Mesh(new THREE.TubeGeometry(curve, 72, 0.115, 10, false), outerAuraMat);
+  group.add(innerCore, outerAura);
+
+  // Mandala mystique de L'Ancien a l'origine gauche du flux (comme vid_1.jpg !)
+  const mandala = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.68, 0.68),
+    new THREE.MeshBasicMaterial({
+      map: mandalaTex,
+      transparent: true,
+      opacity: 0.78,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    }),
+  );
+  mandala.position.copy(pts[0]);
+  mandala.rotation.y = Math.PI * 0.35;
+  group.add(mandala);
+
+  // Poussieres d'or dérivant le long du courant
+  const emberCount = 130;
+  const emberPos = new Float32Array(emberCount * 3);
+  const emberU = Float32Array.from({ length: emberCount }, () => Math.random());
+  const emberGeo = new THREE.BufferGeometry();
+  emberGeo.setAttribute('position', new THREE.BufferAttribute(emberPos, 3));
+  const emberMat = new THREE.PointsMaterial({
+    map: sparkTex,
+    color: '#FFBA48',
+    size: 0.11,
+    transparent: true,
+    opacity: 0.85,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  group.add(new THREE.Points(emberGeo, emberMat));
+
+  // BRANCHE DE FUMEE NOIRE (exactement comme vid_3.jpg & vid_stone_2.jpg quand une Pierre est retiree !)
+  const blackPts = [];
+  for (let i = 0; i <= 28; i += 1) {
+    const u = i / 28;
+    blackPts.push(new THREE.Vector3(u * 2.35, Math.pow(u, 1.25) * 1.15, -u * 0.35));
+  }
+  const blackCurve = new THREE.CatmullRomCurve3(blackPts);
+  const blackUni = { uTime: { value: 0 }, uReveal: { value: 0 } };
+  const blackMat = new THREE.ShaderMaterial({
+    uniforms: blackUni,
+    transparent: true,
+    blending: THREE.NormalBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    vertexShader: `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform float uTime;
+      uniform float uReveal;
+      varying vec2 vUv;
+      void main() {
+        if (vUv.x > uReveal || uReveal <= 0.01) discard;
+        float turb = 0.6 + 0.4 * sin(vUv.x * 18.0 - uTime * 4.2 + cos(vUv.y * 9.0 + uTime * 2.5));
+        float body = pow(sin(vUv.y * 3.14159), 1.2);
+        float tipFade = smoothstep(uReveal, max(0.0, uReveal - 0.18), vUv.x);
+        vec3 inkyBlack = vec3(0.015, 0.008, 0.018);
+        gl_FragColor = vec4(inkyBlack, clamp(body * turb * tipFade * 0.96, 0.0, 0.95));
+      }
+    `,
+  });
+  const blackBranch = new THREE.Mesh(new THREE.TubeGeometry(blackCurve, 40, 0.085, 10, false), blackMat);
+  blackBranch.visible = false;
+  group.add(blackBranch);
+
+  return {
+    group,
+    curve,
+    update(t, dt, splitU) {
+      streamUni.uTime.value = t;
+      blackUni.uTime.value = t;
+      mandala.rotation.z = t * 0.45;
+
+      const hasSplit = splitU !== null;
+      streamUni.uDim.value = THREE.MathUtils.lerp(streamUni.uDim.value, hasSplit ? 0.52 : 1.0, Math.min(1, dt * 4));
+      blackUni.uReveal.value = THREE.MathUtils.lerp(blackUni.uReveal.value, hasSplit ? 1.0 : 0.0, Math.min(1, dt * 3.6));
+      blackBranch.visible = blackUni.uReveal.value > 0.02;
+      if (hasSplit) {
+        const originPt = curve.getPoint(Math.max(0.05, Math.min(0.85, splitU)));
+        blackBranch.position.copy(originPt);
+      }
+
+      const arr = emberGeo.attributes.position.array;
+      for (let i = 0; i < emberCount; i += 1) {
+        emberU[i] = (emberU[i] + dt * 0.14) % 1;
+        const p = curve.getPoint(emberU[i]);
+        arr[i * 3] = p.x;
+        arr[i * 3 + 1] = p.y + Math.sin(t * 2.2 + i) * 0.08;
+        arr[i * 3 + 2] = p.z + Math.cos(t * 1.9 + i) * 0.08;
+      }
+      emberGeo.attributes.position.needsUpdate = true;
+    },
+  };
+}
+
+/**
+ * @brief Initialise le monde 3D complet de « Minuit 2027 · Le Lac & Le Sanctuaire ».
  * @param {HTMLCanvasElement|null} canvas Canvas WebGL plein ecran.
  * @param {object} options Callbacks UI & audio.
  * @return {object|null} API de pilotage.
@@ -155,331 +367,200 @@ export function createScene3D2027(canvas, options = {}) {
 
   const pmrem = new THREE.PMREMGenerator(renderer);
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#040814');
+  scene.background = new THREE.Color('#040918');
   scene.environment = buildCinematicNightEnv(THREE, pmrem);
-  scene.fog = new THREE.FogExp2('#050A18', 0.026);
+  scene.fog = new THREE.FogExp2('#050B1C', 0.015);
 
-  const camera = new THREE.PerspectiveCamera(56, 1, 0.1, 220);
+  const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 240);
   camera.rotation.order = 'YXZ';
-  camera.position.set(0, 1.9, 8.2);
+  camera.position.set(1.2, 1.95, 8.6);
 
-  // Eclairages PBR
-  const hemi = new THREE.HemisphereLight('#7AA8F0', '#0B162E', 0.65);
-  const moon = new THREE.DirectionalLight('#CCE0FF', 1.12);
-  moon.position.set(8, 18, 10);
-  const pineRim = new THREE.DirectionalLight('#52A8FF', 0.68);
-  pineRim.position.set(-10, 8, -12);
-  const sanctuaryWarm = new THREE.PointLight('#FFB04E', 6.0, 22, 1.3);
-  sanctuaryWarm.position.set(0, 2.75, -6.0);
-  const altarGlow = new THREE.PointLight('#48B8FF', 1.2, 12.0, 1.35);
-  altarGlow.position.set(0, 2.35, -5.85);
-  const burstLight = new THREE.PointLight('#FFD06A', 0, 58, 1.1);
-  burstLight.position.set(0, 10, -4);
-  scene.add(hemi, moon, pineRim, sanctuaryWarm, altarGlow, burstLight);
+  const hemi = new THREE.HemisphereLight('#7AA8F0', '#0A152B', 0.68);
+  const moon = new THREE.DirectionalLight('#D2E4FF', 1.15);
+  moon.position.set(12, 20, 8);
+  const pineRim = new THREE.DirectionalLight('#58AFFF', 0.72);
+  pineRim.position.set(-12, 9, -14);
+  const sanctuaryWarm = new THREE.PointLight('#FFA844', 12.0, 22, 1.3);
+  sanctuaryWarm.position.set(-3.8, 2.75, -6.0);
+  const burstLight = new THREE.PointLight('#FFD06A', 0, 62, 1.1);
+  burstLight.position.set(4, 11, -14);
+  scene.add(hemi, moon, pineRim, sanctuaryWarm, burstLight);
 
   const cloudTex = createSoftSprite('cloud');
   const sparkTex = createSoftSprite('spark');
   const petalTex = createSoftSprite('petal');
   const lanternTex = createSoftSprite('lantern');
+  const mandalaTex = createSoftSprite('mandala');
   const isMobileInit = window.innerWidth < 640;
 
-  // Lanternes realistes suspendues sous la charpente du hangar
-  // --- LAC NOCTURNE REFLECHISSANT + MONTAGNES AU LOIN (de l'autre cote du lac) ---
-  const lakeUni = {
-    uTime: { value: 0 },
-    uGlowColor: { value: new THREE.Color('#FFD06A') },
-    uGlowPower: { value: 0 },
-  };
-  const lakeMat = new THREE.ShaderMaterial({
-    uniforms: lakeUni,
-    transparent: true,
-    vertexShader: `
-      varying vec2 vUv;
-      varying vec3 vWorld;
-      void main() {
-        vUv = uv;
-        vec4 wp = modelMatrix * vec4(position, 1.0);
-        vWorld = wp.xyz;
-        gl_Position = projectionMatrix * viewMatrix * wp;
-      }
-    `,
-    fragmentShader: `
-      uniform float uTime;
-      uniform vec3 uGlowColor;
-      uniform float uGlowPower;
-      varying vec2 vUv;
-      varying vec3 vWorld;
-      void main() {
-        float w1 = sin(vWorld.x * 1.15 + uTime * 1.35) * cos(vWorld.z * 0.85 - uTime * 0.9);
-        float w2 = sin(vWorld.x * 2.4 - vWorld.z * 1.6 + uTime * 1.9);
-        float ripple = 0.5 + 0.5 * (w1 * 0.65 + w2 * 0.35);
-        vec3 deepWater = vec3(0.015, 0.038, 0.088);
-        vec3 moonSheen = vec3(0.24, 0.42, 0.68) * pow(ripple, 3.0) * 0.42;
-        vec3 fireRef = uGlowColor * pow(ripple, 2.2) * uGlowPower * 0.38;
-        float warmLane = exp(-pow(vWorld.x * 0.14, 2.0)) * (0.28 + 0.18 * ripple);
-        vec3 lanternGlow = vec3(1.0, 0.72, 0.32) * warmLane * 0.32;
-        float edge = smoothstep(0.0, 0.12, vUv.y) * smoothstep(1.0, 0.86, vUv.y);
-        gl_FragColor = vec4(deepWater + moonSheen + fireRef + lanternGlow, 0.92 * edge);
-      }
-    `,
-  });
-  const lakeMesh = new THREE.Mesh(new THREE.PlaneGeometry(110, 56, 32, 32), lakeMat);
-  lakeMesh.rotation.x = -Math.PI * 0.5;
-  lakeMesh.position.set(0, -0.04, -38);
-  scene.add(lakeMesh);
-
-  // Chaine de montagnes lointaines de l'autre cote du lac
-  const mtnGroup = new THREE.Group();
-  const mtnMat = new THREE.MeshStandardMaterial({ color: '#0B162C', roughness: 0.95, metalness: 0.05 });
-  const peaks = [
-    [-36, 0, -64, 18, 19],
-    [-20, 0, -68, 22, 26],
-    [-2, 0, -70, 20, 22],
-    [16, 0, -66, 24, 28],
-    [36, 0, -62, 19, 18],
-  ];
-  for (const [mx, my, mz, mr, mh] of peaks) {
-    const peak = new THREE.Mesh(new THREE.ConeGeometry(mr, mh, 6), mtnMat);
-    peak.position.set(mx, my + mh * 0.45, mz);
-    peak.rotation.y = mx * 0.1;
-    mtnGroup.add(peak);
-  }
-  scene.add(mtnGroup);
-
-  // Lanternes celestes flottantes INTERACTIVES (se posent / descendent au-dessus du lac avec reflet dore !)
-  const skyLanternGroup = new THREE.Group();
-  const skyLanterns = [];
-  const skyLanternCount = isMobileInit ? 9 : 16;
-  const slGeo = new THREE.CylinderGeometry(0.16, 0.13, 0.28, 8);
-  for (let i = 0; i < skyLanternCount; i += 1) {
-    const slMat = new THREE.MeshBasicMaterial({ color: '#FFCF70', transparent: true, opacity: 0.90 });
-    const mesh = new THREE.Mesh(slGeo, slMat);
-    const lx = (Math.random() - 0.5) * 26;
-    const lz = -16 - Math.random() * 28;
-    const ly = 0.45 + Math.random() * 7.2;
-    mesh.position.set(lx, ly, lz);
-    mesh.userData = { skyLanternIndex: i };
-    const halo = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: lanternTex,
-      color: '#FFB44C',
-      transparent: true,
-      opacity: 0.62,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-    }));
-    halo.scale.set(1.35, 1.35, 1);
-    halo.userData = { skyLanternIndex: i };
-    mesh.add(halo);
-    // Reflet dore projete sur la surface du lac directement sous chaque lanterne
-    const refl = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: lanternTex,
-      color: '#FFAE42',
-      transparent: true,
-      opacity: 0.34,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-    }));
-    refl.position.set(lx, 0.08, lz);
-    refl.scale.set(1.1, 2.2, 1);
-    scene.add(refl);
-    skyLanternGroup.add(mesh);
-    skyLanterns.push({ mesh, refl, vy: -(0.16 + Math.random() * 0.22), phase: Math.random() * Math.PI * 2 });
-  }
-  scene.add(skyLanternGroup);
-
-  const lanterns = [
-    buildRealisticLantern(lanternTex, -1.95, 3.65, -5.1, true),
-    buildRealisticLantern(lanternTex, 0.0, 3.72, -5.1, false),
-    buildRealisticLantern(lanternTex, 1.95, 3.65, -5.1, true),
-    buildRealisticLantern(lanternTex, -1.5, 3.62, -6.9, false),
-    buildRealisticLantern(lanternTex, 1.5, 3.62, -6.9, false),
-  ];
-  lanterns.forEach((l) => scene.add(l.group));
+  // Lac alpin miroir sur la moitie droite & l'arriere-plan !
+  const lakeCount = isMobileInit ? 8 : 12;
+  const alpineLake = createAlpineLakeMesh(lakeCount);
+  scene.add(alpineLake.mesh);
 
   // Ciel etoile 3D
-  const starCount = isMobileInit ? 520 : 1200;
+  const starCount = isMobileInit ? 550 : 1300;
   const starPos = new Float32Array(starCount * 3);
   for (let i = 0; i < starCount; i += 1) {
-    const r = 46 + Math.random() * 58;
+    const r = 54 + Math.random() * 64;
     const th = Math.random() * Math.PI * 2;
     const ph = Math.acos(2 * Math.random() - 1);
     starPos[i * 3] = r * Math.sin(ph) * Math.cos(th);
-    starPos[i * 3 + 1] = Math.abs(r * Math.cos(ph)) * 0.82 + 2.5;
+    starPos[i * 3 + 1] = Math.abs(r * Math.cos(ph)) * 0.84 + 2.5;
     starPos[i * 3 + 2] = r * Math.sin(ph) * Math.sin(th);
   }
   const starGeo = new THREE.BufferGeometry();
   starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
-  scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ color: '#EEF5FF', size: 0.30, transparent: true, opacity: 0.9 })));
+  scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ color: '#F0F6FF', size: 0.30, transparent: true, opacity: 0.92 })));
 
-  // Nuages 3D volumetriques
+  // Nuages 3D volumetriques au-dessus du lac et des montagnes
   const clouds = [];
-  const cloudMatBase = new THREE.Color('#283C66');
-  for (let i = 0; i < (isMobileInit ? 7 : 12); i += 1) {
-    const cx = (Math.random() - 0.5) * 44;
-    const cy = 9.5 + Math.random() * 7.5;
-    const cz = -14 - Math.random() * 18;
-    for (let j = 0; j < (isMobileInit ? 3 : 4); j += 1) {
-      const mat = new THREE.SpriteMaterial({
-        map: cloudTex,
-        color: cloudMatBase.clone(),
-        transparent: true,
-        opacity: 0.36 + Math.random() * 0.16,
-        depthWrite: false,
-      });
+  const cloudMatBase = new THREE.Color('#243860');
+  for (let i = 0; i < (isMobileInit ? 6 : 11); i += 1) {
+    const cx = -12 + Math.random() * 38;
+    const cy = 11.0 + Math.random() * 7.5;
+    const cz = -18 - Math.random() * 20;
+    for (let j = 0; j < 3; j += 1) {
+      const mat = new THREE.SpriteMaterial({ map: cloudTex, color: cloudMatBase.clone(), transparent: true, opacity: 0.32, depthWrite: false });
       const sp = new THREE.Sprite(mat);
-      const sc = 8.5 + Math.random() * 7.0;
-      sp.scale.set(sc * 1.45, sc * 0.72, 1);
-      sp.position.set(cx + (Math.random() - 0.5) * 6.5, cy + (Math.random() - 0.5) * 1.8, cz + (Math.random() - 0.5) * 3.5);
+      const sc = 9.0 + Math.random() * 7.0;
+      sp.scale.set(sc * 1.5, sc * 0.7, 1);
+      sp.position.set(cx + (Math.random() - 0.5) * 6, cy + (Math.random() - 0.5) * 1.6, cz);
       scene.add(sp);
-      clouds.push({ sp, mat, vx: 0.25 + Math.random() * 0.45 });
+      clouds.push({ sp, mat, vx: 0.22 + Math.random() * 0.38 });
     }
   }
 
-  // Neige 3D
-  const snowCount = isMobileInit ? 220 : 480;
+  // Lanternes 3D qui descendent du ciel et se posent sur le lac (avec reflets + ondes !)
+  const waterLanternGroup = new THREE.Group();
+  const waterLanterns = [];
+  for (let i = 0; i < lakeCount; i += 1) {
+    const holder = new THREE.Group();
+    const fallback = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.15, 0.14, 0.32, 8),
+      new THREE.MeshBasicMaterial({ color: '#FFC864' }),
+    );
+    fallback.name = 'Fallback_Body';
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: lanternTex,
+      color: '#FFB246',
+      transparent: true,
+      opacity: 0.78,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    }));
+    halo.scale.set(1.55, 1.55, 1);
+    holder.add(fallback, halo);
+    holder.traverse((o) => { o.userData = { lakeLanternIdx: i }; });
+
+    const startFloating = i < Math.floor(lakeCount * 0.55);
+    const lx = 0.8 + (i / lakeCount) * 15.5 + (Math.random() - 0.5) * 2.4;
+    const lz = -3.2 - (i % 5) * 3.8 - Math.random() * 3.0;
+    const ly = startFloating ? -0.12 : (1.8 + Math.random() * 7.5);
+    holder.position.set(lx, ly, lz);
+    waterLanternGroup.add(holder);
+    waterLanterns.push({
+      holder,
+      halo,
+      vy: 0.36 + Math.random() * 0.26,
+      driftX: (Math.random() - 0.35) * 0.14,
+      driftZ: -0.06 - Math.random() * 0.10,
+      onWater: startFloating,
+      rippleStrength: startFloating ? 1.0 : 0.0,
+      phase: Math.random() * Math.PI * 2,
+    });
+  }
+  scene.add(waterLanternGroup);
+
+  // Lanternes suspendues sous le sanctuaire bois (rive gauche x = -3.8)
+  const hangingSpots = [
+    [-5.65, 3.32, -5.1],
+    [-3.80, 3.38, -5.1],
+    [-1.95, 3.32, -5.1],
+    [-5.20, 3.28, -6.9],
+    [-2.40, 3.28, -6.9],
+  ];
+  const hangingLanterns = hangingSpots.map(([px, py, pz]) => {
+    const g = new THREE.Group();
+    g.position.set(px, py + 0.32, pz);
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: lanternTex, color: '#FFB652', transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false,
+    }));
+    halo.scale.set(1.35, 1.35, 1);
+    halo.position.y = -0.58;
+    g.add(halo);
+    scene.add(g);
+    return { group: g, halo, phase: Math.random() * Math.PI * 2 };
+  });
+
+  // Ligne de vie ambre-feu de L'Ancien + 6 Pierres brutes organiques sous le sanctuaire (x = -3.8, z = -6.05)
+  const sanctuaryCore = new THREE.Group();
+  sanctuaryCore.position.set(-3.8, 2.34, -6.05);
+  sanctuaryCore.visible = false;
+  const ancientTimeline = createAncientOneTimeline(mandalaTex, sparkTex);
+  sanctuaryCore.add(ancientTimeline.group);
+
+  const stoneDefs = [
+    { id: 'card-space', color: '#2998FF', u: 0.18 },
+    { id: 'card-mind', color: '#FFD22E', u: 0.30 },
+    { id: 'card-reality', color: '#FF2E4C', u: 0.42 },
+    { id: 'card-power', color: '#A845FF', u: 0.54 },
+    { id: 'card-time', color: '#1CF06A', u: 0.66 },
+    { id: 'card-soul', color: '#FF7B1C', u: 0.78 },
+  ];
+  const stoneOrbs = stoneDefs.map((sd, i) => {
+    const holder = new THREE.Group();
+    const crystal = new THREE.Mesh(
+      new THREE.IcosahedronGeometry(0.085, 1),
+      new THREE.MeshStandardMaterial({
+        color: new THREE.Color(sd.color),
+        emissive: new THREE.Color(sd.color),
+        emissiveIntensity: 1.75,
+        roughness: 0.14,
+        metalness: 0.12,
+      }),
+    );
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: sparkTex, color: sd.color, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false,
+    }));
+    halo.scale.set(0.56, 0.56, 1);
+    crystal.userData = { stoneId: sd.id };
+    halo.userData = { stoneId: sd.id };
+    holder.userData = { stoneId: sd.id };
+    holder.add(crystal, halo);
+    sanctuaryCore.add(holder);
+    return { id: sd.id, u: sd.u, holder, crystal, halo, index: i };
+  });
+  scene.add(sanctuaryCore);
+
+  // Neige & Petales 3D
+  const snowCount = isMobileInit ? 220 : 460;
   const snowPos = new Float32Array(snowCount * 3);
-  const snowVel = new Float32Array(snowCount);
+  const snowVel = Float32Array.from({ length: snowCount }, () => 0.65 + Math.random() * 1.15);
   for (let i = 0; i < snowCount; i += 1) {
-    snowPos[i * 3] = (Math.random() - 0.5) * 32;
+    snowPos[i * 3] = -14 + Math.random() * 34;
     snowPos[i * 3 + 1] = Math.random() * 16;
-    snowPos[i * 3 + 2] = -12 + Math.random() * 24;
-    snowVel[i] = 0.7 + Math.random() * 1.25;
+    snowPos[i * 3 + 2] = -16 + Math.random() * 26;
   }
   const snowGeo = new THREE.BufferGeometry();
   snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
-  const snowPoints = new THREE.Points(
-    snowGeo,
-    new THREE.PointsMaterial({ map: sparkTex, color: '#E8F2FF', size: 0.15, transparent: true, opacity: 0.78, depthWrite: false }),
-  );
+  const snowPoints = new THREE.Points(snowGeo, new THREE.PointsMaterial({
+    map: sparkTex, color: '#E8F2FF', size: 0.15, transparent: true, opacity: 0.78, depthWrite: false,
+  }));
   scene.add(snowPoints);
 
-  // Petales lumineux flottants
-  const petalCount = isMobileInit ? 120 : 260;
+  const petalCount = isMobileInit ? 110 : 240;
   const petalPos = new Float32Array(petalCount * 3);
   const petalVel = new Float32Array(petalCount * 3);
   const petalGeo = new THREE.BufferGeometry();
   petalGeo.setAttribute('position', new THREE.BufferAttribute(petalPos, 3));
   const petalMat = new THREE.PointsMaterial({
-    map: petalTex,
-    color: '#FFE3A8',
-    size: 0.34,
-    transparent: true,
-    opacity: 0,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
+    map: petalTex, color: '#FFE3A8', size: 0.32, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false,
   });
   scene.add(new THREE.Points(petalGeo, petalMat));
   let petalsActive = false;
 
-  // Flux Temporel Dore de L'Ancien + 6 Pierres d'Infini facettees cliquables en 3D
-  const sanctuaryCore = new THREE.Group();
-  sanctuaryCore.position.set(0, 2.38, -6.05);
-  sanctuaryCore.visible = false;
-
-  const streamPts = [];
-  for (let i = 0; i <= 40; i += 1) {
-    const t = i / 40;
-    const x = -2.6 + t * 5.2;
-    const y = Math.sin(t * Math.PI * 2) * 0.24;
-    const z = Math.cos(t * Math.PI * 2) * 0.22;
-    streamPts.push(new THREE.Vector3(x, y, z));
-  }
-  const streamCurve = new THREE.CatmullRomCurve3(streamPts);
-  const streamMat = new THREE.MeshBasicMaterial({
-    color: '#FFCE5C',
-    transparent: true,
-    opacity: 0.72,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-  });
-  const streamTube = new THREE.Mesh(new THREE.TubeGeometry(streamCurve, 64, 0.036, 8, false), streamMat);
-  const streamGlowMat = new THREE.MeshBasicMaterial({
-    color: '#4CC0FF',
-    transparent: true,
-    opacity: 0.32,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-  });
-  const streamGlow = new THREE.Mesh(new THREE.TubeGeometry(streamCurve, 64, 0.095, 8, false), streamGlowMat);
-  sanctuaryCore.add(streamTube, streamGlow);
-
-  const flowCount = 90;
-  const flowPos = new Float32Array(flowCount * 3);
-  const flowU = new Float32Array(flowCount);
-  for (let i = 0; i < flowCount; i += 1) flowU[i] = Math.random();
-  const flowGeo = new THREE.BufferGeometry();
-  flowGeo.setAttribute('position', new THREE.BufferAttribute(flowPos, 3));
-  const flowMat = new THREE.PointsMaterial({
-    map: sparkTex,
-    color: '#FFE08A',
-    size: 0.16,
-    transparent: true,
-    opacity: 0.85,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-  });
-  sanctuaryCore.add(new THREE.Points(flowGeo, flowMat));
-
-  const timelineRings = [];
-  for (const spec of [
-    { r: 1.05, tiltX: Math.PI * 0.48, tiltZ: 0.14, col: '#FFD46E', op: 0.52 },
-    { r: 1.24, tiltX: Math.PI * 0.55, tiltZ: -0.22, col: '#58C4FF', op: 0.40 },
-  ]) {
-    const rMat = new THREE.MeshBasicMaterial({
-      color: spec.col,
-      transparent: true,
-      opacity: spec.op,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-    });
-    const rMesh = new THREE.Mesh(new THREE.TorusGeometry(spec.r, 0.012, 8, 72), rMat);
-    rMesh.rotation.set(spec.tiltX, 0, spec.tiltZ);
-    sanctuaryCore.add(rMesh);
-    timelineRings.push({ mesh: rMesh, mat: rMat, baseOp: spec.op });
-  }
-
-  const stoneDefs = [
-    { id: 'card-space', color: '#2998FF', geo: new THREE.OctahedronGeometry(0.15, 0) },
-    { id: 'card-power', color: '#A845FF', geo: new THREE.OctahedronGeometry(0.14, 1) },
-    { id: 'card-reality', color: '#FF2E4C', geo: new THREE.DodecahedronGeometry(0.135, 0) },
-    { id: 'card-time', color: '#1CF06A', geo: new THREE.OctahedronGeometry(0.145, 0) },
-    { id: 'card-mind', color: '#FFD22E', geo: new THREE.OctahedronGeometry(0.16, 1) },
-    { id: 'card-soul', color: '#FF7B1C', geo: new THREE.DodecahedronGeometry(0.135, 0) },
-  ];
-  const stoneOrbs = [];
-  for (let i = 0; i < stoneDefs.length; i += 1) {
-    const sd = stoneDefs[i];
-    const holder = new THREE.Group();
-    const crystal = new THREE.Mesh(
-      sd.geo,
-      new THREE.MeshStandardMaterial({
-        color: new THREE.Color(sd.color),
-        emissive: new THREE.Color(sd.color),
-        emissiveIntensity: 1.45,
-        metalness: 0.2,
-        roughness: 0.1,
-      }),
-    );
-    crystal.scale.set(0.85, 1.38, 0.72);
-    crystal.userData = { stoneId: sd.id };
-    const halo = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: sparkTex,
-      color: sd.color,
-      transparent: true,
-      opacity: 0.88,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-    }));
-    halo.scale.set(0.82, 0.82, 1);
-    halo.userData = { stoneId: sd.id };
-    holder.userData = { stoneId: sd.id };
-    holder.add(crystal, halo);
-    sanctuaryCore.add(holder);
-    stoneOrbs.push({ id: sd.id, holder, halo, crystal, angle: (i / stoneDefs.length) * Math.PI * 2, index: i });
-  }
-  scene.add(sanctuaryCore);
-
-  // Formation pointillee 3D « 2026 -> 2027 »
+  // Pointilles 3D « 2026 -> 2027 » au-dessus du lac et des montagnes
   const pts2026 = sampleSkyText3D('2026', isMobileInit ? 150 : 250);
   const pts2027 = sampleSkyText3D('2027', isMobileInit ? 150 : 250);
   const maxDotCount = Math.max(pts2026.length, pts2027.length, 1);
@@ -487,16 +568,10 @@ export function createScene3D2027(canvas, options = {}) {
   const dotGeo = new THREE.BufferGeometry();
   dotGeo.setAttribute('position', new THREE.BufferAttribute(dotPos, 3));
   const dotMat = new THREE.PointsMaterial({
-    map: sparkTex,
-    color: '#FFE08A',
-    size: 0.28,
-    transparent: true,
-    opacity: 0,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
+    map: sparkTex, color: '#FFE08A', size: 0.30, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false,
   });
   const dotTextCloud = new THREE.Points(dotGeo, dotMat);
-  dotTextCloud.position.set(0, 7.6, -10.5);
+  dotTextCloud.position.set(3.2, 8.2, -13.5);
   scene.add(dotTextCloud);
 
   // Feux d'artifice 3D
@@ -508,13 +583,7 @@ export function createScene3D2027(canvas, options = {}) {
   sparkGeo.setAttribute('position', new THREE.BufferAttribute(spPos, 3));
   sparkGeo.setAttribute('color', new THREE.BufferAttribute(spCol, 3));
   const sparkCloud = new THREE.Points(sparkGeo, new THREE.PointsMaterial({
-    map: sparkTex,
-    size: 0.36,
-    vertexColors: true,
-    transparent: true,
-    opacity: 0.95,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
+    map: sparkTex, size: 0.36, vertexColors: true, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false,
   }));
   sparkCloud.frustumCulled = false;
   scene.add(sparkCloud);
@@ -524,18 +593,18 @@ export function createScene3D2027(canvas, options = {}) {
   const raycaster = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
 
-  // Chargement PBR 3D (clairiere + hangar + sapins) + remplacement des sapins par nordic-spruce-hq.glb !
+  // --- CHARGEMENT DES 5 ASSETS BLENDER 5.3 ---
   const gltfLoader = new GLTFLoader();
+
+  // 1) Clairiere & Sanctuaire bois sur la rive gauche (en masquant tous les anciens sapins basiques !)
   gltfLoader.load('/assets/scene-nouvel-an.glb', (gltf) => {
+    gltf.scene.position.x = -3.8;
     gltf.scene.traverse((obj) => {
-      if (obj.name.startsWith('Num_')) obj.visible = false;
+      if (obj.name.startsWith('Num_') || obj.name.startsWith('Pine_Tree')) {
+        obj.visible = false;
+      }
       if (obj.isMesh && obj.material) {
-        const isPine = obj.name.toLowerCase().includes('pine') || (obj.material.name || '').toLowerCase().includes('needle');
-        obj.material.envMapIntensity = isPine ? 0.55 : 0.32;
-        if (isPine) {
-          obj.material.roughness = 0.68;
-          if (obj.material.normalScale) obj.material.normalScale.set(1.85, 1.85);
-        }
+        obj.material.envMapIntensity = 0.32;
         for (const k of ['map', 'normalMap', 'roughnessMap']) {
           if (obj.material[k]) {
             obj.material[k].anisotropy = maxAniso;
@@ -548,65 +617,73 @@ export function createScene3D2027(canvas, options = {}) {
     options.onReady?.();
   });
 
-  // Charge le modele Blender sculpte des lanternes hexagonales (lantern-3d.glb)
-  gltfLoader.load('/assets/lantern-3d.glb', (gltf) => {
-    const lanternTpl = gltf.scene;
-    const spots = [
-      [-1.95, 3.32, -5.1],
-      [0.0, 3.38, -5.1],
-      [1.95, 3.32, -5.1],
-      [-1.5, 3.28, -6.9],
-      [1.5, 3.28, -6.9],
-    ];
-    lanterns.forEach((l, idx) => {
-      const clone = lanternTpl.clone(true);
-      clone.scale.setScalar(0.86);
-      clone.position.set(0, -0.58, 0);
-      l.group.add(clone);
-      if (spots[idx]) l.group.position.set(spots[idx][0], spots[idx][1] + 0.35, spots[idx][2]);
-    });
-  });
-
-  // Ajoute les epiceas boreaux sculptes haute qualite (nordic-spruce-hq.glb) en premier plan !
+  // 2) Sapins boreaux 13 couronnes haute qualite (nordic-spruce-hq.glb) encadrant la rive gauche !
   gltfLoader.load('/assets/nordic-spruce-hq.glb', (gltf) => {
-    const spruceTpl = gltf.scene;
-    const placements = [
-      [-6.8, -0.1, -3.8, 1.15, 0.4],
-      [6.9, -0.1, -3.6, 1.18, 1.8],
-      [-8.4, -0.1, -8.8, 1.32, 2.5],
-      [8.2, -0.1, -9.2, 1.28, 0.9],
+    const tpl = gltf.scene;
+    const forest = [
+      [-9.8, -0.1, -1.5, 1.18, 0.3],
+      [-8.6, -0.1, -5.8, 1.28, 1.4],
+      [-11.2, -0.1, -9.2, 1.38, 2.2],
+      [-6.8, -0.1, -11.4, 1.24, 0.8],
+      [-3.4, -0.1, -12.6, 1.22, 1.9],
+      [-0.8, -0.1, -11.8, 1.05, 2.7],
+      [-10.6, -0.1, 2.8, 1.08, 1.1],
     ];
-    for (const [px, py, pz, sc, ry] of placements) {
-      const tree = spruceTpl.clone(true);
-      tree.position.set(px, py, pz);
-      tree.scale.setScalar(sc);
-      tree.rotation.y = ry;
-      scene.add(tree);
+    for (const [px, py, pz, sc, ry] of forest) {
+      const tr = tpl.clone(true);
+      tr.position.set(px, py, pz);
+      tr.scale.setScalar(sc);
+      tr.rotation.y = ry;
+      scene.add(tr);
     }
   });
 
-  // Charge les 6 Pierres d'Infini taille emeraude sculptees sous Blender (infinity-stones.glb)
-  gltfLoader.load('/assets/infinity-stones.glb', (gltf) => {
-    const nameToId = {
-      Stone_Space: 'card-space',
-      Stone_Power: 'card-power',
-      Stone_Reality: 'card-reality',
-      Stone_Time: 'card-time',
-      Stone_Mind: 'card-mind',
-      Stone_Soul: 'card-soul',
-    };
-    gltf.scene.traverse((obj) => {
-      const id = nameToId[obj.name];
-      if (!id) return;
-      const orb = stoneOrbs.find((s) => s.id === id);
-      if (orb && obj.isMesh) {
-        orb.crystal.geometry = obj.geometry;
-        orb.crystal.scale.setScalar(0.92);
-      }
+  // 3) Montagnes alpines enneigees sur la rive opposee du lac (alpine-mountains.glb)
+  gltfLoader.load('/assets/alpine-mountains.glb', (gltf) => {
+    gltf.scene.position.set(10.0, -0.35, -45.0);
+    scene.add(gltf.scene);
+  });
+
+  // 4) Lanternes suspendues en fer forge (lantern-3d.glb) + Lanternes flottantes de lac (lake-lantern.glb)
+  gltfLoader.load('/assets/lantern-3d.glb', (gltf) => {
+    hangingLanterns.forEach((hl) => {
+      const cl = gltf.scene.clone(true);
+      cl.scale.setScalar(0.85);
+      cl.position.y = -0.56;
+      hl.group.add(cl);
     });
   });
 
-  // Etat : 'COUNTDOWN' (auto des l'arrivee!) | 'CELEBRATION' | 'SANCTUARY' | 'EXPLORE'
+  gltfLoader.load('/assets/lake-lantern.glb', (gltf) => {
+    waterLanterns.forEach((wl, idx) => {
+      const fb = wl.holder.getObjectByName('Fallback_Body');
+      if (fb) fb.visible = false;
+      const cl = gltf.scene.clone(true);
+      cl.scale.setScalar(0.95);
+      cl.traverse((o) => { o.userData = { lakeLanternIdx: idx }; });
+      wl.holder.add(cl);
+    });
+  });
+
+  // 5) Les 6 Pierres d'Infini brutes organiques (infinity-stones.glb)
+  gltfLoader.load('/assets/infinity-stones.glb', (gltf) => {
+    const mapId = {
+      Stone_Space: 'card-space',
+      Stone_Mind: 'card-mind',
+      Stone_Reality: 'card-reality',
+      Stone_Power: 'card-power',
+      Stone_Time: 'card-time',
+      Stone_Soul: 'card-soul',
+    };
+    gltf.scene.traverse((obj) => {
+      const id = mapId[obj.name];
+      if (!id || !obj.isMesh) return;
+      const orb = stoneOrbs.find((s) => s.id === id);
+      if (orb) orb.crystal.geometry = obj.geometry;
+    });
+  });
+
+  // Etat global
   let act = reducedMotion ? 'SANCTUARY' : 'COUNTDOWN';
   let actTime = 0;
   let elapsed = 0;
@@ -615,21 +692,20 @@ export function createScene3D2027(canvas, options = {}) {
   let disposed = false;
   let snowEnabled = true;
   let removedStoneId = null;
-  let lastCount = 6;
   let width = window.innerWidth;
   let height = window.innerHeight;
-  let targetYaw = 0;
-  let targetPitch = 0.14;
-  let camYaw = 0;
-  let camPitch = 0.14;
-  let lookBiasYaw = 0;
-  let lookBiasPitch = 0.12;
+  let targetYaw = -0.10;
+  let targetPitch = 0.08;
+  let camYaw = -0.10;
+  let camPitch = 0.08;
+  let lookBiasYaw = -0.12;
+  let lookBiasPitch = 0.08;
   let exploreZoomZ = 6.2;
   let burstColor = new THREE.Color('#FFD06A');
   let burstPower = 0;
   let scheduled = [];
   let autoTimer = 0;
-  let dotMode = 'NONE'; // 'NONE' | '2026' | '2027' | 'FADE'
+  let dotMode = 'NONE';
 
   const setStoneRemoved = (stoneId) => {
     removedStoneId = stoneId || null;
@@ -638,12 +714,12 @@ export function createScene3D2027(canvas, options = {}) {
   const releasePetals = () => {
     petalsActive = true;
     for (let i = 0; i < petalCount; i += 1) {
-      petalPos[i * 3] = (Math.random() - 0.5) * 16;
-      petalPos[i * 3 + 1] = 2.5 + Math.random() * 8.5;
-      petalPos[i * 3 + 2] = -6 + Math.random() * 14;
-      petalVel[i * 3] = (Math.random() - 0.5) * 0.9;
-      petalVel[i * 3 + 1] = -0.35 - Math.random() * 0.55;
-      petalVel[i * 3 + 2] = (Math.random() - 0.5) * 0.8;
+      petalPos[i * 3] = -10 + Math.random() * 24;
+      petalPos[i * 3 + 1] = 2.0 + Math.random() * 8.5;
+      petalPos[i * 3 + 2] = -8 + Math.random() * 14;
+      petalVel[i * 3] = (Math.random() - 0.5) * 0.8;
+      petalVel[i * 3 + 1] = -0.32 - Math.random() * 0.5;
+      petalVel[i * 3 + 2] = (Math.random() - 0.5) * 0.7;
     }
     petalGeo.attributes.position.needsUpdate = true;
   };
@@ -652,23 +728,26 @@ export function createScene3D2027(canvas, options = {}) {
     const c = new THREE.Color(hex);
     const gold = new THREE.Color('#FFE099');
     burstColor.copy(c);
-    burstPower = Math.min(1.0, 0.72 * power);
+    burstPower = Math.min(1.0, 0.78 * power);
     burstLight.position.copy(origin);
     burstLight.color.copy(c);
-    burstLight.intensity = 68 * power;
+    burstLight.intensity = 72 * power;
+    alpineLake.uniforms.uBurstPos.value.copy(origin);
+    alpineLake.uniforms.uBurstColor.value.copy(c);
+    alpineLake.uniforms.uBurstPower.value = burstPower;
     sound?.playBurst(0.75 * power, power >= 1.25);
 
     if (act === 'CELEBRATION') {
-      lookBiasYaw = Math.max(-0.48, Math.min(0.48, -origin.x * 0.03));
-      lookBiasPitch = Math.max(0.14, Math.min(0.46, (origin.y - 4.0) * 0.032));
+      lookBiasYaw = Math.max(-0.48, Math.min(0.36, -(origin.x - 1.5) * 0.026));
+      lookBiasPitch = Math.max(0.10, Math.min(0.42, (origin.y - 4.2) * 0.03));
     }
 
-    const count = Math.round((isMobileInit ? 56 : 108) * power);
+    const count = Math.round((isMobileInit ? 56 : 110) * power);
     for (let i = 0; i < count; i += 1) {
       if (sparks.length >= maxSparks) sparks.shift();
       const th = Math.random() * Math.PI * 2;
       const ph = Math.acos(2 * Math.random() - 1);
-      const spd = (3.6 + Math.random() * 6.0) * power;
+      const spd = (3.6 + Math.random() * 6.2) * power;
       const mix = Math.random() < 0.28 ? gold : c;
       sparks.push({
         x: origin.x, y: origin.y, z: origin.z,
@@ -695,9 +774,9 @@ export function createScene3D2027(canvas, options = {}) {
     const color = hex || FIREWORK_PALETTE[Math.floor(Math.random() * FIREWORK_PALETTE.length)];
     const mesh = new THREE.Mesh(rocketGeo, new THREE.MeshBasicMaterial({ color: '#FFF0C2' }));
     const sx = tx + (Math.random() - 0.5) * 2.5;
-    mesh.position.set(sx, 0.2, tz + (Math.random() - 0.5) * 1.5);
+    mesh.position.set(sx, 0.1, tz + (Math.random() - 0.5) * 1.5);
     scene.add(mesh);
-    rockets.push({ mesh, sx, sy: 0.2, sz: mesh.position.z, tx, ty, tz, t: 0, dur: 0.72 + Math.random() * 0.24, color, power, wishLabel });
+    rockets.push({ mesh, sx, sy: 0.1, sz: mesh.position.z, tx, ty, tz, t: 0, dur: 0.72 + Math.random() * 0.24, color, power, wishLabel });
     sound?.playWhoosh();
   };
 
@@ -713,23 +792,23 @@ export function createScene3D2027(canvas, options = {}) {
     sound?.playChime();
     releasePetals();
 
-    scheduled.push({ at: 0.2, fn: () => explodeAt(new THREE.Vector3(0, 7.6, -10.5), '#FFD06A', 1.25, null) });
-    scheduled.push({ at: 2.1, fn: () => { dotMode = '2027'; explodeAt(new THREE.Vector3(0, 7.6, -10.5), '#58C4FF', 1.32, null); } });
+    scheduled.push({ at: 0.2, fn: () => explodeAt(new THREE.Vector3(3.2, 8.2, -13.5), '#FFD06A', 1.28, null) });
+    scheduled.push({ at: 2.1, fn: () => { dotMode = '2027'; explodeAt(new THREE.Vector3(3.2, 8.2, -13.5), '#58C4FF', 1.35, null); } });
     WISHES.slice(0, 5).forEach((wish, i) => {
-      const side = i % 2 === 0 ? -1 : 1;
+      const tx = 1.0 + (i % 2 === 0 ? -4.2 : 6.4) + (i % 3) * 1.4;
       scheduled.push({
-        at: 4.3 + i * 2.05,
-        fn: () => launch3D(side * (3.4 + (i % 3) * 1.9), 8.8 + (i % 2) * 1.8, -11.5, wish.color, 1.08, wish.label),
+        at: 4.3 + i * 2.0,
+        fn: () => launch3D(tx, 9.0 + (i % 2) * 1.8, -14.0, wish.color, 1.1, wish.label),
       });
     });
     scheduled.push({
-      at: 15.2,
+      at: 15.0,
       fn: () => {
         dotMode = 'FADE';
         act = 'SANCTUARY';
         actTime = 0;
-        lookBiasYaw = 0;
-        lookBiasPitch = 0.04;
+        lookBiasYaw = 0.04;
+        lookBiasPitch = 0.02;
         sanctuaryCore.visible = true;
         options.onActChange?.('SANCTUARY');
         sound?.playChime();
@@ -741,7 +820,7 @@ export function createScene3D2027(canvas, options = {}) {
     act = 'EXPLORE';
     actTime = 0;
     sanctuaryCore.visible = true;
-    exploreZoomZ = 5.6;
+    exploreZoomZ = 5.2;
     options.onActChange?.('EXPLORE');
   };
 
@@ -752,7 +831,8 @@ export function createScene3D2027(canvas, options = {}) {
     sanctuaryCore.visible = false;
     removedStoneId = null;
     dotMode = 'NONE';
-    lastCount = 6;
+    lookBiasYaw = -0.12;
+    lookBiasPitch = 0.08;
     act = reducedMotion ? 'SANCTUARY' : 'COUNTDOWN';
     actTime = 0;
     if (act === 'SANCTUARY') sanctuaryCore.visible = true;
@@ -765,17 +845,17 @@ export function createScene3D2027(canvas, options = {}) {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
-    camera.fov = width < 560 ? 64 : 55;
+    camera.fov = width < 560 ? 64 : 54;
     camera.updateProjectionMatrix();
   };
 
   const setPointerLook = (normX, normY) => {
     targetYaw = -normX * 0.56;
-    targetPitch = -normY * 0.30;
+    targetPitch = -normY * 0.28;
   };
 
   const zoomBy = (deltaY) => {
-    exploreZoomZ = Math.max(-1.6, Math.min(9.6, exploreZoomZ + deltaY * 0.004));
+    exploreZoomZ = Math.max(-2.2, Math.min(10.5, exploreZoomZ + deltaY * 0.0045));
   };
 
   const tapAt = (clientX, clientY, onStoneClick) => {
@@ -792,18 +872,21 @@ export function createScene3D2027(canvas, options = {}) {
         return;
       }
     }
-    const slHits = raycaster.intersectObjects(skyLanternGroup.children, true);
-    const slFound = slHits.find((h) => typeof h.object.userData?.skyLanternIndex === 'number');
-    if (slFound) {
-      const sl = skyLanterns[slFound.object.userData.skyLanternIndex];
-      const wish = WISHES[slFound.object.userData.skyLanternIndex % WISHES.length];
-      explodeAt(sl.mesh.position.clone(), '#FFD06A', 1.15, wish.label);
-      sl.mesh.position.set((Math.random() - 0.5) * 16, 1.8, -6 - Math.random() * 10);
+    // Clic sur une lanterne qui descend ou flotte sur le lac -> voeu + gerbe d'or qui s'eleve de l'eau !
+    const wlHits = raycaster.intersectObjects(waterLanternGroup.children, true);
+    const wlFound = wlHits.find((h) => typeof h.object.userData?.lakeLanternIdx === 'number');
+    if (wlFound) {
+      const idx = wlFound.object.userData.lakeLanternIdx;
+      const wl = waterLanterns[idx];
+      const wish = WISHES[idx % WISHES.length];
+      wl.rippleStrength = 1.8;
+      launch3D(wl.holder.position.x, 8.8 + Math.random() * 2.5, wl.holder.position.z - 2, '#FFD06A', 1.15, wish.label);
       return;
     }
+
     const dir = raycaster.ray.direction.clone();
-    const hitPt = raycaster.ray.origin.clone().addScaledVector(dir, 16);
-    launch3D(hitPt.x, Math.max(6.0, hitPt.y), Math.min(-6, hitPt.z), undefined, 1.0, null);
+    const hitPt = raycaster.ray.origin.clone().addScaledVector(dir, 17);
+    launch3D(hitPt.x, Math.max(6.2, hitPt.y), Math.min(-7, hitPt.z), undefined, 1.0, null);
   };
 
   const tick = (ts) => {
@@ -814,11 +897,8 @@ export function createScene3D2027(canvas, options = {}) {
     elapsed += dt;
     actTime += dt;
 
-    if (act === 'COUNTDOWN') {
-      // Reste sur le decompte reel HH:MM:SS jusqu'au clic sur « Tester minuit » (ou minuit reel !)
-      if (Date.now() >= new Date('2027-01-01T00:00:00').getTime()) {
-        startCelebration();
-      }
+    if (act === 'COUNTDOWN' && Date.now() >= new Date('2027-01-01T00:00:00').getTime()) {
+      startCelebration();
     } else if (act === 'CELEBRATION') {
       for (let i = scheduled.length - 1; i >= 0; i -= 1) {
         if (actTime >= scheduled[i].at) {
@@ -829,103 +909,93 @@ export function createScene3D2027(canvas, options = {}) {
       }
     } else if (act === 'SANCTUARY' && !reducedMotion) {
       autoTimer += dt;
-      if (autoTimer >= 3.8) {
+      if (autoTimer >= 4.0) {
         autoTimer = 0;
-        launch3D((Math.random() - 0.5) * 14, 9.5 + Math.random() * 4.5, -11.5, undefined, 0.88, null);
+        launch3D(2.0 + (Math.random() - 0.5) * 14, 9.5 + Math.random() * 4.0, -14.5, undefined, 0.9, null);
       }
     }
 
-    // Effet L'Ancien : Pierre retiree => noir cosmique ; remise => flux bleu/or
     const isDarkVoid = Boolean(removedStoneId);
-    const revealed = (act === 'SANCTUARY' || act === 'EXPLORE') ? 1 : (act === 'CELEBRATION' ? Math.min(0.65, actTime / 14) : 0.15);
-    scene.background.lerp(new THREE.Color(isDarkVoid ? '#000000' : (revealed > 0.8 ? '#061329' : '#040814')), Math.min(1, dt * 3.8));
+    const revealed = (act === 'SANCTUARY' || act === 'EXPLORE') ? 1 : (act === 'CELEBRATION' ? Math.min(0.65, actTime / 14) : 0.35);
+    scene.background.lerp(new THREE.Color(isDarkVoid ? '#010206' : '#040B1A'), Math.min(1, dt * 3.5));
     scene.fog.color.copy(scene.background);
-    scene.fog.density = THREE.MathUtils.lerp(scene.fog.density, isDarkVoid ? 0.055 : (revealed > 0.8 ? 0.015 : 0.026), dt * 2.2);
-    sanctuaryWarm.intensity = THREE.MathUtils.lerp(sanctuaryWarm.intensity, isDarkVoid ? 0.5 : (5.0 + revealed * 36.0), dt * 2.6);
-    altarGlow.intensity = THREE.MathUtils.lerp(altarGlow.intensity, isDarkVoid ? 0.0 : (1.2 + revealed * 22.0), dt * 2.6);
-    hemi.intensity = THREE.MathUtils.lerp(hemi.intensity, isDarkVoid ? 0.08 : 0.65, dt * 2.6);
+    sanctuaryWarm.intensity = THREE.MathUtils.lerp(sanctuaryWarm.intensity, isDarkVoid ? 1.2 : (8.0 + revealed * 30.0), dt * 2.4);
+    hemi.intensity = THREE.MathUtils.lerp(hemi.intensity, isDarkVoid ? 0.14 : 0.68, dt * 2.4);
 
-    // Lanternes realistes qui se balancent + lanternes celestes flottantes
-    for (const l of lanterns) {
-      l.group.rotation.z = Math.sin(elapsed * 0.9 + l.phase) * 0.045;
-      const flicker = 0.88 + 0.12 * Math.sin(elapsed * 5.2 + l.phase);
-      l.halo.material.opacity = isDarkVoid ? 0.08 : 0.72 * flicker;
-      if (l.light) l.light.intensity = isDarkVoid ? 0.4 : 11.5 * flicker;
-    }
-    for (const sl of skyLanterns) {
-      sl.mesh.position.y += sl.vy * dt;
-      sl.mesh.position.x += Math.sin(elapsed * 0.65 + sl.phase) * 0.18 * dt;
-      sl.mesh.visible = !isDarkVoid;
-      // Quand la lanterne descend sur le lac, elle flotte juste au-dessus de l'eau avec son reflet lumineux !
-      if (sl.mesh.position.y < 0.28) {
-        sl.mesh.position.y = 0.28;
-        sl.vy = Math.abs(sl.vy) * 0.35;
-      } else if (sl.mesh.position.y > 9.5) {
-        sl.vy = -Math.abs(sl.vy);
-      }
-      sl.refl.position.set(sl.mesh.position.x, 0.08, sl.mesh.position.z);
-      const heightFade = Math.max(0.06, 1.0 - sl.mesh.position.y / 8.0);
-      sl.refl.material.opacity = isDarkVoid ? 0.0 : 0.42 * heightFade;
-      sl.refl.scale.set(0.95 + heightFade * 0.55, 1.6 + heightFade * 1.4, 1);
-    }
-    lakeUni.uTime.value = elapsed;
-    lakeUni.uGlowColor.value.copy(burstColor);
-    lakeUni.uGlowPower.value = isDarkVoid ? 0.0 : burstPower;
-
-    // Camera fluide + mode exploration libre
-    const goalZ = act === 'EXPLORE' ? exploreZoomZ : (act === 'SANCTUARY' ? -0.35 : (act === 'CELEBRATION' ? 5.2 : 8.2));
-    camera.position.lerp(new THREE.Vector3(0, 1.92, goalZ), Math.min(1, dt * 1.6));
-    camYaw = THREE.MathUtils.lerp(camYaw, lookBiasYaw + targetYaw, Math.min(1, dt * 4.0));
-    camPitch = THREE.MathUtils.lerp(camPitch, lookBiasPitch + targetPitch, Math.min(1, dt * 4.0));
+    // Camera : vue panoramique Lac + Montagnes + Sanctuaire au depart, puis approche du Sanctuaire en fin de spectacle
+    const goalPos = act === 'EXPLORE'
+      ? new THREE.Vector3(-1.6, 1.95, exploreZoomZ)
+      : (act === 'SANCTUARY' ? new THREE.Vector3(-3.35, 2.02, -1.15) : new THREE.Vector3(1.15, 1.95, 8.2));
+    camera.position.lerp(goalPos, Math.min(1, dt * 1.45));
+    camYaw = THREE.MathUtils.lerp(camYaw, lookBiasYaw + targetYaw, Math.min(1, dt * 3.8));
+    camPitch = THREE.MathUtils.lerp(camPitch, lookBiasPitch + targetPitch, Math.min(1, dt * 3.8));
     camera.rotation.set(camPitch, camYaw, 0);
 
-    // Flux temporel dore + 6 Pierres d'Infini
-    if (sanctuaryCore.visible) {
-      streamMat.opacity = THREE.MathUtils.lerp(streamMat.opacity, isDarkVoid ? 0.04 : 0.72, Math.min(1, dt * 3.8));
-      streamGlowMat.opacity = THREE.MathUtils.lerp(streamGlowMat.opacity, isDarkVoid ? 0.02 : 0.34, Math.min(1, dt * 3.8));
-      flowMat.opacity = THREE.MathUtils.lerp(flowMat.opacity, isDarkVoid ? 0.05 : 0.85, Math.min(1, dt * 3.8));
-      const fArr = flowGeo.attributes.position.array;
-      for (let i = 0; i < flowCount; i += 1) {
-        flowU[i] = (flowU[i] + dt * 0.18) % 1;
-        const pt = streamCurve.getPoint(flowU[i]);
-        fArr[i * 3] = pt.x;
-        fArr[i * 3 + 1] = pt.y + Math.sin(elapsed * 2 + i) * 0.04;
-        fArr[i * 3 + 2] = pt.z;
+    // Lanternes qui tombent du ciel et flottent sur le lac alpin + mise a jour des reflets GLSL !
+    alpineLake.uniforms.uTime.value = elapsed;
+    alpineLake.uniforms.uBurstPower.value *= Math.pow(0.22, dt);
+    alpineLake.uniforms.uDarkVoid.value = THREE.MathUtils.lerp(alpineLake.uniforms.uDarkVoid.value, isDarkVoid ? 1.0 : 0.0, Math.min(1, dt * 3));
+    const uLanterns = alpineLake.uniforms.uLanterns.value;
+    for (let i = 0; i < waterLanterns.length; i += 1) {
+      const wl = waterLanterns[i];
+      if (!wl.onWater) {
+        wl.holder.position.y -= wl.vy * dt;
+        wl.holder.position.x += Math.sin(elapsed * 0.8 + wl.phase) * 0.18 * dt;
+        if (wl.holder.position.y <= -0.12) {
+          wl.holder.position.y = -0.12;
+          wl.onWater = true;
+          wl.rippleStrength = 1.35;
+        }
+      } else {
+        wl.holder.position.y = -0.12 + Math.sin(elapsed * 1.9 + wl.phase) * 0.022;
+        wl.holder.position.x += wl.driftX * dt;
+        wl.holder.position.z += wl.driftZ * dt;
+        wl.rippleStrength = Math.max(0.35, wl.rippleStrength * Math.pow(0.65, dt));
+        if (wl.holder.position.z < -26 || wl.holder.position.x > 22) {
+          wl.onWater = false;
+          wl.rippleStrength = 0;
+          wl.holder.position.set(0.6 + Math.random() * 14.0, 7.5 + Math.random() * 4.5, -3.2 - Math.random() * 12.0);
+        }
       }
-      flowGeo.attributes.position.needsUpdate = true;
+      uLanterns[i].set(wl.holder.position.x, wl.holder.position.y, wl.holder.position.z, wl.rippleStrength);
+    }
 
-      for (let i = 0; i < timelineRings.length; i += 1) {
-        timelineRings[i].mesh.rotation.z += (i % 2 === 0 ? 0.30 : -0.22) * dt;
-        timelineRings[i].mat.opacity = THREE.MathUtils.lerp(timelineRings[i].mat.opacity, isDarkVoid ? 0.05 : timelineRings[i].baseOp, Math.min(1, dt * 3.5));
-      }
-      for (const g of stoneOrbs) {
-        const isRemoved = removedStoneId === g.id;
-        const ang = g.angle + elapsed * 0.48;
-        const rad = isRemoved ? 0.0 : 1.02;
-        const yTgt = isRemoved ? 0.55 : Math.sin(elapsed * 1.8 + g.index) * 0.16;
-        g.holder.position.lerp(new THREE.Vector3(Math.cos(ang) * rad, yTgt, Math.sin(ang) * rad), Math.min(1, dt * 5.0));
-        g.crystal.rotation.y = elapsed * 1.2 + g.index;
-        g.crystal.scale.set(0.85, 1.38, 0.72).multiplyScalar(isRemoved ? 1.58 : 1.0);
-        g.halo.material.opacity = THREE.MathUtils.lerp(g.halo.material.opacity, isRemoved ? 1.0 : (isDarkVoid ? 0.18 : 0.88), Math.min(1, dt * 4.0));
+    for (const hl of hangingLanterns) {
+      hl.group.rotation.z = Math.sin(elapsed * 0.9 + hl.phase) * 0.042;
+    }
+
+    // Ligne de vie ambre-feu de L'Ancien + 6 Pierres brutes + Branche de fumee noire !
+    if (sanctuaryCore.visible) {
+      const removedOrb = stoneOrbs.find((s) => s.id === removedStoneId) || null;
+      ancientTimeline.update(elapsed, dt, removedOrb ? removedOrb.u : null);
+      for (const s of stoneOrbs) {
+        const isRem = removedStoneId === s.id;
+        const basePt = ancientTimeline.curve.getPoint(s.u);
+        const orbitY = Math.sin(elapsed * 2.1 + s.index * 1.05) * 0.11;
+        const orbitZ = Math.cos(elapsed * 2.1 + s.index * 1.05) * 0.11;
+        const targetPos = isRem
+          ? new THREE.Vector3(basePt.x, basePt.y + 0.44, basePt.z + 0.18)
+          : new THREE.Vector3(basePt.x, basePt.y + orbitY, basePt.z + orbitZ);
+        s.holder.position.lerp(targetPos, Math.min(1, dt * 5.2));
+        s.crystal.rotation.y = elapsed * 1.4 + s.index;
+        s.crystal.rotation.x = elapsed * 0.7 + s.index;
+        s.crystal.scale.setScalar(isRem ? 1.45 : 1.0);
       }
     }
 
-    // Nuages & eclairage dynamique
     burstPower *= Math.pow(0.20, dt);
     burstLight.intensity *= Math.pow(0.18, dt);
     for (const c of clouds) {
       c.sp.position.x += c.vx * dt;
-      if (c.sp.position.x > 26) c.sp.position.x = -26;
+      if (c.sp.position.x > 30) c.sp.position.x = -18;
       c.mat.color.copy(cloudMatBase).lerp(burstColor, burstPower * 0.72);
     }
 
-    // Neige & Petales
     snowPoints.visible = snowEnabled;
     if (snowEnabled) {
       const sArr = snowGeo.attributes.position.array;
       for (let i = 0; i < snowCount; i += 1) {
         sArr[i * 3 + 1] -= snowVel[i] * dt;
-        sArr[i * 3] += Math.sin(elapsed * 0.7 + i) * 0.18 * dt;
         if (sArr[i * 3 + 1] < 0) sArr[i * 3 + 1] = 15.5;
       }
       snowGeo.attributes.position.needsUpdate = true;
@@ -942,7 +1012,6 @@ export function createScene3D2027(canvas, options = {}) {
       petalGeo.attributes.position.needsUpdate = true;
     }
 
-    // Pointilles 2026 -> 2027
     if (dotMode === '2026' || dotMode === '2027') {
       dotMat.opacity = Math.min(0.95, dotMat.opacity + dt * 2.2);
       const tgt = dotMode === '2026' ? pts2026 : pts2027;
@@ -958,7 +1027,6 @@ export function createScene3D2027(canvas, options = {}) {
       dotMat.opacity = Math.max(0, dotMat.opacity - dt * 1.4);
     }
 
-    // Fusees & Etincelles 3D
     for (let i = rockets.length - 1; i >= 0; i -= 1) {
       const rk = rockets[i];
       rk.t += dt;
