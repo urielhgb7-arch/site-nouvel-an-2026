@@ -3,7 +3,7 @@
  * @brief Shaders Three.js GLSL photorealistes :
  *        - Environnement HDR nocturne sur-mesure (zero tache blanche RoomEnvironment sur le bronze du Gant !),
  *        - Pont Arc-en-Ciel 3D cristallin biseaute + Flux Bifrost Thor: Ragnarok + Colonne verticale qui rentre dans le sol,
- *        - Sceau Asgardien 1:1 (bifrost-seal.webp) epousant le terrain enneige + Vapeur volumetrique,
+ *        - Eruption procedurale 3D Or/Bleu du Bifrost jaillissant du sol (zero image plate .webp),
  *        - Joyaux 3D facettes a coeur incandescent & arcs electriques pour le Gant de l'Infini.
  */
 
@@ -91,11 +91,11 @@ export function createRainbowBridgeMesh(THREE) {
       varying vec3 vNormalW;
 
       vec3 bifrostPrism(float t) {
-        vec3 c0 = vec3(0.06, 0.96, 0.58);
-        vec3 c1 = vec3(0.14, 0.88, 1.00);
-        vec3 c2 = vec3(1.00, 0.78, 0.26);
-        vec3 c3 = vec3(1.00, 0.24, 0.62);
-        vec3 c4 = vec3(0.56, 0.34, 1.00);
+        vec3 c0 = vec3(1.00, 0.80, 0.22);
+        vec3 c1 = vec3(1.00, 0.94, 0.62);
+        vec3 c2 = vec3(0.16, 0.72, 1.00);
+        vec3 c3 = vec3(0.06, 0.42, 0.98);
+        vec3 c4 = vec3(0.98, 0.68, 0.14);
         float s = fract(t) * 5.0;
         if (s < 1.0) return mix(c0, c1, s);
         if (s < 2.0) return mix(c1, c2, s - 1.0);
@@ -195,11 +195,11 @@ function buildRagnarokStreamCylinder(THREE, radius, freq, opacityMul) {
       }
 
       vec3 ragnarokSpectrum(float t) {
-        vec3 c0 = vec3(0.05, 0.96, 0.56);
-        vec3 c1 = vec3(0.12, 0.88, 1.00);
-        vec3 c2 = vec3(1.00, 0.97, 0.88);
-        vec3 c3 = vec3(1.00, 0.64, 0.16);
-        vec3 c4 = vec3(0.92, 0.20, 0.66);
+        vec3 c0 = vec3(1.00, 0.82, 0.24);
+        vec3 c1 = vec3(1.00, 0.95, 0.72);
+        vec3 c2 = vec3(0.18, 0.76, 1.00);
+        vec3 c3 = vec3(0.08, 0.44, 0.96);
+        vec3 c4 = vec3(1.00, 0.68, 0.16);
         float s = fract(t) * 5.0;
         if (s < 1.0) return mix(c0, c1, s);
         if (s < 2.0) return mix(c1, c2, s - 1.0);
@@ -244,7 +244,7 @@ export function createBifrostLightStreams(THREE, isMobile) {
   const count = isMobile ? 84 : 175;
   const beamGeo = new THREE.PlaneGeometry(0.13, 22.0);
   beamGeo.rotateX(Math.PI * 0.5);
-  const palette = ['#2BFF98', '#26E6FF', '#FFF9EC', '#FFB340', '#FF4FA3', '#68B6FF'];
+  const palette = ['#FFD45A', '#FFF4C8', '#38B6FF', '#1E78FF', '#FFBA3B', '#72E2FF'];
   const beams = [];
 
   for (let i = 0; i < count; i += 1) {
@@ -318,11 +318,11 @@ export function createVerticalBifrostColumn(THREE) {
       varying vec3 vViewDir;
 
       vec3 colSpectrum(float x) {
-        vec3 c0 = vec3(0.08, 0.96, 0.58);
-        vec3 c1 = vec3(0.14, 0.88, 1.00);
-        vec3 c2 = vec3(1.00, 0.76, 0.26);
-        vec3 c3 = vec3(0.96, 0.24, 0.66);
-        vec3 c4 = vec3(0.55, 0.32, 1.00);
+        vec3 c0 = vec3(1.00, 0.82, 0.22);
+        vec3 c1 = vec3(1.00, 0.95, 0.70);
+        vec3 c2 = vec3(0.18, 0.78, 1.00);
+        vec3 c3 = vec3(0.06, 0.46, 0.98);
+        vec3 c4 = vec3(1.00, 0.70, 0.16);
         float s = fract(x) * 5.0;
         if (s < 1.0) return mix(c0, c1, s);
         if (s < 2.0) return mix(c1, c2, s - 1.0);
@@ -386,26 +386,26 @@ export function createVerticalBifrostColumn(THREE) {
 }
 
 /**
- * @brief Cree le Sceau d'atterrissage Asgardien 1:1 (bifrost-seal.webp) epousant au millimetre le relief 3D de la neige.
+ * @brief Cree une eruption procedurale 3D PURE GLSL du Bifrost Or & Bleu Electrique qui JAILLIT DU SOL
+ *        (zero image plate .webp !) : fissures radiales incandescentes jaune-or, reflets bleus electriques,
+ *        onde de choc montante et lames de lumiere volumetriques jaillissant du point d'impact de Stormbreaker.
  * @param {typeof import('../vendor/three/three.module.min.js')} THREE Instance Three.js.
- * @param {number} maxAniso Anisotropie GPU.
- * @return {{mesh: import('../vendor/three/three.module.min.js').Mesh, placeAt: (cx: number, cz: number, radiusScale: number) => void, update: (t: number, reveal: number) => void}} Sceau 3D.
+ * @return {{group: import('../vendor/three/three.module.min.js').Group, placeAt: (cx: number, cz: number, radiusScale: number) => void, update: (t: number, reveal: number) => void}} Eruption 3D.
  */
-export function createAsgardianGroundSeal(THREE, maxAniso = 8) {
-  const tex = new THREE.TextureLoader().load('/assets/bifrost-seal.webp');
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = maxAniso;
-
+export function createGoldenBlueBifrostEruption(THREE) {
+  const group = new THREE.Group();
   const uni = {
-    uSeal: { value: tex },
     uTime: { value: 0 },
-    uReveal: { value: 1.0 },
+    uReveal: { value: 0.0 },
   };
 
-  const mat = new THREE.ShaderMaterial({
+  // 1) Fissures incandescentes or-jaune + reflets bleus electriques qui epousent le relief 3D de la neige
+  const groundMat = new THREE.ShaderMaterial({
     uniforms: uni,
     transparent: true,
     depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
     vertexShader: `
       varying vec2 vUv;
       void main() {
@@ -414,69 +414,132 @@ export function createAsgardianGroundSeal(THREE, maxAniso = 8) {
       }
     `,
     fragmentShader: `
-      uniform sampler2D uSeal;
       uniform float uTime;
       uniform float uReveal;
       varying vec2 vUv;
+
+      float hash(vec2 p) {
+        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+      }
+
+      float noise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(
+          mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+          mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x),
+          f.y
+        );
+      }
 
       void main() {
         vec2 c = vUv - 0.5;
         float r = length(c) * 2.0;
         if (r > 1.0 || uReveal <= 0.001) discard;
 
-        float burnMask = smoothstep(uReveal + 0.05, max(0.0, uReveal - 0.07), r);
-        float frontRing = smoothstep(0.08, 0.0, abs(r - uReveal)) * step(uReveal, 0.98);
-
-        vec3 sealRgb = texture2D(uSeal, vUv).rgb;
-        float runeLum = max(sealRgb.r, max(sealRgb.g, sealRgb.b));
-
-        float charDisk = smoothstep(0.98, 0.72, r) * burnMask;
-        vec3 scorched = vec3(0.032, 0.024, 0.020);
-
-        float emberPulse = 0.88 + 0.24 * sin(uTime * 3.6 - r * 9.0);
         float ang = atan(c.y, c.x);
-        float arcWave = pow(max(0.0, sin(ang * 8.0 + sin(r * 18.0 - uTime * 7.5) * 2.4)), 14.0);
-        vec3 cyanArc = vec3(0.18, 0.94, 1.0) * arcWave * smoothstep(0.96, 0.18, r) * 0.95;
+        float nWarp = noise(vec2(ang * 4.0, r * 6.5 - uTime * 0.4)) * 2.0 - 1.0;
+        float mask = smoothstep(uReveal + 0.06, max(0.0, uReveal - 0.14), r);
 
-        // Cratere central incandescent ou le faisceau du Bifrost rentre dans la terre !
-        float centerWell = exp(-r * r * 14.0) * 0.95;
-        vec3 emissiveRunes = sealRgb * (1.62 * emberPulse) + vec3(1.0, 0.84, 0.38) * frontRing * 1.9 + cyanArc + vec3(0.55, 0.95, 1.0) * centerWell;
-        vec3 finalCol = mix(scorched, emissiveRunes, clamp(runeLum * 1.38 + frontRing + arcWave * 0.65 + centerWell, 0.0, 1.0));
-        float alpha = clamp(charDisk * 0.82 + runeLum * burnMask * 0.96 + frontRing * 0.9 + centerWell * 0.9, 0.0, 0.98);
-        gl_FragColor = vec4(finalCol, alpha);
+        // 12 fissures radiales nettes + sous-fractures sinueuses
+        float cr1 = pow(abs(sin(ang * 6.0 + nWarp * 1.15)), 16.0);
+        float cr2 = pow(abs(sin(ang * 11.0 - nWarp * 1.65 + r * 3.0)), 22.0);
+        float cracks = clamp((cr1 * 0.9 + cr2 * 0.65) * smoothstep(1.0, 0.12, r), 0.0, 1.0);
+
+        // Onde de choc lumineuse or/bleue qui se propage depuis le bout de Stormbreaker
+        float shockRing = smoothstep(0.11, 0.0, abs(r - uReveal)) * (1.0 - uReveal * 0.25);
+        float innerCore = exp(-r * r * 11.5);
+        float blueRipple = pow(0.5 + 0.5 * sin(r * 18.0 - uTime * 7.2 + nWarp), 5.0) * smoothstep(0.95, 0.18, r);
+
+        vec3 goldHot = vec3(1.00, 0.78, 0.16);
+        vec3 whiteCore = vec3(1.00, 0.92, 0.56);
+        vec3 blueEdge = vec3(0.10, 0.68, 1.00);
+
+        vec3 col = goldHot * (cracks * 1.45 + innerCore * 0.72)
+          + whiteCore * (innerCore * 0.34 + shockRing * 0.55)
+          + blueEdge * (blueRipple * 0.92 + shockRing * 0.78 + cracks * 0.52 * r);
+        float alpha = clamp((cracks * 0.92 + innerCore * 0.68 + shockRing * 0.78 + blueRipple * 0.52) * mask, 0.0, 0.90);
+        gl_FragColor = vec4(col * alpha, alpha);
       }
     `,
   });
 
-  const baseSize = 6.9;
-  const geo = new THREE.PlaneGeometry(baseSize, baseSize, 32, 32);
-  geo.rotateX(-Math.PI * 0.5);
-  const baseXZ = Float32Array.from(geo.attributes.position.array);
-  const mesh = new THREE.Mesh(geo, mat);
-  mesh.renderOrder = 2;
+  const baseSize = 7.4;
+  const groundGeo = new THREE.PlaneGeometry(baseSize, baseSize, 28, 28);
+  groundGeo.rotateX(-Math.PI * 0.5);
+  const baseXZ = Float32Array.from(groundGeo.attributes.position.array);
+  const groundMesh = new THREE.Mesh(groundGeo, groundMat);
+  groundMesh.renderOrder = 3;
+
+  // 2) Couronne de lames de lumiere 3D Or/Bleu qui JAILLISSENT verticalement depuis le sol !
+  const plumeMat = new THREE.ShaderMaterial({
+    uniforms: uni,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    vertexShader: `
+      varying vec2 vUv;
+      varying vec3 vNormalV;
+      varying vec3 vViewDir;
+      void main() {
+        vUv = uv;
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vNormalV = normalize(normalMatrix * normal);
+        vViewDir = normalize(-mv.xyz);
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: `
+      uniform float uTime;
+      uniform float uReveal;
+      varying vec2 vUv;
+      varying vec3 vNormalV;
+      varying vec3 vViewDir;
+      void main() {
+        float tau = 6.2831853;
+        float rays = pow(0.5 + 0.5 * sin(vUv.x * tau * 12.0 + sin(vUv.y * 5.0 - uTime * 4.5) * 1.4), 5.0);
+        float shimmer = 0.62 + 0.38 * sin(vUv.y * 16.0 - uTime * 9.0 + vUv.x * tau * 3.0);
+        float edgeSoft = pow(abs(dot(normalize(vNormalV), normalize(vViewDir))), 1.35);
+        float rise = smoothstep(0.0, 0.08, vUv.y) * smoothstep(1.0, 0.06, vUv.y);
+        vec3 gold = vec3(1.00, 0.80, 0.22);
+        vec3 blue = vec3(0.14, 0.74, 1.00);
+        vec3 col = mix(gold, blue, smoothstep(0.18, 0.85, vUv.y) * 0.72 + 0.28 * sin(vUv.x * tau * 4.0 + uTime));
+        float alpha = clamp(rays * shimmer * rise * edgeSoft * uReveal * 0.92, 0.0, 0.82);
+        gl_FragColor = vec4(col * (0.9 + rays * 0.9) * edgeSoft * uReveal, alpha);
+      }
+    `,
+  });
+
+  const plumeRing = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 0.58, 4.8, 40, 1, true), plumeMat);
+  plumeRing.position.y = 2.25;
+  group.add(groundMesh, plumeRing);
 
   const placeAt = (cx, cz, radiusScale = 1.0) => {
-    mesh.position.set(0, 0, 0);
-    mesh.scale.setScalar(1.0);
-    const arr = geo.attributes.position.array;
+    group.position.set(0, 0, 0);
+    const arr = groundGeo.attributes.position.array;
     for (let i = 0; i < arr.length; i += 3) {
       const wx = cx + baseXZ[i] * radiusScale;
       const wz = cz + baseXZ[i + 2] * radiusScale;
       arr[i] = wx;
-      arr[i + 1] = sampleSnowHeightGltf(wx, wz) + 0.065;
+      arr[i + 1] = sampleSnowHeightGltf(wx, wz) + 0.06;
       arr[i + 2] = wz;
     }
-    geo.attributes.position.needsUpdate = true;
-    geo.computeBoundingSphere();
+    groundGeo.attributes.position.needsUpdate = true;
+    groundGeo.computeBoundingSphere();
+    plumeRing.position.set(cx, sampleSnowHeightGltf(cx, cz) + 2.2, cz);
+    plumeRing.scale.set(radiusScale, 0.65 + 0.45 * radiusScale, radiusScale);
   };
   placeAt(0, -0.4, 1.0);
 
   return {
-    mesh,
+    group,
     placeAt,
     update(t, reveal = 1.0) {
       uni.uTime.value = t;
       uni.uReveal.value = reveal;
+      plumeRing.rotation.y = t * 0.65;
     },
   };
 }

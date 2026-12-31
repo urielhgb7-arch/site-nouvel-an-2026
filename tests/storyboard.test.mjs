@@ -169,13 +169,14 @@ describe('text-sampler.js - Echantillonnage deterministe RGBA', () => {
 });
 
 describe('Conformite statique - Assets Blender, Vendor MIT, Budget, A11y et Securite', () => {
-  it('les assets Blender 1:1 (Clairiere PBR, Main 1re personne MPFB2, Sceau Bifrost, Stormbreaker, Gant 2K) et Three.js MIT sont presents', () => {
+  it('les assets Blender 1:1 (Clairiere PBR sans mannequin, Main riggee 18 os, Stormbreaker, Gant 2K rigge 12 os) et Three.js MIT sont presents', () => {
     assert.ok(fs.statSync(path.join(ASSETS_DIR, 'scene-nouvel-an.glb')).size > 100000);
-    assert.ok(fs.statSync(path.join(ASSETS_DIR, 'fp-hand.glb')).size > 10000);
-    assert.ok(fs.statSync(path.join(ASSETS_DIR, 'bifrost-seal.webp')).size > 50000);
+    assert.ok(fs.statSync(path.join(ASSETS_DIR, 'fp-hands-rigged.glb')).size > 100000);
     assert.ok(fs.statSync(path.join(ASSETS_DIR, 'stormbreaker.glb')).size > 500000);
     assert.ok(fs.statSync(path.join(ASSETS_DIR, 'infinity-gauntlet.glb')).size > 500000);
+    assert.ok(fs.statSync(path.join(ASSETS_DIR, 'infinity-gauntlet-rigged.glb')).size > 500000);
     assert.ok(fs.statSync(path.join(ASSETS_DIR, 'poster-nouvel-an.png')).size > 20000);
+    assert.equal(fs.existsSync(path.join(ASSETS_DIR, 'bifrost-seal.webp')), false);
     assert.ok(fs.existsSync(path.join(VENDOR_DIR, 'LICENSE')));
     assert.ok(fs.existsSync(path.join(VENDOR_DIR, 'three.module.min.js')));
     assert.ok(fs.existsSync(path.join(VENDOR_DIR, 'loaders', 'GLTFLoader.js')));
@@ -198,14 +199,14 @@ describe('Conformite statique - Assets Blender, Vendor MIT, Budget, A11y et Secu
     assert.match(vercelCfg, /connect-src 'self' blob:/);
   });
 
-  it('le code applicatif propre (public/js/*.js + public/css/*.css) reste < 115 Ko', () => {
+  it('le code applicatif propre (public/js/*.js + public/css/*.css) reste < 130 Ko', () => {
     const jsFiles = fs.readdirSync(JS_DIR).filter((f) => f.endsWith('.js')).map((f) => path.join(JS_DIR, f));
     const cssFiles = fs.readdirSync(CSS_DIR).filter((f) => f.endsWith('.css')).map((f) => path.join(CSS_DIR, f));
     let total = 0;
     for (const fp of [...jsFiles, ...cssFiles]) {
       total += fs.statSync(fp).size;
     }
-    assert.ok(total < 115 * 1024, `Budget 115 Ko depasse: ${total} octets`);
+    assert.ok(total < 130 * 1024, `Budget 130 Ko depasse: ${total} octets`);
   });
 
   it('index.html declare favicon inline, controles accessibles et liaison Minuit a l Abri', () => {

@@ -148,30 +148,10 @@ def build_all():
             inst.rotation_euler = (0.0, 0.0, (sd * 1.37) % (math.pi * 2.0))
             col_trees.objects.link(inst)
 
-    # 11 humains MPFB2 disposes en cercle autour du point d'impact du Bifrost (0.0, 0.4) et devant le Hangar (0.0, 6.2) !
-    impact_x, impact_y = 0.0, 0.4
-    crowd_specs = [
-        ("Char_01", (-3.85, 0.65), "watch_calm", "coat_ruby", "scarf_white", "skin_light", 1.02, False),
-        ("Char_02", (-3.25, 2.25), "point_sky", "coat_navy", "scarf_gold", "skin_warm", 0.99, False),
-        ("Char_03", (-2.15, 3.35), "watch_calm", "coat_cream", "scarf_ruby", "skin_deep", 0.95, True),
-        ("Char_04", (-1.15, 3.85), "hold_lantern", "coat_pine", "scarf_white", "skin_warm", 1.01, False),
-        ("Char_05", (1.15, 3.85), "watch_calm", "coat_slate", "scarf_ruby", "skin_light", 1.03, False),
-        ("Char_06", (2.25, 3.30), "wave_high", "coat_cream", "scarf_gold", "skin_deep", 0.97, False),
-        ("Char_07", (3.30, 2.15), "point_sky", "coat_navy", "scarf_white", "skin_warm", 1.01, True),
-        ("Char_08", (3.90, 0.55), "cheer_both", "coat_pine", "scarf_gold", "skin_light", 0.97, False),
-        ("Char_09", (-3.55, -1.35), "watch_calm", "coat_slate", "scarf_gold", "skin_warm", 1.00, True),
-        ("Char_10", (3.60, -1.25), "point_sky", "coat_ruby", "scarf_white", "skin_deep", 0.98, False),
-        # Gardien sous le Hangar admirant le Gant de l'Infini sur son socle !
-        ("Char_11", (-1.85, 5.55), "watch_calm", "coat_pine", "scarf_gold", "skin_light", 1.00, False),
-    ]
-    for idx, (name, (cx, cy), pose, cm, sm, skm, sc, beanie) in enumerate(crowd_specs):
-        target_x, target_y = (0.0, 5.85) if name == "Char_11" else (impact_x, impact_y)
-        yaw = math.atan2(target_y - cy, target_x - cx) + math.pi * 0.5
-        create_makehuman_character(
-            name, (cx, cy), yaw, pose,
-            mats[cm], mats[sm], mats[skm], sc, mats, col_chars,
-            has_beanie=beanie, gender=0.18 if idx % 2 == 1 else 0.84, decimate_ratio=0.28,
-        )
+    # Zero poupee plastique : immersion 100% premiere personne nocturne & brumeuse
+    # (sapins boreaux dans le brouillard, hangar bois eclaire aux lanternes,
+    # focus total sur les vraies mains articulees, Stormbreaker & le Gant 2K).
+    _ = col_chars  # conservation de la collection vide pour compatibilite scene
 
     numerals = create_numerals(mats, col_nums)
     _setup_world_and_lights(col_lights)
@@ -200,13 +180,8 @@ def build_all():
     os.replace(tmp_glb, glb_path)
     print(f"EXPORTED_GLB={glb_path} SIZE={os.path.getsize(glb_path)}")
 
-    # Export de la main droite subjective 1re personne MPFB2 (fp-hand.glb) !
-    col_fp = bpy.data.collections.new("FP_Hand_Col")
-    bpy.context.scene.collection.children.link(col_fp)
-    fp_glb = os.path.join(PUBLIC_ASSETS, "fp-hand.glb")
-    export_first_person_hand_glb(mats, col_fp, fp_glb)
-    print(f"EXPORTED_FP_HAND={fp_glb} SIZE={os.path.getsize(fp_glb)}")
-    col_fp.hide_render = True
+    # Les mains articulees 1re personne (fp-hands-rigged.glb) sont generees par build_rigged_hands_and_gauntlet.py.
+    _ = export_first_person_hand_glb
 
     scene = bpy.context.scene
     for eng in ("BLENDER_EEVEE_NEXT", "BLENDER_EEVEE", "CYCLES"):

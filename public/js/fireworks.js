@@ -113,7 +113,7 @@ export function startNewYearShow() {
       AURORA_GAUNTLET: [
         '3 · Impact Bifröst & Gant sous le Hangar',
         'ACTE III · LE BIFRÖST RENTRE DANS LE SOL',
-        'Le Bifröst plonge dans le sceau brûlé au milieu de tes proches. Au fond, sous la charpente illuminée du hangar, le Gant de l\'Infini t\'attend sur son socle.',
+        'La pointe de Stormbreaker perce la neige et fait jaillir des fissures d\'or et de bleu électrique. Sous la charpente illuminée, le Gant de l\'Infini t\'attend sur son socle.',
         'Équiper le Gant sous le Hangar 🧤',
       ],
       GAUNTLET_FPS: [
