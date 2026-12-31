@@ -184,7 +184,7 @@ async function resolveCardState() {
         card: payload,
         theme,
         accent: wrapped.accent,
-        qrUrl: `${window.location.origin}/${encodeURIComponent(slug)}`,
+        qrUrl: saved.qrUrl || `${window.location.origin}/${encodeURIComponent(slug)}`,
       };
     }
     try {

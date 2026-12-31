@@ -404,3 +404,110 @@ export async function decryptCardWithPasscode(input, slugId, passcode, iteration
   }
   return parsed;
 }
+
+export const ENVELOPE_V3_VERSION = 3;
+const TOKEN_BYTES = 12; // 96 bits d'entropie -> 16 caracteres Base64URL
+const AAD_V3_PREFIX = 'nouvel-an-2027:v3:';
+const TOKEN_RE = /^[A-Za-z0-9_-]{16}$/;
+
+/**
+ * @brief Genere un jeton URL court de 16 caracteres Base64URL (96 bits CSPRNG).
+ * @return {string} Jeton compact sur pour fragment /<prenom>#<jeton>.
+ */
+export function generateShortToken() {
+  return base64UrlEncode(globalThis.crypto.getRandomValues(new Uint8Array(TOKEN_BYTES)));
+}
+
+/**
+ * @brief Valide un jeton de fragment v3 (exactement 16 caracteres Base64URL).
+ * @param {string|null|undefined} rawHash Fragment window.location.hash.
+ * @return {string|null} Jeton valide ou null.
+ */
+export function parseShortTokenHash(rawHash) {
+  if (typeof rawHash !== 'string') return null;
+  const clean = rawHash.trim().replace(/^#/, '');
+  return TOKEN_RE.test(clean) ? clean : null;
+}
+
+async function deriveV3Key(token, slugId, usages) {
+  const tokenBytes = base64UrlDecode(token);
+  if (tokenBytes.length !== TOKEN_BYTES) {
+    throw new Error('Longueur de jeton v3 invalide');
+  }
+  const hkdfBase = await globalThis.crypto.subtle.importKey('raw', tokenBytes, 'HKDF', false, ['deriveKey']);
+  return globalThis.crypto.subtle.deriveKey(
+    {
+      name: 'HKDF',
+      hash: 'SHA-256',
+      salt: new TextEncoder().encode(slugId),
+      info: new TextEncoder().encode(AAD_V3_PREFIX),
+    },
+    hkdfBase,
+    { name: 'AES-GCM', length: 256 },
+    false,
+    usages,
+  );
+}
+
+/**
+ * @brief Chiffre une carte en v3 (HKDF-SHA256 depuis jeton 96 bits -> AES-256-GCM).
+ *        Permet un lien direct /<prenom>#<16car> sans code a saisir ni fuite serveur.
+ * @param {object} payload Charge utile JSON.
+ * @param {string} slugId Identifiant anonyme p-<16hex>.
+ * @param {string} token Jeton 16 car. Base64URL.
+ * @return {Promise<Uint8Array>} Enveloppe [0x03][iv 12B][ciphertext + tag 16B].
+ */
+export async function encryptCardV3(payload, slugId, token) {
+  if (!payload || typeof payload !== 'object') throw new Error('Charge utile invalide');
+  if (!SLUG_ID_RE.test(slugId)) throw new Error('slugId invalide');
+  const key = await deriveV3Key(token, slugId, ['encrypt']);
+  const iv = globalThis.crypto.getRandomValues(new Uint8Array(IV_LENGTH));
+  const aad = new TextEncoder().encode(`${AAD_V3_PREFIX}${slugId}`);
+  const plainBytes = new TextEncoder().encode(JSON.stringify(payload));
+  const cipherBuf = await globalThis.crypto.subtle.encrypt(
+    { name: 'AES-GCM', iv, additionalData: aad, tagLength: 128 },
+    key,
+    plainBytes,
+  );
+  const cipherBytes = new Uint8Array(cipherBuf);
+  const out = new Uint8Array(1 + IV_LENGTH + cipherBytes.length);
+  out[0] = ENVELOPE_V3_VERSION;
+  out.set(iv, 1);
+  out.set(cipherBytes, 1 + IV_LENGTH);
+  return out;
+}
+
+/**
+ * @brief Dechiffre une carte v3 depuis son jeton de fragment /<prenom>#<16car>.
+ * @param {Uint8Array|ArrayBuffer} input Tampon .enc v3.
+ * @param {string} slugId Identifiant anonyme p-<16hex>.
+ * @param {string} token Jeton 16 car. Base64URL.
+ * @return {Promise<object>} Charge utile JSON dechiffree.
+ */
+export async function decryptCardV3(input, slugId, token) {
+  const bytes = input instanceof Uint8Array
+    ? input
+    : input instanceof ArrayBuffer
+      ? new Uint8Array(input)
+      : null;
+  if (!bytes || bytes.length < 1 + IV_LENGTH + TAG_LENGTH) {
+    throw new Error('Enveloppe v3 invalide ou tronquee');
+  }
+  if (bytes[0] !== ENVELOPE_V3_VERSION || !SLUG_ID_RE.test(slugId)) {
+    throw new Error('Version ou identifiant v3 invalide');
+  }
+  const key = await deriveV3Key(token, slugId, ['decrypt']);
+  const iv = bytes.subarray(1, 1 + IV_LENGTH);
+  const cipherBytes = bytes.subarray(1 + IV_LENGTH);
+  const aad = new TextEncoder().encode(`${AAD_V3_PREFIX}${slugId}`);
+  const plainBuf = await globalThis.crypto.subtle.decrypt(
+    { name: 'AES-GCM', iv, additionalData: aad, tagLength: 128 },
+    key,
+    cipherBytes,
+  );
+  const parsed = JSON.parse(new TextDecoder().decode(plainBuf));
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('Charge utile JSON corrompue');
+  }
+  return parsed;
+}

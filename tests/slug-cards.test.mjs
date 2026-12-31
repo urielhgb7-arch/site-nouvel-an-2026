@@ -12,11 +12,15 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   computeSlugFileId,
+  decryptCardV3,
   decryptCardWithPasscode,
+  encryptCardV3,
   encryptCardWithPasscode,
   generateReadablePasscode,
+  generateShortToken,
   normalizePasscode,
   normalizeSlug,
+  parseShortTokenHash,
 } from '../public/js/crypto.mjs';
 import { buildSlugCards } from '../scripts/build-slug-cards.mjs';
 
@@ -54,6 +58,23 @@ describe('crypto.mjs v2 - Slug SHA-256 & PBKDF2-SHA256 AES-256-GCM', () => {
       () => decryptCardWithPasscode(enc, otherSlugId, code, 10000),
       'Un slugId AAD altere doit etre rejete',
     );
+  });
+
+  it('encryptCardV3 / decryptCardV3 assure un lien 1-clic /<prenom>#<16car> sur (HKDF 96 bits)', async () => {
+    const token = generateShortToken();
+    assert.equal(parseShortTokenHash(`#${token}`), token);
+    assert.equal(parseShortTokenHash('#trop-court'), null);
+    assert.equal(parseShortTokenHash('#c=abc.def'), null);
+
+    const slugId = await computeSlugFileId('ami-v3');
+    const payload = { style: 'bleu-wave', recipient: 'Ami V3', title: 'Cap 2027', message: 'Direct 1 clic' };
+    const enc = await encryptCardV3(payload, slugId, token);
+    assert.equal(enc[0], 3);
+    assert.deepEqual(await decryptCardV3(enc, slugId, token), payload);
+
+    await assert.rejects(() => decryptCardV3(enc, slugId, generateShortToken()));
+    const otherSlugId = await computeSlugFileId('autre-v3');
+    await assert.rejects(() => decryptCardV3(enc, otherSlugId, token));
   });
 });
 

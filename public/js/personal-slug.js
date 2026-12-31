@@ -8,8 +8,10 @@
 import {
   computeSlugFileId,
   computeWrappedTheme,
+  decryptCardV3,
   decryptCardWithPasscode,
   normalizeSlug,
+  parseShortTokenHash,
 } from './crypto.mjs';
 
 const SESSION_KEY = 'vouh-unlocked-card';
@@ -62,10 +64,11 @@ export function readUnlockedSession(slug) {
  * @brief Sauvegarde la carte deverrouillee uniquement pour l'onglet courant (sessionStorage).
  * @param {string} slug Slug personnel.
  * @param {object} payload Charge utile JSON dechiffree.
+ * @param {string} [qrUrl] URL complete 1-clic a encoder dans le QR code.
  */
-export function saveUnlockedSession(slug, payload) {
+export function saveUnlockedSession(slug, payload, qrUrl = '') {
   try {
-    window.sessionStorage?.setItem(SESSION_KEY, JSON.stringify({ slug, payload }));
+    window.sessionStorage?.setItem(SESSION_KEY, JSON.stringify({ slug, payload, qrUrl }));
   } catch {
     // Stockage optionnel selon la politique du navigateur.
   }
@@ -224,7 +227,27 @@ async function initPersonalSlug() {
     return;
   }
 
+  // Mode v3 (1 clic sans code) : /<prenom>#<16car>
+  const shortToken = parseShortTokenHash(window.location.hash);
+  if (shortToken && encBytes[0] === 3) {
+    try {
+      const payload = await decryptCardV3(encBytes, slugId, shortToken);
+      const qrUrl = `${window.location.origin}/${encodeURIComponent(slug)}#${shortToken}`;
+      saveUnlockedSession(slug, payload, qrUrl);
+      // Nettoie la cle de la barre d'adresse pour laisser uniquement /<prenom> visible.
+      window.history.replaceState(null, '', window.location.pathname);
+      mountPersonalControls(slug, { open: () => {} }, payload);
+      return;
+    } catch {
+      // Jeton invalide : bascule sur le repli code ou lac public sans fuite.
+    }
+  }
+
   const saved = readUnlockedSession(slug);
+  if (encBytes[0] === 3 && !saved?.payload) {
+    // Lien v3 sans cle valide : on garde le lac public sans ouvrir de modale de code inutile.
+    return;
+  }
   let activateFn = null;
   const modal = buildUnlockModal(slug, slugId, encBytes, (payload) => {
     if (activateFn) activateFn(payload);
