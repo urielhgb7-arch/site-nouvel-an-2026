@@ -1,0 +1,94 @@
+/**
+ * @file slug-cards.test.mjs
+ * @brief Suite BDD/TDD pour les liens personnels /<prenom> proteges par code secret
+ *        (PBKDF2-SHA256 -> AES-256-GCM, hash de slug SHA-256, rewrite Vercel sans PII).
+ */
+
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  computeSlugFileId,
+  decryptCardWithPasscode,
+  encryptCardWithPasscode,
+  generateReadablePasscode,
+  normalizePasscode,
+  normalizeSlug,
+} from '../public/js/crypto.mjs';
+import { buildSlugCards } from '../scripts/build-slug-cards.mjs';
+
+const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+describe('crypto.mjs v2 - Slug SHA-256 & PBKDF2-SHA256 AES-256-GCM', () => {
+  it('normalizeSlug et computeSlugFileId produisent un identifiant anonyme p-<16hex>', async () => {
+    assert.equal(normalizeSlug('Bérénice'), 'berenice');
+    assert.equal(normalizeSlug('  Équipe Unedy! '), 'equipe-unedy');
+    const a = await computeSlugFileId('Bérénice');
+    const b = await computeSlugFileId('berenice');
+    assert.equal(a, b);
+    assert.match(a, /^p-[0-9a-f]{16}$/);
+  });
+
+  it('generateReadablePasscode respecte XXXXX-XXXXX et decryptCardWithPasscode fait un aller-retour sur', async () => {
+    const code = generateReadablePasscode();
+    assert.match(code, /^[A-HJ-NP-Z2-9]{5}-[A-HJ-NP-Z2-9]{5}$/);
+    assert.equal(normalizePasscode(` ${code.toLowerCase()} `), code.replace('-', ''));
+
+    const slugId = await computeSlugFileId('test-ami');
+    const payload = { style: 'bleu-wave', recipient: 'Test Ami', title: 'Cap 2027', message: 'Secret 2027' };
+    const enc = await encryptCardWithPasscode(payload, slugId, code, 10000);
+    assert.equal(enc[0], 2);
+
+    const dec = await decryptCardWithPasscode(enc, slugId, code.toLowerCase().replace('-', ' '), 10000);
+    assert.deepEqual(dec, payload);
+
+    await assert.rejects(
+      () => decryptCardWithPasscode(enc, slugId, 'WRONG-CODE2', 10000),
+      'Un mauvais code doit etre rejete',
+    );
+    const otherSlugId = await computeSlugFileId('autre-ami');
+    await assert.rejects(
+      () => decryptCardWithPasscode(enc, otherSlugId, code, 10000),
+      'Un slugId AAD altere doit etre rejete',
+    );
+  });
+});
+
+describe('vercel.json & scripts/build-slug-cards.mjs', () => {
+  it('vercel.json definit un rewrite generique sans prenom vers /index.html', () => {
+    const cfg = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'vercel.json'), 'utf8'));
+    assert.ok(Array.isArray(cfg.rewrites) && cfg.rewrites.length >= 1);
+    const raw = JSON.stringify(cfg.rewrites);
+    assert.match(raw, /\/index\.html/);
+    for (const name of ['exau', 'berenice', 'mariano', 'adler', 'samuel', 'marion']) {
+      assert.equal(raw.toLowerCase().includes(name), false, `Nom prive expose dans vercel.json: ${name}`);
+    }
+  });
+
+  it('buildSlugCards compile des fichiers p-<hex>.enc anonymes et conserve les codes avec --keep-codes', async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vouh-slug-test-'));
+    try {
+      const input = path.join(tmpDir, 'cartes.json');
+      const outDir = path.join(tmpDir, 'cards');
+      const md = path.join(tmpDir, 'LIENS.md');
+      const csv = path.join(tmpDir, 'liens.csv');
+      const codes = path.join(tmpDir, 'codes.json');
+      fs.writeFileSync(input, JSON.stringify([
+        { id: 'card-07', style: 'bleu-wave', recipient: 'Ami Un', title: 'T1', message: 'Hello 2027' },
+      ]), 'utf8');
+
+      const r1 = await buildSlugCards(['--input', input, '--out-dir', outDir, '--md', md, '--csv', csv, '--codes', codes]);
+      assert.equal(r1.length, 1);
+      assert.match(r1[0].link, /\/mariano$/);
+      assert.ok(fs.existsSync(path.join(outDir, `${r1[0].slugId}.enc`)));
+
+      const r2 = await buildSlugCards(['--input', input, '--out-dir', outDir, '--md', md, '--csv', csv, '--codes', codes, '--keep-codes']);
+      assert.equal(r2[0].passcode, r1[0].passcode);
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+});

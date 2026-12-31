@@ -244,3 +244,163 @@ export function computeWrappedTheme(styleId) {
     contrastRatio,
   };
 }
+
+export const ENVELOPE_V2_VERSION = 2;
+export const PBKDF2_ITERATIONS = 310000;
+const SALT_LENGTH = 16;
+const SLUG_HASH_PREFIX = 'nouvel-an-2027:slug:';
+const AAD_V2_PREFIX = 'nouvel-an-2027:v2:';
+const PASSCODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const SLUG_ID_RE = /^p-[0-9a-f]{16}$/;
+
+/**
+ * @brief Normalise un prenom ou identifiant de route en slug URL ASCII propre.
+ * @param {string} raw Texte source (ex. "Équipe Nord", "Mon Ami").
+ * @return {string} Slug normalise en minuscules ([a-z0-9-]).
+ */
+export function normalizeSlug(raw) {
+  return String(raw || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+/**
+ * @brief Normalise un code secret saisi par l'utilisateur (majuscules, sans tirets ni espaces).
+ * @param {string} raw Code saisi (ex. "k7m4p-9q2xr").
+ * @return {string} Code normalise compact.
+ */
+export function normalizePasscode(raw) {
+  return String(raw || '')
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '');
+}
+
+/**
+ * @brief Genere un code secret lisible de 10 caracteres (50 bits, alphabet sans 0/O/1/I/L).
+ * @return {string} Code formate XXXXX-XXXXX.
+ */
+export function generateReadablePasscode() {
+  const bytes = globalThis.crypto.getRandomValues(new Uint8Array(10));
+  let out = '';
+  for (let i = 0; i < 10; i += 1) {
+    if (i === 5) out += '-';
+    out += PASSCODE_ALPHABET[bytes[i] & 31];
+  }
+  return out;
+}
+
+/**
+ * @brief Calcule l'identifiant anonyme deterministe p-<hex16> associe a un slug URL (SHA-256).
+ * @param {string} slug Slug d'URL (normalise automatiquement).
+ * @return {Promise<string>} Identifiant p-<16 car. hex>.
+ * @throws {Error} Si le slug est vide apres normalisation.
+ */
+export async function computeSlugFileId(slug) {
+  const clean = normalizeSlug(slug);
+  if (!clean) {
+    throw new Error('Slug personnel vide ou invalide');
+  }
+  const digest = await globalThis.crypto.subtle.digest(
+    'SHA-256',
+    new TextEncoder().encode(`${SLUG_HASH_PREFIX}${clean}`),
+  );
+  const bytes = new Uint8Array(digest).subarray(0, 8);
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  return `p-${hex}`;
+}
+
+async function deriveKeyFromPasscode(passcode, salt, usages, iterations = PBKDF2_ITERATIONS) {
+  const clean = normalizePasscode(passcode);
+  if (clean.length < 4) {
+    throw new Error('Code secret trop court');
+  }
+  const baseKey = await globalThis.crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(clean),
+    'PBKDF2',
+    false,
+    ['deriveKey'],
+  );
+  return globalThis.crypto.subtle.deriveKey(
+    { name: 'PBKDF2', salt, iterations, hash: 'SHA-256' },
+    baseKey,
+    { name: 'AES-GCM', length: 256 },
+    false,
+    usages,
+  );
+}
+
+/**
+ * @brief Chiffre une carte personnelle en v2 (PBKDF2-SHA256 + AES-256-GCM lie au slugId par AAD).
+ *        Format binaire : [0x02][salt 16B][iv 12B][ciphertext + tag 16B].
+ * @param {object} payload Charge utile JSON de la carte.
+ * @param {string} slugId Identifiant anonyme p-<16hex>.
+ * @param {string} passcode Code secret lisible.
+ * @param {number} [iterations] Nombre d'iterations PBKDF2 (defaut OWASP 310000).
+ * @return {Promise<Uint8Array>} Enveloppe binaire chiffree v2.
+ */
+export async function encryptCardWithPasscode(payload, slugId, passcode, iterations = PBKDF2_ITERATIONS) {
+  if (!payload || typeof payload !== 'object') {
+    throw new Error('Charge utile de carte invalide');
+  }
+  if (!SLUG_ID_RE.test(slugId)) {
+    throw new Error('Identifiant slugId invalide');
+  }
+  const salt = globalThis.crypto.getRandomValues(new Uint8Array(SALT_LENGTH));
+  const iv = globalThis.crypto.getRandomValues(new Uint8Array(IV_LENGTH));
+  const key = await deriveKeyFromPasscode(passcode, salt, ['encrypt'], iterations);
+  const aad = new TextEncoder().encode(`${AAD_V2_PREFIX}${slugId}`);
+  const plainBytes = new TextEncoder().encode(JSON.stringify(payload));
+  const cipherBuf = await globalThis.crypto.subtle.encrypt(
+    { name: 'AES-GCM', iv, additionalData: aad, tagLength: 128 },
+    key,
+    plainBytes,
+  );
+  const cipherBytes = new Uint8Array(cipherBuf);
+  const out = new Uint8Array(1 + SALT_LENGTH + IV_LENGTH + cipherBytes.length);
+  out[0] = ENVELOPE_V2_VERSION;
+  out.set(salt, 1);
+  out.set(iv, 1 + SALT_LENGTH);
+  out.set(cipherBytes, 1 + SALT_LENGTH + IV_LENGTH);
+  return out;
+}
+
+/**
+ * @brief Dechiffre une carte personnelle v2 via son code secret et verifie AAD + integrite JSON.
+ * @param {Uint8Array|ArrayBuffer} input Tampon binaire .enc v2.
+ * @param {string} slugId Identifiant anonyme p-<16hex> attendu dans l'AAD.
+ * @param {string} passcode Code secret saisi par le visiteur.
+ * @param {number} [iterations] Nombre d'iterations PBKDF2 (defaut OWASP 310000).
+ * @return {Promise<object>} Charge utile JSON dechiffree.
+ */
+export async function decryptCardWithPasscode(input, slugId, passcode, iterations = PBKDF2_ITERATIONS) {
+  const bytes = input instanceof Uint8Array
+    ? input
+    : input instanceof ArrayBuffer
+      ? new Uint8Array(input)
+      : null;
+  if (!bytes || bytes.length < 1 + SALT_LENGTH + IV_LENGTH + TAG_LENGTH) {
+    throw new Error('Enveloppe v2 invalide ou tronquee');
+  }
+  if (bytes[0] !== ENVELOPE_V2_VERSION || !SLUG_ID_RE.test(slugId)) {
+    throw new Error('Version ou identifiant v2 invalide');
+  }
+  const salt = bytes.subarray(1, 1 + SALT_LENGTH);
+  const iv = bytes.subarray(1 + SALT_LENGTH, 1 + SALT_LENGTH + IV_LENGTH);
+  const cipherBytes = bytes.subarray(1 + SALT_LENGTH + IV_LENGTH);
+  const key = await deriveKeyFromPasscode(passcode, salt, ['decrypt'], iterations);
+  const aad = new TextEncoder().encode(`${AAD_V2_PREFIX}${slugId}`);
+  const plainBuf = await globalThis.crypto.subtle.decrypt(
+    { name: 'AES-GCM', iv, additionalData: aad, tagLength: 128 },
+    key,
+    cipherBytes,
+  );
+  const parsed = JSON.parse(new TextDecoder().decode(plainBuf));
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('Charge utile JSON corrompue');
+  }
+  return parsed;
+}
