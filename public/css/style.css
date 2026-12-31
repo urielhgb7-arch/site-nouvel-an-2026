@@ -275,7 +275,7 @@ body {
   top: 6px;
   transform: translateX(-50%);
   width: min(410px, 66vw);
-  height: clamp(86px, 13vh, 118px);
+  height: clamp(94px, 14vh, 126px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -604,7 +604,7 @@ body.is-composing .music-mini-wrap {
 
 @media (max-width: 720px) {
   .hud-top { padding: 12px; }
-  .countdown-byuna { top: 48px; width: min(320px, 92vw); height: 78px; }
+  .countdown-byuna { top: 48px; width: min(320px, 92vw); height: 88px; }
   .wish-side-overlay {
     align-items: flex-end;
     justify-content: center;

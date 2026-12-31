@@ -136,10 +136,10 @@ function sampleAll(state) {
     next.push(...list);
   });
   state.particles = next;
-  const labelGap = Math.min(44, layout.fontSize * 0.56);
+  const labelGap = Math.min(48, layout.fontSize * 0.64);
   state.labels = layout.parts.map((p, i) => ({
     x: layout.centers[i].x,
-    y: Math.min(state.h - 10, layout.centers[i].y + labelGap),
+    y: Math.min(state.h - 9, layout.centers[i].y + labelGap),
     text: p.lbl.toUpperCase(),
     isSec: p.isSec,
   }));

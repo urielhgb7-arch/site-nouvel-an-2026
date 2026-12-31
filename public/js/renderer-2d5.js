@@ -7,6 +7,7 @@
  */
 
 import { createFireworksPhysics } from './fireworks-engine.js';
+import { computeSolarState } from './solar-cycle.js';
 
 /**
  * @brief Cree le moteur de rendu Canvas 2.5D (ou mode Leger a reflets pre-calcules).
@@ -72,6 +73,9 @@ export function createRenderer2D5(canvas, options = {}) {
   const ripples = [];
   const snowDrifts = [];
   const snowPuffs = [];
+  const thrownBalls = [];
+  const activeBall = { active: false, x: 0, y: 0, r: 6, vx: 0, vy: 0 };
+  let solarOverrideHour = null;
   let windGustBoost = 0;
   let markedCount = 0;
   const fw = createFireworksPhysics({
@@ -92,22 +96,49 @@ export function createRenderer2D5(canvas, options = {}) {
   };
 
   const paintAboveHorizon = (g, tw, th, px) => {
+    const solar = computeSolarState(solarOverrideHour);
     const sky = g.createLinearGradient(0, 0, 0, th);
-    sky.addColorStop(0, '#040914');
-    sky.addColorStop(0.65, '#0b182a');
-    sky.addColorStop(1, '#122238');
+    sky.addColorStop(0, solar.zenithHex);
+    sky.addColorStop(1, solar.horizonHex);
     g.fillStyle = sky;
     g.fillRect(0, 0, tw, th);
 
-    // Etoiles
-    for (const st of stars) {
-      g.globalAlpha = 0.35 + 0.55 * (0.5 + 0.5 * Math.sin(elapsed * 1.4 + st.p));
-      g.fillStyle = '#e8f1ff';
+    // Etoiles (disparaissent le jour selon l'heure solaire reelle)
+    if (solar.starAlpha > 0.02) {
+      for (const st of stars) {
+        g.globalAlpha = solar.starAlpha * (0.35 + 0.55 * (0.5 + 0.5 * Math.sin(elapsed * 1.4 + st.p)));
+        g.fillStyle = '#e8f1ff';
+        g.beginPath();
+        g.arc(((st.x * tw + px * 8) % tw + tw) % tw, st.y * th * 1.8, st.r, 0, Math.PI * 2);
+        g.fill();
+      }
+      g.globalAlpha = 1;
+    }
+
+    // Disque solaire ou lunaire selon l'heure locale reelle
+    if (solar.sunVisible && solar.sunInt > 0.08) {
+      const sx = tw * 0.5 + (solar.sunPos.x / 52) * (tw * 0.45);
+      const sy = th * (0.94 - Math.max(0.05, solar.sunPos.y / 36) * 0.78);
+      const sg = g.createRadialGradient(sx, sy, 4, sx, sy, 76);
+      sg.addColorStop(0, `rgba(255, 244, 210, ${Math.min(0.95, solar.sunInt * 0.65)})`);
+      sg.addColorStop(0.35, `rgba(255, 198, 120, ${Math.min(0.5, solar.sunInt * 0.28)})`);
+      sg.addColorStop(1, 'rgba(255, 160, 80, 0)');
+      g.fillStyle = sg;
       g.beginPath();
-      g.arc(((st.x * tw + px * 8) % tw + tw) % tw, st.y * th * 1.8, st.r, 0, Math.PI * 2);
+      g.arc(sx, sy, 76, 0, Math.PI * 2);
       g.fill();
     }
-    g.globalAlpha = 1;
+    if (solar.moonAlpha > 0.05) {
+      const mx = tw * 0.5 + (solar.moonPos.x / 40) * (tw * 0.36);
+      const my = th * (0.86 - Math.max(0.12, solar.moonPos.y / 28) * 0.62);
+      const mg = g.createRadialGradient(mx, my, 2, mx, my, 46);
+      mg.addColorStop(0, `rgba(232, 242, 255, ${solar.moonAlpha * 0.78})`);
+      mg.addColorStop(1, 'rgba(160, 190, 235, 0)');
+      g.fillStyle = mg;
+      g.beginPath();
+      g.arc(mx, my, 46, 0, Math.PI * 2);
+      g.fill();
+    }
 
     // Montagnes alpines multi-plans avec parallaxe
     const drawRidge = (yBase, amp, freq, col, shift) => {
@@ -291,16 +322,36 @@ export function createRenderer2D5(canvas, options = {}) {
     ctx.closePath();
     ctx.fill();
 
-    // Bourrelets de neige deplaces/rassembles par le doigt
+    // Sillons bleutes discrets dans la neige + boule de neige active & boules lancees
     for (const d of snowDrifts) {
-      ctx.fillStyle = 'rgba(20, 32, 50, 0.42)';
+      ctx.fillStyle = 'rgba(20, 32, 50, 0.28)';
       ctx.beginPath();
-      ctx.ellipse(d.x, d.y + 3, 12, 6, 0, 0, Math.PI * 2);
+      ctx.ellipse(d.x, d.y + 2, 9, 4.5, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = 'rgba(220, 234, 248, 0.66)';
+    }
+    const drawSnowSphere = (bx, by, br) => {
+      const grad = ctx.createRadialGradient(bx - br * 0.3, by - br * 0.3, br * 0.12, bx, by, br);
+      grad.addColorStop(0, '#f4f8ff');
+      grad.addColorStop(1, '#b6c9e0');
+      ctx.fillStyle = grad;
       ctx.beginPath();
-      ctx.ellipse(d.x, d.y - 4, 15, 7, 0, 0, Math.PI * 2);
+      ctx.arc(bx, by, br, 0, Math.PI * 2);
       ctx.fill();
+    };
+    if (activeBall.active) drawSnowSphere(activeBall.x, activeBall.y, activeBall.r);
+    for (let i = thrownBalls.length - 1; i >= 0; i -= 1) {
+      const tb = thrownBalls[i];
+      tb.vy += 420 * dt;
+      tb.x += tb.vx * dt;
+      tb.y += tb.vy * dt;
+      drawSnowSphere(tb.x, tb.y, tb.r);
+      if (tb.y > horizonY + 12 && tb.x > w * 0.26) {
+        ripples.push({ x: tb.x, y: tb.y, age: 0 });
+        sound?.playWaterPlop(0.95);
+        thrownBalls.splice(i, 1);
+      } else if (tb.y > h || tb.x > w + 40 || tb.x < -40) {
+        thrownBalls.splice(i, 1);
+      }
     }
     for (let i = snowPuffs.length - 1; i >= 0; i -= 1) {
       const pf = snowPuffs[i];
@@ -425,19 +476,42 @@ export function createRenderer2D5(canvas, options = {}) {
     },
     focusMarkedLantern: () => { targetPierFocus = 0.9; },
     triggerWindGust: () => { windGustBoost = 1.0; },
-    clearSnowTrails: () => { snowDrifts.length = 0; snowPuffs.length = 0; },
+    clearSnowTrails: () => { snowDrifts.length = 0; snowPuffs.length = 0; thrownBalls.length = 0; activeBall.active = false; },
+    setSolarHour: (hr) => { solarOverrideHour = typeof hr === 'number' && Number.isFinite(hr) ? hr : null; },
     launchShellType: (type) => { fw.launchShell(2 + Math.random() * 6, 11.2, -22, { type, scale: 1.25 }); },
-    interactSnowAt: (cx, cy) => {
+    interactSnowAt: (cx, cy, dx, dy) => {
       const horizonY = h * 0.58;
-      if (cx < w * 0.26 && cy > horizonY + 12) {
-        if (snowDrifts.length > 120) snowDrifts.shift();
+      if (cx < w * 0.28 && cy > horizonY + 12) {
+        if (snowDrifts.length > 90) snowDrifts.shift();
         snowDrifts.push({ x: cx, y: cy });
-        for (let k = 0; k < 3; k += 1) {
+        if (!activeBall.active) {
+          activeBall.active = true;
+          activeBall.r = 7;
+        } else {
+          activeBall.r = Math.min(20, activeBall.r + Math.hypot(dx || 0, dy || 0) * 0.08);
+        }
+        activeBall.vx = (dx || 0) * 18;
+        activeBall.vy = -190 + (dy || 0) * 10;
+        activeBall.x = cx;
+        activeBall.y = cy;
+        for (let k = 0; k < 2; k += 1) {
           snowPuffs.push({ x: cx, y: cy, vx: (Math.random() - 0.5) * 40, vy: -35 - Math.random() * 45, r: 1.5 + Math.random() * 2, life: 0.7 });
         }
         return true;
       }
       return false;
+    },
+    releaseSnowAt: () => {
+      if (!activeBall.active) return false;
+      activeBall.active = false;
+      thrownBalls.push({
+        x: activeBall.x,
+        y: activeBall.y,
+        r: activeBall.r,
+        vx: Math.max(180, activeBall.vx),
+        vy: Math.min(-140, activeBall.vy),
+      });
+      return true;
     },
     celebrateFriendWish: (name) => {
       fw.spawnSparkText(name, { x: 4, y: 10.6, z: -22, palette: 0, holdSec: 4.5 });

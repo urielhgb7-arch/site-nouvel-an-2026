@@ -13,6 +13,7 @@ import {
   normalizeWish,
 } from '../public/js/wish-link.js';
 import { createFireworksPhysics, SHELL_TYPES } from '../public/js/fireworks-engine.js';
+import { computeSolarState } from '../public/js/solar-cycle.js';
 
 describe('wish-link.js - Liens personnels UTF-8 base64url sans serveur', () => {
   it('effectue un aller-retour fidele avec accents et emojis', () => {
@@ -66,5 +67,25 @@ describe('fireworks-engine.js - 7 types physiques & cycle complet', () => {
     assert.ok(fw.stars.length > 50, 'Les etoiles doivent briller');
     for (let t = 0; t < 160; t += 1) fw.step(0.05);
     assert.equal(fw.stars.length, 0, 'Toutes les etoiles doivent s’eteindre proprement');
+  });
+});
+
+describe('solar-cycle.js - Cycle solaire/lunaire synchronise sur l heure reelle', () => {
+  it('produit un jour lumineux a midi, un coucher dore a 18h et une nuit etoilee a 23h', () => {
+    const noon = computeSolarState(12.5);
+    assert.equal(noon.label, 'Jour');
+    assert.equal(noon.sunVisible, true);
+    assert.equal(noon.starAlpha, 0);
+    assert.ok(noon.sunPos.y > 25);
+
+    const sunset = computeSolarState(18.0);
+    assert.equal(sunset.label, 'Coucher');
+    assert.ok(sunset.horizon[0] > sunset.horizon[2], 'Horizon du coucher doit etre chaud/ambre');
+
+    const night = computeSolarState(23.0);
+    assert.equal(night.label, 'Nuit');
+    assert.equal(night.sunVisible, false);
+    assert.ok(night.starAlpha > 0.8);
+    assert.ok(night.moonAlpha > 0.8);
   });
 });

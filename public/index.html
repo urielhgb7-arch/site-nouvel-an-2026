@@ -17,6 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=DM+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./css/style.css" />
   <link rel="stylesheet" href="./css/vouh-brand.css" />
+  <link rel="stylesheet" href="./css/personal-slug.css" />
 </head>
 <body>
   <!-- TEMPS 1 : Chargement SVG 12 lanternes sur le lac -->
@@ -148,6 +149,13 @@
         <button id="lab-clear-snow-btn" type="button" class="dock-mini-btn">Rétablir neige</button>
         <button id="lab-clear-lanterns-btn" type="button" class="dock-mini-btn">Effacer tests</button>
         <button id="lab-next-song-btn" type="button" class="dock-mini-btn">Piste suiv.</button>
+      </div>
+      <div class="dock-section">
+        <div class="dock-section-head">
+          <span class="dock-label">Heure du ciel : <strong id="lab-solar-readout">Réel</strong></span>
+          <button id="lab-solar-reset" type="button" class="dock-mini-btn">Réel</button>
+        </div>
+        <input id="lab-solar-slider" type="range" min="0" max="24" step="0.25" value="22" aria-label="Tester l'heure du soleil" />
       </div>
       <div class="dock-section">
         <span class="dock-label">Feux d’artifice</span>
@@ -324,6 +332,7 @@
   </div>
 
   <script type="module" src="./js/vouh-brand.js"></script>
+  <script type="module" src="./js/personal-slug.js"></script>
   <script type="module" src="./js/app.js"></script>
 </body>
 </html>

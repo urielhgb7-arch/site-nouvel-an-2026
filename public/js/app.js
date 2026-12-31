@@ -434,6 +434,7 @@ function bootstrap() {
     freshCanvas.addEventListener('pointerup', (ev) => {
       if (!dragging) return;
       dragging = false;
+      if (activeEngine?.releaseSnowAt?.()) return;
       if (dist < 8 && Math.hypot(ev.clientX - dx0, ev.clientY - dy0) < 8) {
         activeEngine?.tapAt(ev.clientX, ev.clientY, {
           onMusicLanternClick: (tIdx) => {
@@ -568,6 +569,19 @@ function bootstrap() {
   });
   document.querySelectorAll('#lab-fw-types [data-shell]').forEach((btn) => {
     btn.addEventListener('click', () => activeEngine?.launchShellType?.(btn.getAttribute('data-shell')));
+  });
+  const solarSlider = /** @type {HTMLInputElement|null} */ (document.getElementById('lab-solar-slider'));
+  const solarReadout = document.getElementById('lab-solar-readout');
+  solarSlider?.addEventListener('input', () => {
+    const val = Number(solarSlider.value);
+    const hh = String(Math.floor(val)).padStart(2, '0');
+    const mm = String(Math.round((val % 1) * 60)).padStart(2, '0');
+    if (solarReadout) solarReadout.textContent = `${hh}h${mm}`;
+    activeEngine?.setSolarHour?.(val);
+  });
+  document.getElementById('lab-solar-reset')?.addEventListener('click', () => {
+    if (solarReadout) solarReadout.textContent = 'Réel';
+    activeEngine?.setSolarHour?.(null);
   });
 
   // Composition de carte de voeu

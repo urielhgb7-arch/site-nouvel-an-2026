@@ -14,6 +14,7 @@
 import * as THREE from '../vendor/three/three.module.min.js';
 import { GLTFLoader } from '../vendor/three/loaders/GLTFLoader.js';
 import { createFireworksPhysics } from './fireworks-engine.js';
+import { computeSolarState } from './solar-cycle.js';
 
 const LAKE_Y = -0.14;
 
@@ -265,11 +266,11 @@ function buildOrganicShoreline() {
     metalness: 0.04,
     envMapIntensity: 0.16,
   });
-  // Overlay snow displacement layer slightly above the mesh (additive/multiply feel via soft canvas alpha)
+  // Overlay tres subtil pour les sillons creuses dans la neige (zero tache blanche opaque !)
   const snowOverlayMat = new THREE.MeshBasicMaterial({
     map: snowOverlayTex,
     transparent: true,
-    opacity: 0.85,
+    opacity: 0.72,
     depthWrite: false,
     polygonOffset: true,
     polygonOffsetFactor: -1,
@@ -279,42 +280,37 @@ function buildOrganicShoreline() {
 
   const snowMesh = new THREE.Mesh(geo, bankMat);
   const snowOverlayMesh = new THREE.Mesh(geo, snowOverlayMat);
-  snowOverlayMesh.position.y = 0.014;
+  snowOverlayMesh.position.y = 0.012;
   group.add(snowMesh, snowOverlayMesh);
 
-  const pushSnowAt = (wx, wz, dx = 0, dz = 0) => {
+  let snowFadeTick = 0;
+  const pushSnowAt = (wx, wz) => {
     const bankX = shorelineXAtZ(wz);
     const u = (wx - (bankX - 15.5)) / 17.5;
     const v = (wz + 39) / 58;
     if (u < 0 || u > 1 || v < 0 || v > 1) return;
     const cx = u * 512;
     const cy = v * 512;
-    // Sillon sombre au passage du doigt
-    const groove = sCtx.createRadialGradient(cx, cy, 1, cx, cy, 11);
-    groove.addColorStop(0, 'rgba(26, 42, 66, 0.56)');
-    groove.addColorStop(1, 'rgba(26, 42, 66, 0)');
+    // Sillon realiste bleu-gris creuse dans la poudre (pas de tache blanche plate !)
+    const groove = sCtx.createRadialGradient(cx, cy, 1, cx, cy, 8);
+    groove.addColorStop(0, 'rgba(18, 30, 50, 0.36)');
+    groove.addColorStop(0.55, 'rgba(28, 46, 72, 0.16)');
+    groove.addColorStop(1, 'rgba(28, 46, 72, 0)');
     sCtx.fillStyle = groove;
     sCtx.beginPath();
-    sCtx.arc(cx, cy, 11, 0, Math.PI * 2);
+    sCtx.arc(cx, cy, 8, 0, Math.PI * 2);
     sCtx.fill();
+    snowOverlayTex.needsUpdate = true;
+  };
 
-    // Bourrelet de neige clair pousse devant et sur les cotes
-    const mag = Math.hypot(dx, dz) || 1;
-    const nx = dx / mag;
-    const nz = -dz / mag;
-    for (const [ox, oy, rad, alp] of [
-      [nx * 8.5, nz * 8.5, 13, 0.44],
-      [-nz * 8, nx * 8, 9, 0.3],
-      [nz * 8, -nx * 8, 9, 0.3],
-    ]) {
-      const mound = sCtx.createRadialGradient(cx + ox, cy + oy, 1, cx + ox, cy + oy, rad);
-      mound.addColorStop(0, `rgba(226, 238, 252, ${alp})`);
-      mound.addColorStop(1, 'rgba(226, 238, 252, 0)');
-      sCtx.fillStyle = mound;
-      sCtx.beginPath();
-      sCtx.arc(cx + ox, cy + oy, rad, 0, Math.PI * 2);
-      sCtx.fill();
-    }
+  const fadeSnowTrails = () => {
+    snowFadeTick += 1;
+    if (snowFadeTick % 12 !== 0) return;
+    sCtx.save();
+    sCtx.globalCompositeOperation = 'destination-out';
+    sCtx.fillStyle = 'rgba(0, 0, 0, 0.025)';
+    sCtx.fillRect(0, 0, 512, 512);
+    sCtx.restore();
     snowOverlayTex.needsUpdate = true;
   };
 
@@ -344,7 +340,7 @@ function buildOrganicShoreline() {
     group.add(cap);
   });
 
-  return { group, snowMesh, pushSnowAt, clearSnow };
+  return { group, snowMesh, pushSnowAt, fadeSnowTrails, clearSnow };
 }
 
 /**
@@ -822,20 +818,25 @@ export function createScene3D2027(canvas, options = {}) {
   const lanternTex = createSoftSprite('lantern');
   const celestialTex = createSoftSprite('celestial');
 
-  // Ciel etoile nuit profonde
+  // Ciel dynamique synchronise sur l'heure solaire reelle (aube -> jour -> coucher -> nuit)
+  const skyUniforms = {
+    uHorizon: { value: new THREE.Color('#101d32') },
+    uZenith: { value: new THREE.Color('#040812') },
+  };
   const skyDome = new THREE.Mesh(
     new THREE.SphereGeometry(160, 28, 18),
     new THREE.ShaderMaterial({
+      uniforms: skyUniforms,
       side: THREE.BackSide,
       depthWrite: false,
       vertexShader: `varying vec3 vP; void main(){ vP=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
       fragmentShader: `
+        uniform vec3 uHorizon;
+        uniform vec3 uZenith;
         varying vec3 vP;
         void main() {
           float h = clamp(normalize(vP).y * 1.45, 0.0, 1.0);
-          vec3 horizon = vec3(0.065, 0.115, 0.195);
-          vec3 zenith = vec3(0.014, 0.028, 0.064);
-          gl_FragColor = vec4(mix(horizon, zenith, pow(h, 0.65)), 1.0);
+          gl_FragColor = vec4(mix(uHorizon, uZenith, pow(h, 0.65)), 1.0);
         }
       `,
     }),
@@ -854,7 +855,15 @@ export function createScene3D2027(canvas, options = {}) {
   }
   const starGeo = new THREE.BufferGeometry();
   starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
-  scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ color: '#e6f0ff', size: 0.34, transparent: true, opacity: 0.82 })));
+  const starMat = new THREE.PointsMaterial({ color: '#e6f0ff', size: 0.34, transparent: true, opacity: 0.82 });
+  scene.add(new THREE.Points(starGeo, starMat));
+
+  // Disque solaire reel + halo (suit l'heure locale)
+  const sunSprite = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: celestialTex, color: '#ffe5a8', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false,
+  }));
+  sunSprite.scale.set(16.0, 16.0, 1);
+  scene.add(sunSprite);
 
   // Lune douce derriere les sommets
   const moonSprite = new THREE.Sprite(new THREE.SpriteMaterial({
@@ -920,6 +929,53 @@ export function createScene3D2027(canvas, options = {}) {
       puffVel[idx].vz = (Math.random() - 0.5) * 0.9;
       puffVel[idx].life = 0.65 + Math.random() * 0.45;
     }
+  };
+
+  // Boules de neige 3D reelles (roulent, grossissent, partent en parabole et font plouf dans le lac !)
+  const snowBallGeo = new THREE.SphereGeometry(1, 14, 12);
+  const snowBallMat = new THREE.MeshStandardMaterial({
+    color: '#dce8f6',
+    roughness: 0.88,
+    metalness: 0.0,
+    envMapIntensity: 0.25,
+  });
+  const activeBall = {
+    mesh: new THREE.Mesh(snowBallGeo, snowBallMat),
+    rolling: false,
+    radius: 0.06,
+    wx: 0,
+    wy: 0,
+    wz: 0,
+    vx: 0,
+    vz: 0,
+  };
+  activeBall.mesh.visible = false;
+  scene.add(activeBall.mesh);
+  const thrownBalls = [];
+  let solarOverrideHour = null;
+  let lastSolarSync = -999;
+
+  const applySolarAtmosphere = (force = false) => {
+    if (!force && elapsed - lastSolarSync < 0.8) return;
+    lastSolarSync = elapsed;
+    const st = computeSolarState(solarOverrideHour);
+    skyUniforms.uHorizon.value.setRGB(st.horizon[0], st.horizon[1], st.horizon[2]);
+    skyUniforms.uZenith.value.setRGB(st.zenith[0], st.zenith[1], st.zenith[2]);
+    scene.background.setRGB(st.fog[0], st.fog[1], st.fog[2]);
+    scene.fog.color.setRGB(st.fog[0], st.fog[1], st.fog[2]);
+    hemi.intensity = st.hemiInt;
+    moonLight.color.setRGB(st.lightCol[0], st.lightCol[1], st.lightCol[2]);
+    moonLight.intensity = st.sunInt > 0.15 ? st.sunInt : 0.72;
+    const primaryPos = st.sunInt > 0.2 ? st.sunPos : st.moonPos;
+    moonLight.position.set(primaryPos.x, Math.max(4, primaryPos.y), primaryPos.z);
+    sunSprite.position.set(st.sunPos.x, st.sunPos.y, st.sunPos.z);
+    sunSprite.material.opacity = st.sunVisible ? Math.min(0.95, st.sunInt * 0.62) : 0;
+    moonSprite.position.set(st.moonPos.x, st.moonPos.y, st.moonPos.z);
+    moonSprite.material.opacity = st.moonAlpha * 0.78;
+    starMat.opacity = st.starAlpha;
+    lake.uniforms.uTwilight.value = st.twilight;
+    lake.uniforms.uMoonDir.value.set(primaryPos.x, Math.max(4, primaryPos.y), primaryPos.z).normalize();
+    options.onSolarStateChange?.(st);
   };
 
   // Sapins botaniques ultra-mats courbes par le vent sur la berge gauche + foret lointaine
@@ -1387,6 +1443,44 @@ export function createScene3D2027(canvas, options = {}) {
       tr.rotation.x = ud.baseLeanX + Math.cos(elapsed * 0.9 + ud.windPhase) * 0.018 * gustEnv;
     });
 
+    // Cycle solaire/lunaire reel synchronise sur l'horloge locale
+    applySolarAtmosphere(false);
+    shoreObj.fadeSnowTrails();
+
+    // Boules de neige lancees (gravite, rebond neige ou plouf dans le lac !)
+    for (let i = thrownBalls.length - 1; i >= 0; i -= 1) {
+      const tb = thrownBalls[i];
+      tb.life += dt;
+      tb.vy -= 9.8 * dt;
+      tb.mesh.position.x += tb.vx * dt;
+      tb.mesh.position.y += tb.vy * dt;
+      tb.mesh.position.z += tb.vz * dt;
+      const bx = tb.mesh.position.x;
+      const by = tb.mesh.position.y;
+      const bz = tb.mesh.position.z;
+      const bankX = shorelineXAtZ(bz);
+      if (bx > bankX && by <= LAKE_Y + tb.radius) {
+        addWake(bx, bz, 1.45 + tb.radius * 2.8);
+        sound?.playWaterPlop(0.95 + tb.radius);
+        emitSnowPuff(bx, LAKE_Y + 0.08, bz, 8);
+        scene.remove(tb.mesh);
+        thrownBalls.splice(i, 1);
+        continue;
+      }
+      if (bx <= bankX && by <= LAKE_Y + 0.22 + tb.radius) {
+        tb.mesh.position.y = LAKE_Y + 0.22 + tb.radius;
+        tb.vy = Math.abs(tb.vy) * 0.32;
+        tb.vx *= 0.65;
+        tb.vz *= 0.65;
+        emitSnowPuff(bx, by, bz, 6);
+      }
+      if (tb.life > 3.2) {
+        emitSnowPuff(bx, by, bz, 10);
+        scene.remove(tb.mesh);
+        thrownBalls.splice(i, 1);
+      }
+    }
+
     // Poudre de neige interactive qui retombe
     const pfArr = puffGeo.attributes.position.array;
     let pfDirty = false;
@@ -1567,6 +1661,10 @@ export function createScene3D2027(canvas, options = {}) {
     focusMarkedLantern,
     triggerWindGust,
     clearSnowTrails: () => shoreObj.clearSnow(),
+    setSolarHour: (h) => {
+      solarOverrideHour = typeof h === 'number' && Number.isFinite(h) ? h : null;
+      applySolarAtmosphere(true);
+    },
     launchShellType: (type) => {
       fw.launchShell(2.5 + Math.random() * 6, 11.2 + Math.random() * 2.4, -22, { type, scale: 1.25 });
     },
@@ -1578,12 +1676,47 @@ export function createScene3D2027(canvas, options = {}) {
       if (hits.length > 0) {
         const pt = hits[0].point;
         if (pt.x < shorelineXAtZ(pt.z) + 0.08) {
-          shoreObj.pushSnowAt(pt.x, pt.z, dx, dy);
-          emitSnowPuff(pt.x, pt.y, pt.z, 3);
+          shoreObj.pushSnowAt(pt.x, pt.z);
+          if (!activeBall.rolling) {
+            activeBall.rolling = true;
+            activeBall.radius = 0.08;
+            activeBall.mesh.visible = true;
+          } else {
+            activeBall.radius = Math.min(0.24, activeBall.radius + Math.hypot(dx, dy) * 0.0014);
+          }
+          activeBall.vx = pt.x - (activeBall.wx || pt.x);
+          activeBall.vz = pt.z - (activeBall.wz || pt.z);
+          activeBall.wx = pt.x;
+          activeBall.wy = pt.y + activeBall.radius * 0.85;
+          activeBall.wz = pt.z;
+          activeBall.mesh.scale.setScalar(activeBall.radius);
+          activeBall.mesh.position.set(activeBall.wx, activeBall.wy, activeBall.wz);
+          emitSnowPuff(pt.x, pt.y, pt.z, 2);
           return true;
         }
       }
       return false;
+    },
+    releaseSnowAt: () => {
+      if (!activeBall.rolling) return false;
+      activeBall.rolling = false;
+      activeBall.mesh.visible = false;
+      const proj = new THREE.Mesh(snowBallGeo, snowBallMat);
+      proj.scale.setScalar(activeBall.radius);
+      proj.position.set(activeBall.wx, activeBall.wy, activeBall.wz);
+      scene.add(proj);
+      const spd = Math.hypot(activeBall.vx, activeBall.vz);
+      const vx = spd > 0.008 ? Math.max(-7.5, Math.min(9.5, activeBall.vx * 26)) : 4.2;
+      const vz = spd > 0.008 ? Math.max(-8.0, Math.min(6.0, activeBall.vz * 26)) : -1.2;
+      thrownBalls.push({
+        mesh: proj,
+        radius: activeBall.radius,
+        vx: Math.max(2.2, vx),
+        vy: 3.8 + activeBall.radius * 6.0,
+        vz,
+        life: 0,
+      });
+      return true;
     },
     celebrateFriendWish,
     setActiveMusicTrack(idx, playing) {
