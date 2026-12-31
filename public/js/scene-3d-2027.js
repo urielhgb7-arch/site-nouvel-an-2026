@@ -1099,17 +1099,17 @@ export function createScene3D2027(canvas, options = {}) {
 
   // Feux d'artifice physiques partages (7 types + fumee + flash + texte en etincelles)
   const fw = createFireworksPhysics({
-    maxStars: isLite ? 750 : 2100,
+    maxStars: isLite ? 900 : 2800,
     maxSmoke: isLite ? 24 : 58,
     sound,
     onFlash: (rgb, strength, pos) => {
       flashLight.color.setRGB(rgb[0], rgb[1], rgb[2]);
-      flashLight.intensity = 105 * strength;
+      flashLight.intensity = 185 * strength;
       flashLight.position.set(pos.x, pos.y, pos.z);
     },
   });
 
-  const maxFwStars = isLite ? 750 : 2100;
+  const maxFwStars = isLite ? 900 : 2800;
   const fwStarPos = new Float32Array(maxFwStars * 3);
   const fwStarCol = new Float32Array(maxFwStars * 3);
   const fwLinePos = new Float32Array(maxFwStars * 6);
@@ -1119,7 +1119,7 @@ export function createScene3D2027(canvas, options = {}) {
   fwPointsGeo.setAttribute('position', new THREE.BufferAttribute(fwStarPos, 3));
   fwPointsGeo.setAttribute('color', new THREE.BufferAttribute(fwStarCol, 3));
   const fwPoints = new THREE.Points(fwPointsGeo, new THREE.PointsMaterial({
-    map: sparkTex, size: 0.30, vertexColors: true, transparent: true, opacity: 0.96, blending: THREE.AdditiveBlending, depthWrite: false,
+    map: sparkTex, size: 0.56, vertexColors: true, transparent: true, opacity: 0.98, blending: THREE.AdditiveBlending, depthWrite: false,
   }));
   fwPoints.frustumCulled = false;
 
@@ -1563,7 +1563,7 @@ export function createScene3D2027(canvas, options = {}) {
     // Feux d'artifice physiques
     fw.step(dt);
     const fl = fw.getFlash();
-    flashLight.intensity = 105 * fl.strength;
+    flashLight.intensity = 185 * fl.strength;
     lake.uniforms.uFlashColor.value.setRGB(fl.color[0], fl.color[1], fl.color[2]);
     lake.uniforms.uFlashStrength.value = fl.strength;
 
@@ -1666,7 +1666,7 @@ export function createScene3D2027(canvas, options = {}) {
       applySolarAtmosphere(true);
     },
     launchShellType: (type) => {
-      fw.launchShell(2.5 + Math.random() * 6, 11.2 + Math.random() * 2.4, -22, { type, scale: 1.25 });
+      fw.launchShell(2.5 + Math.random() * 6, 11.4 + Math.random() * 2.4, -22, { type, scale: 1.48 });
     },
     interactSnowAt: (cx, cy, dx, dy) => {
       ndc.x = (cx / width) * 2 - 1;

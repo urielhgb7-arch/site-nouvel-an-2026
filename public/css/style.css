@@ -267,19 +267,20 @@ body {
   pointer-events: none;
 }
 
-/* Decompte lumineux 2.5D facon BYUNA : billes nacre & or flottant directement dans le ciel */
+/* Decompte lumineux 3D facon BYUNA : grandes billes nacre & or sculptees flottant dans le ciel */
 .countdown-byuna {
   pointer-events: auto;
   position: absolute;
   left: 50%;
-  top: 6px;
+  top: 8px;
   transform: translateX(-50%);
-  width: min(410px, 66vw);
-  height: clamp(94px, 14vh, 126px);
+  width: min(620px, 78vw);
+  height: clamp(128px, 19vh, 174px);
   display: flex;
   align-items: center;
   justify-content: center;
-  filter: drop-shadow(0 2px 14px rgba(2, 6, 14, 0.82));
+  perspective: 900px;
+  filter: drop-shadow(0 6px 22px rgba(2, 6, 14, 0.82));
 }
 
 .countdown-particles-canvas {
@@ -604,7 +605,7 @@ body.is-composing .music-mini-wrap {
 
 @media (max-width: 720px) {
   .hud-top { padding: 12px; }
-  .countdown-byuna { top: 48px; width: min(320px, 92vw); height: 88px; }
+  .countdown-byuna { top: 52px; width: min(368px, 95vw); height: 112px; }
   .wish-side-overlay {
     align-items: flex-end;
     justify-content: center;
@@ -624,7 +625,7 @@ body.is-composing .music-mini-wrap {
 }
 
 @media (max-width: 400px) {
-  .countdown-byuna { top: 52px; width: 94vw; height: 70px; }
+  .countdown-byuna { top: 54px; width: 96vw; height: 102px; }
   .theme-picker { grid-template-columns: repeat(2, 1fr); }
   .brass-btn--primary { padding: 0 18px; font-size: 0.72rem; }
 }

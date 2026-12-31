@@ -216,8 +216,8 @@ export function createRenderer2D5(canvas, options = {}) {
       const sy = th * 0.86 - s.y * (th * 0.056);
       const psx = tw * 0.56 + (s.px - 4.0) * (tw * 0.036);
       const psy = th * 0.86 - s.py * (th * 0.056);
-      g.strokeStyle = `rgba(${Math.round(r * 255)},${Math.round(gr * 255)},${Math.round(b * 255)},${(a * 0.9).toFixed(3)})`;
-      g.lineWidth = s.size * 1.4;
+      g.strokeStyle = `rgba(${Math.round(r * 255)},${Math.round(gr * 255)},${Math.round(b * 255)},${(a * 0.94).toFixed(3)})`;
+      g.lineWidth = s.size * 1.95;
       g.beginPath();
       g.moveTo(psx, psy);
       g.lineTo(sx, sy);

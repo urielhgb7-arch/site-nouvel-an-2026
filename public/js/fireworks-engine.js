@@ -121,12 +121,12 @@ export function createFireworksPhysics(options = {}) {
     const pal = SHELL_PALETTES[palIdx % SHELL_PALETTES.length];
     const goldPal = SHELL_PALETTES[0];
     const isHeavy = type === 'willow' || type === 'chrysanthemum' || type === 'double';
-    const baseCount = Math.round((type === 'palm' ? 42 : (type === 'ring' ? 76 : (isHeavy ? 132 : 98))) * scale);
+    const baseCount = Math.round((type === 'palm' ? 56 : (type === 'ring' ? 96 : (isHeavy ? 172 : 128))) * scale);
     const tiltX = (Math.random() - 0.5) * 1.1;
     const tiltZ = (Math.random() - 0.5) * 0.9;
 
-    // Flash lumineux sur neige, montagnes, visages et lac
-    flashStrength = Math.min(1.0, 0.72 * scale);
+    // Flash lumineux puissant sur neige, montagnes, visages et lac
+    flashStrength = Math.min(1.0, 0.95 * scale);
     flashColor = [...pal.mid];
     flashPos = { ...origin };
     onFlash(flashColor, flashStrength, flashPos);
@@ -156,7 +156,7 @@ export function createFireworksPhysics(options = {}) {
         let vz = 0;
         if (type === 'ring') {
           const a = (i / count) * Math.PI * 2;
-          const sp = (6.8 + Math.random() * 0.6) * scale * speedMul;
+          const sp = (10.6 + Math.random() * 0.9) * scale * speedMul;
           const rx = Math.cos(a) * sp;
           const ry = Math.sin(a) * sp;
           vx = rx;
@@ -167,25 +167,25 @@ export function createFireworksPhysics(options = {}) {
           const v = Math.random();
           const theta = 2 * Math.PI * u;
           const phi = Math.acos(2 * v - 1);
-          const jitter = type === 'peony' || type === 'chrysanthemum' ? (0.92 + Math.random() * 0.14) : (0.58 + Math.random() * 0.55);
-          const sp = (type === 'willow' ? 6.4 : (type === 'palm' ? 7.8 : 7.2)) * jitter * scale * speedMul;
+          const jitter = type === 'peony' || type === 'chrysanthemum' ? (0.90 + Math.random() * 0.16) : (0.58 + Math.random() * 0.58);
+          const sp = (type === 'willow' ? 10.2 : (type === 'palm' ? 12.2 : 11.4)) * jitter * scale * speedMul;
           vx = Math.sin(phi) * Math.cos(theta) * sp;
-          vy = Math.cos(phi) * sp * (type === 'palm' ? 1.15 : 1.0);
+          vy = Math.cos(phi) * sp * (type === 'palm' ? 1.18 : 1.0);
           vz = Math.sin(phi) * Math.sin(theta) * sp;
         }
         pushStar({
           x: origin.x, y: origin.y, z: origin.z,
           px: origin.x, py: origin.y, pz: origin.z,
           vx, vy, vz,
-          drag: dragVal,
+          drag: dragVal * 0.88,
           grav: gravVal,
           pal: usePal,
           trail: trailLen,
           crackle: crackleChild,
           crackleDone: false,
           life: 0,
-          maxLife: (1.55 + Math.random() * 0.85) * lifeMul,
-          size: (type === 'palm' ? 1.7 : 1.1) * scale,
+          maxLife: (1.95 + Math.random() * 1.05) * lifeMul,
+          size: (type === 'palm' ? 2.1 : 1.45) * scale,
           twinkle: Math.random() * 12,
         });
       }

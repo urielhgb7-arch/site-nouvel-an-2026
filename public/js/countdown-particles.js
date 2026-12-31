@@ -32,14 +32,14 @@ function computeLayout(targetMs, width, height) {
     { val: pad(seconds), lbl: 'Secondes', isSec: true },
   ];
 
-  const isMob = width < 380;
-  const step = isMob ? 2.4 : 2.5;
-  const fontSize = Math.min(isMob ? 54 : 80, Math.max(40, width * (isMob ? 0.175 : 0.165)), height * 0.64);
-  // Leger decalage vertical poetique facon BYUNA (alternance subtile)
+  const isMob = width < 400;
+  const step = isMob ? 2.8 : 3.0;
+  const fontSize = Math.min(isMob ? 64 : 114, Math.max(48, width * (isMob ? 0.19 : 0.185)), height * 0.66);
+  // Leger decalage vertical poetique facon BYUNA + perspective 3D
   const centers = [
-    { x: width * 0.19, y: height * 0.42 },
-    { x: width * 0.50, y: height * 0.46 },
-    { x: width * 0.81, y: height * 0.42 },
+    { x: width * 0.185, y: height * 0.42 },
+    { x: width * 0.50,  y: height * 0.47 },
+    { x: width * 0.815, y: height * 0.42 },
   ];
   return { parts, centers, fontSize, step };
 }
@@ -71,7 +71,7 @@ function sampleBlock(offCtx, cfg, pool, reduceMotion) {
 
   const data = offCtx.getImageData(x0, y0, x1 - x0, y1 - y0).data;
   const rw = x1 - x0;
-  const baseR = w < 360 ? 0.96 : 1.18;
+  const baseR = w < 400 ? 1.25 : 1.72;
   const out = [];
   let cursor = 0;
 
@@ -136,10 +136,10 @@ function sampleAll(state) {
     next.push(...list);
   });
   state.particles = next;
-  const labelGap = Math.min(48, layout.fontSize * 0.64);
+  const labelGap = Math.min(64, layout.fontSize * 0.58);
   state.labels = layout.parts.map((p, i) => ({
     x: layout.centers[i].x,
-    y: Math.min(state.h - 9, layout.centers[i].y + labelGap),
+    y: Math.min(state.h - 10, layout.centers[i].y + labelGap),
     text: p.lbl.toUpperCase(),
     isSec: p.isSec,
   }));
@@ -155,19 +155,26 @@ function drawFrame(state, time, stepScale) {
   const { ctx, w, h, pointer, reduceMotion } = state;
   ctx.clearRect(0, 0, w, h);
 
-  const radius = w < 380 ? 48 : 68;
+  const radius = w < 400 ? 58 : 88;
   const damp = Math.pow(0.58, stepScale);
   const spring = 0.42 * stepScale;
   const colStep = Math.min(1, 0.30 * stepScale);
-  const parX = !reduceMotion && pointer.active ? (pointer.x / w - 0.5) * 3.5 : 0;
-  const parY = !reduceMotion && pointer.active ? (pointer.y / h - 0.5) * 2.5 : 0;
+  const parNormX = !reduceMotion && pointer.active ? (pointer.x / w - 0.5) : Math.sin(time * 0.00055) * 0.16;
+  const parNormY = !reduceMotion && pointer.active ? (pointer.y / h - 0.5) : Math.cos(time * 0.00042) * 0.12;
+  const extrudeX = 1.9 + parNormX * 4.2;
+  const extrudeY = 2.4 + parNormY * 3.4;
 
-  // Separateurs fins entre Heures / Minutes / Secondes
-  ctx.fillStyle = 'rgba(242, 200, 112, 0.45)';
-  for (const sx of [w * 0.345, w * 0.655]) {
+  // Separateurs fins en laiton 3D entre Heures / Minutes / Secondes
+  for (const sx of [w * 0.34, w * 0.66]) {
+    ctx.fillStyle = 'rgba(4, 8, 16, 0.65)';
     ctx.beginPath();
-    ctx.arc(sx, h * 0.38, 1.4, 0, Math.PI * 2);
-    ctx.arc(sx, h * 0.50, 1.4, 0, Math.PI * 2);
+    ctx.arc(sx + 1.5, h * 0.38 + 2, 2.2, 0, Math.PI * 2);
+    ctx.arc(sx + 1.5, h * 0.52 + 2, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255, 214, 128, 0.72)';
+    ctx.beginPath();
+    ctx.arc(sx, h * 0.38, 2.0, 0, Math.PI * 2);
+    ctx.arc(sx, h * 0.52, 2.0, 0, Math.PI * 2);
     ctx.fill();
   }
 
@@ -179,9 +186,9 @@ function drawFrame(state, time, stepScale) {
       const dist = Math.hypot(dx, dy);
       if (dist < radius && dist > 0.1) {
         const ratio = 1 - dist / radius;
-        const push = ratio * ratio * 12;
-        p.vx += (dx / dist) * push + pointer.vx * ratio * 0.2;
-        p.vy += (dy / dist) * push + pointer.vy * ratio * 0.2;
+        const push = ratio * ratio * 15;
+        p.vx += (dx / dist) * push + pointer.vx * ratio * 0.22;
+        p.vy += (dy / dist) * push + pointer.vy * ratio * 0.22;
       }
     }
     p.vx = (p.vx + (p.ox - p.x) * spring) * damp;
@@ -198,33 +205,47 @@ function drawFrame(state, time, stepScale) {
     p.cg += (p.tg - p.cg) * colStep;
     p.cb += (p.tb - p.cb) * colStep;
 
-    const px = p.x + parX;
-    const py = p.y + parY;
+    const px = p.x + parNormX * 6 * p.z;
+    const py = p.y + parNormY * 4 * p.z;
+    const pr = p.r * (0.86 + p.z * 0.22);
     let rC = Math.round(p.cr);
     let gC = Math.round(p.cg);
     let bC = Math.round(p.cb);
     if (p.metal && !reduceMotion) {
-      const glint = Math.sin(time * 0.0046 + px * 0.055 + py * 0.03) * 28;
+      const glint = Math.sin(time * 0.0046 + px * 0.048 + py * 0.028) * 32;
       rC = Math.max(0, Math.min(255, Math.round(rC + glint)));
       gC = Math.max(0, Math.min(255, Math.round(gC + glint)));
       bC = Math.max(0, Math.min(255, Math.round(bC + glint * 0.72)));
     }
-    if (Math.hypot(p.x - p.ox, p.y - p.oy) > 10) [rC, gC, bC] = SCATTER_RGB;
+    if (Math.hypot(p.x - p.ox, p.y - p.oy) > 12) [rC, gC, bC] = SCATTER_RGB;
 
+    // 1) Epaisseur 3D extrudee (ombre volumetrique bronze/nuit derriere chaque bille)
     ctx.beginPath();
-    ctx.arc(px, py, p.r * (0.86 + p.z * 0.16), 0, Math.PI * 2);
-    ctx.strokeStyle = 'rgba(4, 8, 16, 0.76)';
-    ctx.lineWidth = 0.85;
+    ctx.arc(px + extrudeX * p.z, py + extrudeY * p.z, pr * 1.06, 0, Math.PI * 2);
+    ctx.fillStyle = p.metal ? 'rgba(62, 38, 10, 0.56)' : 'rgba(8, 14, 26, 0.58)';
+    ctx.fill();
+
+    // 2) Sphere principale nacree / or champagne
+    ctx.beginPath();
+    ctx.arc(px, py, pr, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(4, 8, 16, 0.72)';
+    ctx.lineWidth = 0.8;
     ctx.stroke();
     ctx.fillStyle = `rgb(${rC},${gC},${bC})`;
     ctx.fill();
+
+    // 3) Reflet speculaire 3D haut-gauche sur chaque bille
+    ctx.beginPath();
+    ctx.arc(px - pr * 0.30, py - pr * 0.30, pr * 0.34, 0, Math.PI * 2);
+    ctx.fillStyle = p.metal ? 'rgba(255, 250, 224, 0.82)' : 'rgba(255, 255, 255, 0.72)';
+    ctx.fill();
   }
 
-  ctx.font = `500 ${w < 380 ? 8.5 : 9.5}px "JetBrains Mono", ui-monospace, monospace`;
+  ctx.font = `600 ${w < 400 ? 9.5 : 11}px "JetBrains Mono", ui-monospace, monospace`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   for (const l of state.labels) {
-    ctx.fillStyle = l.isSec ? 'rgba(255, 218, 128, 0.92)' : 'rgba(220, 228, 240, 0.72)';
+    ctx.fillStyle = l.isSec ? 'rgba(255, 220, 134, 0.96)' : 'rgba(226, 234, 246, 0.82)';
     ctx.fillText(l.text, l.x, l.y);
   }
   pointer.vx *= 0.84;
