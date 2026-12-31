@@ -161,18 +161,61 @@ def _resize_2d(arr2d, out_h, out_w):
     return top * (1.0 - wy) + bot * wy
 
 
+def _keep_central_component(alpha_map):
+    """@brief Conserve uniquement la composante connexe principale proche du centre de la cellule (elimine tout fragment voisin)."""
+    h, w = alpha_map.shape
+    mask = alpha_map > 0.12
+    visited = np.zeros((h, w), dtype=bool)
+    best_coords = None
+    best_score = -1.0
+    cy_mid, cx_mid = h * 0.5, w * 0.5
+
+    for y in range(0, h, 3):
+        for x in range(0, w, 3):
+            if not mask[y, x] or visited[y, x]:
+                continue
+            q = deque([(y, x)])
+            visited[y, x] = True
+            coords = []
+            sum_y, sum_x = 0.0, 0.0
+            while q:
+                py, px = q.popleft()
+                coords.append((py, px))
+                sum_y += py
+                sum_x += px
+                for ny, nx in ((py - 1, px), (py + 1, px), (py, px - 1), (py, px + 1)):
+                    if 0 <= ny < h and 0 <= nx < w and not visited[ny, nx] and mask[ny, nx]:
+                        visited[ny, nx] = True
+                        q.append((ny, nx))
+            area = float(len(coords))
+            if area < 80:
+                continue
+            dist = math.hypot(sum_x / area - cx_mid, sum_y / area - cy_mid)
+            score = area / (1.0 + (dist / max(h, w)) * 3.5)
+            if score > best_score:
+                best_score = score
+                best_coords = coords
+
+    clean = np.zeros_like(alpha_map)
+    if best_coords:
+        ys_c, xs_c = zip(*best_coords)
+        clean[ys_c, xs_c] = alpha_map[ys_c, xs_c]
+    return clean
+
+
 def _extract_stone_textures_and_mask(full_rgba, col_idx, row_idx, slug):
-    """@brief Detoure proprement une pierre de la grille 3x2, supprime tout halo blanc et genere Albedo RGBA + Normal Map."""
+    """@brief Detoure proprement une pierre de la grille 3x2, isole son unique cristal central et genere Albedo + Normal Map."""
     H, W, _ = full_rgba.shape
     cw = W // 3
     ch = H // 2
-    x0 = max(0, col_idx * cw - 6)
-    x1 = min(W, (col_idx + 1) * cw + 6)
-    y0 = max(0, row_idx * ch - 6)
-    y1 = min(H, (row_idx + 1) * ch + 6)
+    x0 = max(0, col_idx * cw - 28)
+    x1 = min(W, (col_idx + 1) * cw + 28)
+    y0 = max(0, row_idx * ch - 18)
+    y1 = min(H, (row_idx + 1) * ch + 18)
     cell = full_rgba[y0:y1, x0:x1].copy()
 
     alpha = _flood_exterior_alpha(cell, white_thresh=0.925)
+    alpha = _keep_central_component(alpha)
     alpha[alpha < 0.12] = 0.0
 
     # Recadrage serre avec marge carre uniforme

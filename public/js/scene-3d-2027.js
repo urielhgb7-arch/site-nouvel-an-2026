@@ -452,10 +452,10 @@ export function createScene3D2027(canvas, options = {}) {
   // Lanternes suspendues encadrant l'axe central (sans masquer la colonne verticale des 6 diamants !)
   const hangingSpots = [
     [-5.65, 3.32, -5.1],
-    [-4.75, 3.34, -5.9],
+    [-2.55, 3.34, -5.9],
     [-1.95, 3.32, -5.1],
-    [-5.20, 3.28, -6.9],
-    [-2.40, 3.28, -6.9],
+    [-5.25, 3.28, -6.9],
+    [-2.35, 3.28, -6.9],
   ];
   const hangingLanterns = hangingSpots.map(([px, py, pz]) => {
     const g = new THREE.Group();
