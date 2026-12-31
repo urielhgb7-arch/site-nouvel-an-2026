@@ -743,6 +743,7 @@ body {
 .admin-link:hover { background: rgba(216, 181, 108, 0.12); }
 
 @media (max-width: 720px) {
-  .music-mini-wrap { right: 12px; bottom: 86px; }
-  .music-mini-btn { max-width: 142px; padding: 0 12px; }
+  .music-mini-wrap { right: 12px; bottom: 88px; }
+  .music-mini-btn { max-width: 138px; padding: 0 12px; }
+  .hud-bottom .gesture-hint { margin-bottom: 54px; max-width: calc(100vw - 32px); text-align: center; }
 }
