@@ -79,23 +79,13 @@
   <!-- Etiquettes projetees a cote des lanternes de voeux marquees (cliquables) -->
   <div id="marked-lantern-labels" class="marked-lantern-labels" aria-live="polite"></div>
 
-  <!-- Compte a rebours minimal en haut -->
+  <!-- Compte a rebours lumineux 2.5D style BYUNA flottant dans le ciel etoile -->
   <header class="hud-top" aria-label="Compte à rebours vers 2027">
     <a href="./index.html" data-vouh-brand="pill" aria-label="VOUH · Veillée au Lac 2027"></a>
-    <div id="countdown-pill" class="countdown-top">
-      <div class="chrono-cell">
-        <span id="cd-hours" class="chrono-num" data-value="00">00</span>
-        <span class="chrono-unit">h</span>
-      </div>
-      <span class="chrono-colon" aria-hidden="true">:</span>
-      <div class="chrono-cell">
-        <span id="cd-mins" class="chrono-num" data-value="00">00</span>
-        <span class="chrono-unit">m</span>
-      </div>
-      <span class="chrono-colon" aria-hidden="true">:</span>
-      <div class="chrono-cell">
-        <span id="cd-secs" class="chrono-num chrono-sec" data-value="00">00</span>
-        <span class="chrono-unit">s</span>
+    <div id="countdown-pill" class="countdown-byuna">
+      <canvas id="countdown-particles-canvas" class="countdown-particles-canvas" aria-hidden="true"></canvas>
+      <div class="sr-only-timer" aria-live="off">
+        <span id="cd-hours" data-value="00">00</span>:<span id="cd-mins" data-value="00">00</span>:<span id="cd-secs" data-value="00">00</span>
       </div>
     </div>
 
@@ -218,8 +208,8 @@
     </button>
   </main>
 
-  <!-- Modale de composition de carte de voeu (4 ambiances + apercu en direct) -->
-  <div id="wish-composer-modal" class="glass-modal" hidden role="dialog" aria-modal="true" aria-labelledby="wish-composer-title">
+  <!-- Panneau lateral de composition de voeu (laisse la lanterne 100% nette et visible juste a cote !) -->
+  <div id="wish-composer-modal" class="wish-side-overlay" hidden role="dialog" aria-modal="false" aria-labelledby="wish-composer-title">
     <div class="glass-sheet wish-composer-sheet">
       <div class="sheet-head">
         <div>

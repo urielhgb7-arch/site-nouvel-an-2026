@@ -11,6 +11,7 @@ import { createSoundEngine } from './sound-engine.js';
 import { createScene3D2027 } from './scene-3d-2027.js';
 import { createRenderer2D5 } from './renderer-2d5.js';
 import { initLoader2027 } from './loader-2027.js';
+import { createCountdownParticles } from './countdown-particles.js';
 import {
   DEFAULT_NEW_YEAR_TRACKS,
   createNewYearPlaylistController,
@@ -447,8 +448,13 @@ function bootstrap() {
 
   mountEngine(currentMode);
 
-  // Decompte temps reel
+  // Decompte temps reel + billes lumineuses 2.5D style BYUNA
   const targetMidnight = new Date('2027-01-01T00:00:00').getTime();
+  const countdownCanvas = /** @type {HTMLCanvasElement|null} */ (document.getElementById('countdown-particles-canvas'));
+  createCountdownParticles(countdownCanvas, {
+    targetMs: targetMidnight,
+    reducedMotion,
+  });
   const updateClocks = () => {
     const diffSec = Math.max(0, Math.floor((targetMidnight - Date.now()) / 1000));
     const hh = String(Math.floor(diffSec / 3600)).padStart(2, '0');
@@ -591,11 +597,13 @@ function bootstrap() {
     if (wishFormView) wishFormView.hidden = false;
     if (wishShareView) wishShareView.hidden = true;
     liveCard?.classList.remove('is-folding');
+    document.body.classList.add('is-composing');
     if (wishModal) wishModal.hidden = false;
     window.setTimeout(() => wishTo?.focus(), 60);
   };
   makeWishBtn?.addEventListener('click', openComposer);
   wishCloseBtn?.addEventListener('click', () => {
+    document.body.classList.remove('is-composing');
     if (wishModal) wishModal.hidden = true;
     activeEngine?.resetCamera();
   });
@@ -675,7 +683,11 @@ function bootstrap() {
 
   window.addEventListener('keydown', (ev) => {
     if (ev.key === 'Escape') {
-      if (wishModal && !wishModal.hidden) { wishModal.hidden = true; activeEngine?.resetCamera(); }
+      if (wishModal && !wishModal.hidden) {
+        document.body.classList.remove('is-composing');
+        wishModal.hidden = true;
+        activeEngine?.resetCamera();
+      }
       if (dockPanel && !dockPanel.hidden) { dockPanel.hidden = true; dockToggleBtn?.setAttribute('aria-expanded', 'false'); }
       if (musicMiniPop && !musicMiniPop.hidden) { musicMiniPop.hidden = true; musicMiniBtn?.setAttribute('aria-expanded', 'false'); }
       if (adminLabPanel && !adminLabPanel.hidden) toggleAdminLab(false);

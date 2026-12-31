@@ -1158,9 +1158,16 @@ export function createScene3D2027(canvas, options = {}) {
   const ndc = new THREE.Vector2();
 
   const focusPier = () => {
-    camGoalPos.set(3.4, 1.55, 2.2);
-    lookBiasYaw = 0.42;
-    lookBiasPitch = -0.05;
+    // Decale la camera pour placer le ponton et la lanterne flottante nettement a cote du cadre de voeu.
+    if (width <= 720) {
+      camGoalPos.set(3.4, 1.72, 3.35);
+      lookBiasYaw = 0.02;
+      lookBiasPitch = -0.22;
+    } else {
+      camGoalPos.set(3.85, 1.52, 2.35);
+      lookBiasYaw = 0.08;
+      lookBiasPitch = -0.11;
+    }
     dragYaw = 0;
     dragPitch = 0;
   };
