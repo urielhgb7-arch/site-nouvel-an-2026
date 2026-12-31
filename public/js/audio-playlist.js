@@ -12,23 +12,25 @@ const LOWER_TITLE_WORDS = new Set([
 ]);
 
 export const CURATED_TRACK_META = Object.freeze({
-  'all-the-stars': Object.freeze({ title: 'All the Stars', artist: 'Kendrick Lamar & SZA', mood: 'stars' }),
-  runaway: Object.freeze({ title: 'Runaway', artist: 'AURORA', mood: 'calm' }),
-  'counting-stars': Object.freeze({ title: 'Counting Stars', artist: 'OneRepublic', mood: 'stars' }),
-  'what-a-wonderful-world': Object.freeze({ title: 'What a Wonderful World', artist: 'Louis Armstrong', mood: 'midnight' }),
-  sante: Object.freeze({ title: 'Santé', artist: 'Stromae', mood: 'festive' }),
-  'adventure-of-a-lifetime': Object.freeze({ title: 'Adventure of a Lifetime', artist: 'Coldplay', mood: 'festive' }),
-  'blinding-lights': Object.freeze({ title: 'Blinding Lights', artist: 'The Weeknd', mood: 'festive' }),
+  'la-nocturne': Object.freeze({ title: 'La Nocturne', artist: 'Tiakola & Theodora', mood: 'calm' }),
+  'a-sky-full-of-stars': Object.freeze({ title: 'A Sky Full of Stars', artist: 'Coldplay', mood: 'stars' }),
+  'happy-new-year': Object.freeze({ title: 'Happy New Year', artist: 'ABBA', mood: 'festive' }),
+  'new-years-day': Object.freeze({ title: 'New Year’s Day', artist: 'U2', mood: 'midnight' }),
+  'viva-la-vida': Object.freeze({ title: 'Viva La Vida', artist: 'Coldplay', mood: 'festive' }),
+  unstoppable: Object.freeze({ title: 'Unstoppable', artist: 'Sia', mood: 'festive' }),
+  'what-a-wonderful-world': Object.freeze({ title: 'What a Wonderful World', artist: 'Louis Armstrong', mood: 'calm' }),
+  cameleon: Object.freeze({ title: 'Caméléon', artist: 'Tiakola', mood: 'calm' }),
 });
 
 export const DEFAULT_NEW_YEAR_TRACKS = Object.freeze([
-  Object.freeze({ id: 'all-the-stars', file: 'all-the-stars.m4a', title: 'All the Stars', artist: 'Kendrick Lamar & SZA', mood: 'stars' }),
-  Object.freeze({ id: 'runaway', file: 'runaway.m4a', title: 'Runaway', artist: 'AURORA', mood: 'calm' }),
-  Object.freeze({ id: 'counting-stars', file: 'counting-stars.m4a', title: 'Counting Stars', artist: 'OneRepublic', mood: 'stars' }),
-  Object.freeze({ id: 'what-a-wonderful-world', file: 'what-a-wonderful-world.m4a', title: 'What a Wonderful World', artist: 'Louis Armstrong', mood: 'midnight' }),
-  Object.freeze({ id: 'sante', file: 'sante.m4a', title: 'Santé', artist: 'Stromae', mood: 'festive' }),
-  Object.freeze({ id: 'adventure-of-a-lifetime', file: 'adventure-of-a-lifetime.m4a', title: 'Adventure of a Lifetime', artist: 'Coldplay', mood: 'festive' }),
-  Object.freeze({ id: 'blinding-lights', file: 'blinding-lights.m4a', title: 'Blinding Lights', artist: 'The Weeknd', mood: 'festive' }),
+  Object.freeze({ id: 'la-nocturne', file: 'la-nocturne.m4a', title: 'La Nocturne', artist: 'Tiakola & Theodora', mood: 'calm' }),
+  Object.freeze({ id: 'a-sky-full-of-stars', file: 'a-sky-full-of-stars.m4a', title: 'A Sky Full of Stars', artist: 'Coldplay', mood: 'stars' }),
+  Object.freeze({ id: 'happy-new-year', file: 'happy-new-year.m4a', title: 'Happy New Year', artist: 'ABBA', mood: 'festive' }),
+  Object.freeze({ id: 'new-years-day', file: 'new-years-day.m4a', title: 'New Year’s Day', artist: 'U2', mood: 'midnight' }),
+  Object.freeze({ id: 'viva-la-vida', file: 'viva-la-vida.m4a', title: 'Viva La Vida', artist: 'Coldplay', mood: 'festive' }),
+  Object.freeze({ id: 'unstoppable', file: 'unstoppable.m4a', title: 'Unstoppable', artist: 'Sia', mood: 'festive' }),
+  Object.freeze({ id: 'what-a-wonderful-world', file: 'what-a-wonderful-world.m4a', title: 'What a Wonderful World', artist: 'Louis Armstrong', mood: 'calm' }),
+  Object.freeze({ id: 'cameleon', file: 'cameleon.m4a', title: 'Caméléon', artist: 'Tiakola', mood: 'calm' }),
 ]);
 
 /**

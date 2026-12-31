@@ -3,312 +3,270 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Minuit 2027 · Le Lac &amp; Le Sanctuaire</title>
-  <meta name="description" content="Expérience 3D de fin d'année : coucher de soleil sur lac alpin bleu, lanternes musicales, feux d'artifice et cercle des 6 Pierres de vœux." />
-  <meta name="theme-color" content="#040814" />
+  <title>Veillée au Lac · 2027</title>
+  <meta name="description" content="Une veillée de nuit au bord du lac : lanternes sur l'eau noire, vœux à partager sans serveur et feux d'artifice pour 2027." />
+  <meta name="theme-color" content="#040812" />
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="Minuit 2027 · Le Lac &amp; Le Sanctuaire" />
-  <meta property="og:description" content="Une nuit 3D interactive au bord du lac : lanternes musicales, feux d'artifice et 6 Pierres de vœux." />
+  <meta property="og:title" content="Veillée au Lac · 2027" />
+  <meta property="og:description" content="Dépose une lanterne de vœu sur l'eau miroir et partage une carte verticale pour 2027." />
   <meta property="og:image" content="https://site-nouvel-an-2026-sooty.vercel.app/assets/og-2027.jpg" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Minuit 2027 · Le Lac &amp; Le Sanctuaire" />
-  <meta name="twitter:description" content="Feux d'artifice 3D, lanternes sur le lac et sanctuaire des 6 Pierres." />
-  <meta name="twitter:image" content="https://site-nouvel-an-2026-sooty.vercel.app/assets/og-2027.jpg" />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23FFE49A'/%3E%3Cstop offset='50%25' stop-color='%23FFD06A'/%3E%3Cstop offset='100%25' stop-color='%2358C4FF'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='14' fill='%23040814'/%3E%3Cpolygon points='32,8 46,32 32,56 18,32' fill='none' stroke='url(%23g)' stroke-width='3'/%3E%3Ccircle cx='32' cy='32' r='5' fill='%23FFF6DB'/%3E%3C/svg%3E" />
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon-vouh-s1.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=DM+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./css/style.css" />
 </head>
 <body>
-  <!-- TEMPS 1 : Ecran de chargement illustre (12 lanternes s'allumant sur le lac alpin + etoile de minuit a 100%) -->
+  <!-- TEMPS 1 : Chargement SVG 12 lanternes sur le lac -->
   <div id="ny-loader" class="ny-loader" role="status" aria-live="polite">
     <div class="ny-loader-card">
       <svg id="ny-lake-svg" class="ny-lake-svg" viewBox="0 0 320 210" aria-hidden="true">
         <defs>
           <linearGradient id="ny-mtn-grad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#375A8C" stop-opacity="0.72" />
-            <stop offset="100%" stop-color="#0A152B" stop-opacity="0.96" />
-          </linearGradient>
-          <linearGradient id="ny-water-grad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#102952" stop-opacity="0.78" />
-            <stop offset="100%" stop-color="#040A18" stop-opacity="0.0" />
+            <stop offset="0%" stop-color="#355172" stop-opacity="0.72" />
+            <stop offset="100%" stop-color="#070d16" stop-opacity="0.98" />
           </linearGradient>
           <radialGradient id="ny-star-glow" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stop-color="#FFF7DF" stop-opacity="0.95" />
-            <stop offset="42%" stop-color="#FFD06B" stop-opacity="0.52" />
-            <stop offset="100%" stop-color="#FF9C38" stop-opacity="0" />
+            <stop offset="0%" stop-color="#fff8e4" stop-opacity="0.95" />
+            <stop offset="45%" stop-color="#ffd06b" stop-opacity="0.45" />
+            <stop offset="100%" stop-color="#ff9c38" stop-opacity="0" />
           </radialGradient>
         </defs>
-
-        <!-- Silhouette des cimes alpines & neiges eternelles -->
         <path d="M 14 106 L 68 62 L 106 86 L 160 36 L 214 82 L 254 56 L 306 106 Z" fill="url(#ny-mtn-grad)" />
-        <path d="M 160 36 L 143 56 L 154 53 L 160 61 L 167 52 L 177 56 Z" fill="rgba(236, 245, 255, 0.72)" />
-        <path d="M 68 62 L 57 76 L 67 73 L 78 76 Z" fill="rgba(220, 236, 255, 0.48)" />
-        <path d="M 254 56 L 243 71 L 254 68 L 266 72 Z" fill="rgba(220, 236, 255, 0.48)" />
-
-        <!-- Miroir du lac nocturne & sillages subtils -->
-        <ellipse cx="160" cy="148" rx="146" ry="52" fill="url(#ny-water-grad)" />
-        <line x1="26" y1="106" x2="294" y2="106" stroke="rgba(164, 206, 255, 0.24)" stroke-width="0.9" />
-        <path d="M 62 128 Q 160 123 258 128" fill="none" stroke="rgba(255, 214, 130, 0.14)" stroke-width="0.8" />
-        <path d="M 44 152 Q 160 146 276 152" fill="none" stroke="rgba(128, 192, 255, 0.15)" stroke-width="0.8" />
-
-        <!-- Etoile d'or de minuit au sommet (s'embrase a 100%) -->
+        <path d="M 160 36 L 143 56 L 154 53 L 160 61 L 167 52 L 177 56 Z" fill="rgba(232,240,250,0.68)" />
+        <ellipse cx="160" cy="148" rx="146" ry="52" fill="rgba(8,16,28,0.8)" />
+        <line x1="26" y1="106" x2="294" y2="106" stroke="rgba(164,196,228,0.22)" stroke-width="0.9" />
         <g id="ny-summit-star" class="ny-summit-star" data-lit="false" transform="translate(160, 22)">
           <circle cx="0" cy="0" r="22" fill="url(#ny-star-glow)" class="ny-star-halo" />
           <polygon points="0,-11 2.4,-2.4 11,0 2.4,2.4 0,11 -2.4,2.4 -11,0 -2.4,-2.4" class="ny-star-shape" />
           <circle cx="0" cy="0" r="2.2" class="ny-star-core" />
         </g>
-
-        <!-- 12 lanternes flottantes peuplees en JS de 0% a 95% -->
         <g id="ny-loader-lanterns"></g>
       </svg>
-
       <div class="ny-loader-meta">
         <p id="ny-loader-pct" class="ny-loader-pct">0%</p>
-        <div class="ny-loader-bar-track" aria-hidden="true">
-          <span id="ny-loader-bar" class="ny-loader-bar-fill"></span>
-        </div>
-        <p id="ny-loader-status" class="ny-loader-status">Éveil de la vallée alpine</p>
+        <div class="ny-loader-bar-track" aria-hidden="true"><span id="ny-loader-bar" class="ny-loader-bar-fill"></span></div>
+        <p id="ny-loader-status" class="ny-loader-status">Veillée au lac</p>
       </div>
     </div>
   </div>
 
-  <!-- TEMPS 2 : Modale de selection directe de la musique sur le lac 3D floute -->
-  <div id="music-choice-modal" class="music-choice-modal" hidden role="dialog" aria-modal="true" aria-labelledby="music-choice-title">
-    <div class="music-choice-dialog">
-      <p class="music-choice-eyebrow">MINUIT 2027 · AMBIANCE DU LAC</p>
-      <h1 id="music-choice-title" class="music-choice-title">Choisis ta musique pour entrer</h1>
-      <p class="music-choice-sub">Chaque titre éclaire sa propre lanterne sur l’eau. Tu pourras en changer à tout moment.</p>
-
+  <!-- TEMPS 2 : Choix musical sur le lac floute -->
+  <div id="music-choice-modal" class="glass-modal" hidden role="dialog" aria-modal="true" aria-labelledby="music-choice-title">
+    <div class="glass-sheet music-choice-dialog">
+      <p class="eyebrow">VEILLÉE AU LAC · 2027</p>
+      <h1 id="music-choice-title" class="sheet-title">Choisis ta musique pour entrer</h1>
+      <p class="sheet-sub">Chaque titre anime une lanterne sur l’eau noire. Tu pourras en changer dans le dock.</p>
       <div id="loader-track-list" class="music-choice-list" role="radiogroup" aria-label="Morceaux disponibles"></div>
-
-      <div class="music-choice-actions">
-        <button id="ny-enter-sound" type="button" class="btn-solar-eclipse" data-magnetic>
-          <span class="eclipse-corona" aria-hidden="true"></span>
-          <span class="eclipse-spot" aria-hidden="true"></span>
-          <span class="eclipse-icon" aria-hidden="true">♪</span>
-          <span class="eclipse-label">Lancer cette musique</span>
+      <div class="sheet-actions">
+        <button id="ny-enter-sound" type="button" class="brass-btn brass-btn--primary" data-brass>
+          <span class="brass-rim" aria-hidden="true"></span>
+          <span class="brass-ripple" aria-hidden="true"></span>
+          <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm12-2a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>Entrer avec cette musique</span>
         </button>
-        <button id="ny-enter-silent" type="button" class="ny-silent-btn">
-          Entrer en silence
-        </button>
+        <button id="ny-enter-silent" type="button" class="ghost-link-btn">Entrer en silence</button>
       </div>
     </div>
   </div>
 
-  <canvas id="sky-canvas" aria-label="Scène 3D interactive du lac alpin et du sanctuaire"></canvas>
+  <canvas id="scene-canvas" aria-label="Scène nocturne interactive du lac et des lanternes"></canvas>
 
-  <!-- Header minimaliste immersif (zero liens parasites, uniquement controles spatiaux >= 44px) -->
-  <header class="site-header" aria-label="Contrôles d'ambiance">
-    <div class="header-left">
-      <span class="header-gem" aria-hidden="true">◆</span>
-      <span id="phase-indicator" class="header-phase">Veillée au Lac</span>
+  <!-- Compte a rebours minimal en haut -->
+  <header class="hud-top" aria-label="Compte à rebours vers 2027">
+    <div id="countdown-pill" class="countdown-top">
+      <div class="chrono-cell">
+        <span id="cd-hours" class="chrono-num" data-value="00">00</span>
+        <span class="chrono-unit">h</span>
+      </div>
+      <span class="chrono-colon" aria-hidden="true">:</span>
+      <div class="chrono-cell">
+        <span id="cd-mins" class="chrono-num" data-value="00">00</span>
+        <span class="chrono-unit">m</span>
+      </div>
+      <span class="chrono-colon" aria-hidden="true">:</span>
+      <div class="chrono-cell">
+        <span id="cd-secs" class="chrono-num chrono-sec" data-value="00">00</span>
+        <span class="chrono-unit">s</span>
+      </div>
     </div>
 
-    <div class="header-controls">
-      <button id="twilight-btn" type="button" class="header-icon-btn" aria-label="Basculer entre coucher de soleil et clair de lune" title="Soleil couchant / Clair de lune">◐</button>
-      <button id="replay-btn" type="button" class="header-icon-btn" hidden aria-label="Rejouer le passage à minuit" title="Rejouer minuit">↺</button>
+    <!-- Bouton du dock discret (musique, mode 3D/2.5D/Leger) -->
+    <div class="dock-anchor">
+      <button id="sound-btn" type="button" class="brass-icon-btn" aria-pressed="true" aria-label="Activer ou couper le son" title="Son">
+        <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Zm4.5 3.5a5 5 0 0 1 0 7m3-10a9 9 0 0 1 0 13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
 
-      <div class="audio-cluster">
-        <button
-          id="playlist-menu-btn"
-          type="button"
-          class="header-icon-btn playlist-trigger-btn"
-          aria-haspopup="menu"
-          aria-expanded="false"
-          aria-controls="playlist-popover"
-          aria-label="Choisir une musique"
-          title="Changer de musique"
-        >♪</button>
+      <button id="dock-toggle-btn" type="button" class="brass-icon-btn" aria-expanded="false" aria-controls="dock-panel" aria-label="Ouvrir le menu discret" title="Réglages">
+        <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="9" cy="7" r="2" fill="#060c18" stroke="currentColor" stroke-width="1.5"/><circle cx="15" cy="12" r="2" fill="#060c18" stroke="currentColor" stroke-width="1.5"/><circle cx="10" cy="17" r="2" fill="#060c18" stroke="currentColor" stroke-width="1.5"/></svg>
+      </button>
 
-        <button id="sound-btn" type="button" class="sound-wave-btn" aria-pressed="true" aria-label="Activer ou couper le son">
-          <span class="wave-bar"></span>
-          <span class="wave-bar"></span>
-          <span class="wave-bar"></span>
-          <span class="wave-bar"></span>
-        </button>
+      <div id="dock-panel" class="dock-panel" hidden>
+        <div class="dock-section">
+          <span class="dock-label">Rendu</span>
+          <div id="mode-selector" class="mode-pills" role="radiogroup" aria-label="Mode de rendu">
+            <button type="button" class="mode-pill" data-mode="3d" role="radio" aria-checked="true">3D</button>
+            <button type="button" class="mode-pill" data-mode="2d5" role="radio" aria-checked="false">2.5D</button>
+            <button type="button" class="mode-pill" data-mode="lite" role="radio" aria-checked="false">Léger</button>
+          </div>
+        </div>
 
-        <div id="playlist-popover" class="playlist-popover" role="menu" aria-label="Playlist des lanternes du lac" hidden>
-          <div class="playlist-popover-head">
-            <span class="playlist-popover-eyebrow">MUSIQUES DU LAC</span>
-            <button id="playlist-next-btn" type="button" class="playlist-next-btn" aria-label="Passer à la piste suivante">Suivante ⏭</button>
+        <div class="dock-section">
+          <div class="dock-section-head">
+            <span class="dock-label">Musiques du lac</span>
+            <button id="playlist-next-btn" type="button" class="dock-mini-btn" aria-label="Piste suivante">Suivante</button>
           </div>
           <div id="playlist-tracks" class="playlist-tracks"></div>
+        </div>
+
+        <!-- Bouton admin visible UNIQUEMENT avec ?admin=1 -->
+        <div id="admin-section" class="dock-section" hidden>
+          <span class="dock-label">Admin</span>
+          <button id="admin-preview-midnight" type="button" class="brass-btn brass-btn--compact" data-brass>
+            <span class="brass-rim" aria-hidden="true"></span>
+            <span>Tester minuit (3s)</span>
+          </button>
         </div>
       </div>
     </div>
   </header>
 
-  <!-- Toast musical discret en fondu -->
+  <!-- Toast musical discret -->
   <div id="track-toast" class="track-toast" role="status" aria-live="polite" hidden></div>
 
-  <main class="hud-layer">
-    <!-- Decompte Haute-Horlogerie parfaitement aligne (lining-nums tabular-nums) -->
-    <section id="arrival-overlay" class="arrival-overlay" aria-label="Compte à rebours vers 2027">
-      <div class="horology-frame">
-        <div class="horology-topline">
-          <span class="horology-rule" aria-hidden="true"></span>
-          <span id="celestial-label" class="horology-kicker">PASSAGE EN 2027</span>
-          <span class="horology-rule" aria-hidden="true"></span>
-        </div>
+  <!-- Climax 3 dernieres secondes (03 -> 02 -> 01) -->
+  <div id="final-three-stage" class="final-three-stage" hidden aria-live="assertive">
+    <div class="final-ring"></div>
+    <span id="final-three-digit" class="final-three-digit">03</span>
+  </div>
 
-        <div class="chrono-grid" aria-live="off">
-          <div class="chrono-cell">
-            <span id="cd-hours" class="chrono-num" data-value="00" aria-label="Heures">00</span>
-            <span class="chrono-unit">Heures</span>
-          </div>
-          <span class="chrono-sep" aria-hidden="true"></span>
-          <div class="chrono-cell">
-            <span id="cd-mins" class="chrono-num" data-value="00" aria-label="Minutes">00</span>
-            <span class="chrono-unit">Minutes</span>
-          </div>
-          <span class="chrono-sep" aria-hidden="true"></span>
-          <div class="chrono-cell">
-            <span id="cd-secs" class="chrono-num chrono-sec" data-value="00" aria-label="Secondes">00</span>
-            <span class="chrono-unit">Secondes</span>
-          </div>
-        </div>
-      </div>
+  <!-- Zone inferieure : aide ephemere + UNE SEULE action principale -->
+  <main class="hud-bottom">
+    <p id="gesture-hint" class="gesture-hint">Touche l’eau, le ciel ou un personnage pour explorer</p>
 
-      <p class="arrival-whisper">Glisse pour tourner la tête autour du lac · Touche une lanterne pour changer de musique</p>
-
-      <div class="arrival-cta-row">
-        <button id="launch-btn" type="button" class="btn-solar-eclipse" data-magnetic>
-          <span class="eclipse-corona" aria-hidden="true"></span>
-          <span class="eclipse-spot" aria-hidden="true"></span>
-          <span class="eclipse-icon" aria-hidden="true">◐</span>
-          <span class="eclipse-label">Vivre les 3 dernières secondes</span>
-        </button>
-
-        <button id="open-wish-btn" type="button" class="btn-spatial-trigger" data-magnetic>
-          <span class="spatial-gem" aria-hidden="true">✦</span>
-          <span class="spatial-body">
-            <span class="spatial-title">Envoyer un vœu sur le lac</span>
-            <span class="spatial-ray"></span>
-          </span>
-        </button>
-      </div>
-    </section>
-
-    <!-- Climax des 3 dernieres secondes (03 -> 02 -> 01) -->
-    <div id="final-three-stage" class="final-three-stage" hidden aria-live="assertive">
-      <div class="final-ring"></div>
-      <span id="final-three-digit" class="final-three-digit">03</span>
-    </div>
-
-    <!-- Calligraphie en traits de lumiere incandescents -->
-    <div id="year-stroke-stage" class="year-stroke-stage" hidden aria-hidden="true">
-      <svg class="year-stroke-svg" viewBox="0 0 680 200">
-        <text id="year-stroke-text" x="340" y="148" text-anchor="middle" class="year-stroke-path">2026</text>
-      </svg>
-    </div>
-
-    <!-- Voeu projete a l'endroit de l'explosion 3D -->
-    <div id="wish-float" class="wish-float" aria-live="polite"></div>
-
-    <!-- Apres Minuit : compteur vivant de 2027 & acces aux 6 Pierres -->
-    <section id="sanctuary-bar" class="sanctuary-spatial" hidden aria-label="An I de 2027">
-      <div class="since-2027-card">
-        <div class="since-top">
-          <span class="since-tag">DÉJÀ EN 2027 DEPUIS</span>
-          <span id="since-clock" class="since-clock">+00:00:01</span>
-        </div>
-        <p id="since-promise" class="since-promise">365 aubes neuves, mille projets à bâtir, des promesses qui deviennent réelles.</p>
-      </div>
-
-      <div class="spatial-triggers">
-        <button id="open-cards-btn" type="button" class="btn-solar-eclipse btn-eclipse-compact" data-magnetic>
-          <span class="eclipse-corona" aria-hidden="true"></span>
-          <span class="eclipse-spot" aria-hidden="true"></span>
-          <span class="eclipse-icon" aria-hidden="true">◆</span>
-          <span class="eclipse-label">Ouvrir les 6 Pierres</span>
-        </button>
-
-        <button id="sanctuary-wish-btn" type="button" class="btn-spatial-trigger" data-magnetic>
-          <span class="spatial-gem" aria-hidden="true">✦</span>
-          <span class="spatial-body">
-            <span class="spatial-title">Déposer une lanterne</span>
-            <span class="spatial-ray"></span>
-          </span>
-        </button>
-
-        <button id="explore-btn" type="button" class="btn-spatial-trigger" data-magnetic>
-          <span class="spatial-gem" aria-hidden="true">〰</span>
-          <span class="spatial-body">
-            <span class="spatial-title">Explorer le lac</span>
-            <span class="spatial-ray"></span>
-          </span>
-        </button>
-      </div>
-    </section>
-
-    <!-- Modale pour deposer un voeu personnel en lanterne -->
-    <div id="wish-modal" class="cards-modal" hidden role="dialog" aria-modal="true" aria-labelledby="wish-modal-heading">
-      <div class="cards-sheet wish-sheet">
-        <div class="cards-header">
-          <div>
-            <p class="eyebrow">LANTERNE SUR LE LAC</p>
-            <h2 id="wish-modal-heading" class="cards-heading">Mon vœu pour 2027</h2>
-          </div>
-          <button id="wish-close-btn" type="button" class="header-icon-btn" aria-label="Fermer">✕</button>
-        </div>
-        <form id="personal-wish-form" class="personal-wish-form">
-          <label for="personal-wish-input" class="wish-input-label">Ton vœu traversera le lac avec une lanterne dorée avant de s'élancer dans le ciel :</label>
-          <input
-            id="personal-wish-input"
-            class="wish-input"
-            type="text"
-            maxlength="48"
-            autocomplete="off"
-            placeholder="Ex. Santé, Audace & Lumière en 2027"
-            required
-          />
-          <div class="sanctuary-actions">
-            <button type="submit" class="btn-solar-eclipse" data-magnetic>
-              <span class="eclipse-corona" aria-hidden="true"></span>
-              <span class="eclipse-spot" aria-hidden="true"></span>
-              <span class="eclipse-icon" aria-hidden="true">✦</span>
-              <span class="eclipse-label">Déposer sur l'eau</span>
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
-
-    <!-- Modale des 6 Pierres / Cartes personnalisees -->
-    <div id="cards-modal" class="cards-modal" hidden role="dialog" aria-modal="true" aria-labelledby="cards-heading">
-      <div class="cards-sheet">
-        <div class="cards-header">
-          <div>
-            <p class="eyebrow">LE CERCLE DES 6 PIERRES</p>
-            <h2 id="cards-heading" class="cards-heading">Pour mes proches</h2>
-          </div>
-          <button id="cards-close-btn" type="button" class="header-icon-btn" aria-label="Fermer">✕</button>
-        </div>
-        <div id="cards-grid" class="cards-grid"></div>
-        <article id="card-detail" class="card-detail" hidden>
-          <p id="detail-recipient" class="eyebrow"></p>
-          <h3 id="detail-title" class="detail-title"></h3>
-          <p id="detail-message" class="detail-message"></p>
-          <div class="sanctuary-actions">
-            <a id="detail-special-link" class="btn-solar-eclipse btn-eclipse-compact" href="./carte?pierre=espace#espace">
-              <span class="eclipse-corona" aria-hidden="true"></span>
-              <span class="eclipse-spot" aria-hidden="true"></span>
-              <span class="eclipse-label">Découvrir &amp; Télécharger sa carte →</span>
-            </a>
-            <button id="detail-back-btn" type="button" class="btn-spatial-trigger">
-              <span class="spatial-gem">←</span>
-              <span class="spatial-body">
-                <span class="spatial-title">Toutes les Pierres</span>
-                <span class="spatial-ray"></span>
-              </span>
-            </button>
-          </div>
-        </article>
-      </div>
-    </div>
+    <button id="make-wish-btn" type="button" class="brass-btn brass-btn--primary" data-brass>
+      <span class="brass-rim" aria-hidden="true"></span>
+      <span class="brass-ripple" aria-hidden="true"></span>
+      <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="4" width="10" height="13" rx="3.5" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="11.5" r="2" fill="currentColor"/><path d="M5 20h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      <span>Faire un vœu pour 2027</span>
+    </button>
   </main>
+
+  <!-- Modale de composition de carte de voeu (4 ambiances + apercu en direct) -->
+  <div id="wish-composer-modal" class="glass-modal" hidden role="dialog" aria-modal="true" aria-labelledby="wish-composer-title">
+    <div class="glass-sheet wish-composer-sheet">
+      <div class="sheet-head">
+        <div>
+          <p class="eyebrow">LANTERNE &amp; CARTE À PARTAGER</p>
+          <h2 id="wish-composer-title" class="sheet-title">Écrire un vœu pour 2027</h2>
+        </div>
+        <button id="wish-close-btn" type="button" class="brass-icon-btn" aria-label="Fermer">✕</button>
+      </div>
+
+      <div id="wish-form-view" class="composer-grid">
+        <form id="wish-form" class="composer-form">
+          <label class="field">
+            <span>Prénom de l’ami</span>
+            <input id="wish-to" type="text" maxlength="32" placeholder="Ex. Maya" required />
+          </label>
+          <label class="field">
+            <span>Ton prénom</span>
+            <input id="wish-from" type="text" maxlength="32" placeholder="Ex. Uriel" required />
+          </label>
+          <label class="field">
+            <span>Ton vœu</span>
+            <textarea id="wish-msg" rows="3" maxlength="220" placeholder="Que 2027 illumine chacun de tes pas…" required></textarea>
+          </label>
+
+          <div class="field">
+            <span>Ambiance de la carte</span>
+            <div id="wish-theme-picker" class="theme-picker" role="radiogroup" aria-label="Ambiance">
+              <button type="button" class="theme-chip is-active" data-theme="aurore" role="radio" aria-checked="true">Aurore</button>
+              <button type="button" class="theme-chip" data-theme="or" role="radio" aria-checked="false">Or</button>
+              <button type="button" class="theme-chip" data-theme="neige" role="radio" aria-checked="false">Neige</button>
+              <button type="button" class="theme-chip" data-theme="feu" role="radio" aria-checked="false">Feu</button>
+            </div>
+          </div>
+
+          <button type="submit" class="brass-btn brass-btn--primary" data-brass>
+            <span class="brass-rim" aria-hidden="true"></span>
+            <span class="brass-ripple" aria-hidden="true"></span>
+            <span>Plier dans la lanterne &amp; envoyer</span>
+          </button>
+        </form>
+
+        <div class="preview-col">
+          <div id="wish-live-card" class="live-wish-card" data-theme="aurore">
+            <span class="lwc-kicker">VEILLÉE AU LAC · 2027</span>
+            <span class="lwc-for">Pour</span>
+            <strong id="lwc-to" class="lwc-to">Maya</strong>
+            <span class="lwc-rule" aria-hidden="true"></span>
+            <p id="lwc-msg" class="lwc-msg">« Que 2027 illumine chacun de tes pas… »</p>
+            <span id="lwc-from" class="lwc-from">De la part de Uriel</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Vue partage apres l'envoi sur le lac -->
+      <div id="wish-share-view" class="share-view" hidden>
+        <p class="sheet-sub">Ta carte s’est pliée dans une lanterne dorée et glisse maintenant sur le lac. Partage ce lien personnel (sans serveur) :</p>
+        <input id="share-url-input" class="share-url-input" type="text" readonly aria-label="Lien personnel du vœu" />
+        <div class="share-buttons">
+          <a id="share-wa-btn" class="brass-btn brass-btn--primary" href="https://wa.me/" target="_blank" rel="noopener noreferrer" data-brass>
+            <span class="brass-rim" aria-hidden="true"></span>
+            <span>WhatsApp</span>
+          </a>
+          <button id="share-copy-btn" type="button" class="brass-btn" data-brass>
+            <span class="brass-rim" aria-hidden="true"></span>
+            <span>Copier le lien</span>
+          </button>
+          <button id="share-png-btn" type="button" class="brass-btn" data-brass>
+            <span class="brass-rim" aria-hidden="true"></span>
+            <span>Statut 1080×1920 ↓</span>
+          </button>
+        </div>
+        <p id="share-feedback" class="share-feedback" aria-live="polite"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Lanterne scellee recue via lien #v=... -->
+  <div id="received-lantern-modal" class="glass-modal" hidden role="dialog" aria-modal="true" aria-labelledby="rec-title">
+    <div id="rec-sealed-view" class="glass-sheet sealed-sheet">
+      <div class="sealed-lantern-glow" aria-hidden="true"></div>
+      <p class="eyebrow">LANTERNE SCELLÉE</p>
+      <h2 id="rec-title" class="sheet-title">Une lanterne pour toi</h2>
+      <p id="rec-sealed-sub" class="sheet-sub">Déposée sur le lac avant minuit.</p>
+      <p id="rec-countdown" class="rec-countdown">00:00:00</p>
+      <button id="rec-open-btn" type="button" class="brass-btn brass-btn--primary" data-brass>
+        <span class="brass-rim" aria-hidden="true"></span>
+        <span>Ouvrir la lanterne</span>
+      </button>
+    </div>
+
+    <div id="rec-unfolded-view" class="glass-sheet unfolded-sheet" hidden>
+      <div id="rec-card-display" class="live-wish-card is-unfolding" data-theme="or">
+        <span class="lwc-kicker">VEILLÉE AU LAC · 2027</span>
+        <span class="lwc-for">Pour</span>
+        <strong id="rec-to" class="lwc-to"></strong>
+        <span class="lwc-rule" aria-hidden="true"></span>
+        <p id="rec-msg" class="lwc-msg"></p>
+        <span id="rec-from" class="lwc-from"></span>
+      </div>
+      <div class="share-buttons">
+        <button id="rec-reply-btn" type="button" class="brass-btn brass-btn--primary" data-brass>
+          <span class="brass-rim" aria-hidden="true"></span>
+          <span>Répondre par un vœu</span>
+        </button>
+        <button id="rec-png-btn" type="button" class="brass-btn" data-brass>
+          <span class="brass-rim" aria-hidden="true"></span>
+          <span>Enregistrer 1080×1920</span>
+        </button>
+        <button id="rec-close-btn" type="button" class="ghost-link-btn">Voir le lac</button>
+      </div>
+    </div>
+  </div>
 
   <script type="module" src="./js/app.js"></script>
 </body>

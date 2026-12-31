@@ -23,18 +23,14 @@ const DEFAULT_AUDIO_DIR = path.join(ROOT_DIR, 'public', 'audio');
 const AUDIO_EXT_RE = /\.(mp3|m4a|ogg)$/i;
 
 const PREFERRED_ORDER = [
-  'all-the-stars',
-  'runaway',
-  'counting-stars',
-  'what-a-wonderful-world',
-  'sante',
-  'adventure-of-a-lifetime',
-  'blinding-lights',
   'la-nocturne',
   'a-sky-full-of-stars',
   'happy-new-year',
-  'celebration',
-  'auld-lang-syne',
+  'new-years-day',
+  'viva-la-vida',
+  'unstoppable',
+  'what-a-wonderful-world',
+  'cameleon',
 ];
 
 /**

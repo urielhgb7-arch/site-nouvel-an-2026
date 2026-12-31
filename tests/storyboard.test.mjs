@@ -147,17 +147,16 @@ describe('Conformite v18 - Assets 3D Blender, Pierres 1:1, Audio CSP, Chargement
     assert.match(vercelCfg, /connect-src 'self' blob:/);
   });
 
-  it('index.html expose le chargement SVG 12 lanternes, la modale de choix musical et un header epure sans liens parasites', () => {
+  it('index.html expose le chargement 12 lanternes, les 3 rendus (3D/2.5D/Leger), les voeux base64url et garde le bouton admin masque par defaut', () => {
     const html = fs.readFileSync(path.join(PUBLIC_DIR, 'index.html'), 'utf8');
     assert.match(html, /id="ny-loader"/);
-    assert.match(html, /id="ny-lake-svg"/);
     assert.match(html, /id="music-choice-modal"/);
-    assert.match(html, /id="loader-track-list"/);
-    assert.match(html, /id="ny-enter-sound"/);
-    assert.match(html, /id="sound-btn"[^>]*aria-pressed=/);
-    assert.match(html, /id="playlist-menu-btn"[^>]*aria-haspopup="menu"/);
-    assert.match(html, /id="playlist-popover"[^>]*role="menu"/);
-    assert.match(html, /id="track-toast"/);
+    assert.match(html, /id="make-wish-btn"/);
+    assert.match(html, /id="dock-toggle-btn"/);
+    assert.match(html, /data-mode="3d"/);
+    assert.match(html, /data-mode="2d5"/);
+    assert.match(html, /data-mode="lite"/);
+    assert.match(html, /id="admin-section"[^>]*hidden/);
     assert.doesNotMatch(html, /Atelier Boutons/);
     assert.doesNotMatch(html, /Les 6 Cartes/);
     assert.doesNotMatch(html, /Minuit à l'Abri/);

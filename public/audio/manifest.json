@@ -1,31 +1,50 @@
 {
   "files": [
-    "adventure-of-a-lifetime.m4a",
-    "all-the-stars.m4a",
-    "blinding-lights.m4a",
-    "counting-stars.m4a",
-    "runaway.m4a",
-    "sante.m4a",
+    "a-sky-full-of-stars.m4a",
+    "cameleon.m4a",
+    "happy-new-year.m4a",
+    "la-nocturne.m4a",
+    "new-years-day.m4a",
+    "unstoppable.m4a",
+    "viva-la-vida.m4a",
     "what-a-wonderful-world.m4a"
   ],
   "playlist": [
     {
-      "id": "all-the-stars",
-      "file": "all-the-stars.m4a",
-      "title": "All the Stars",
-      "artist": "Kendrick Lamar & SZA"
+      "id": "la-nocturne",
+      "file": "la-nocturne.m4a",
+      "title": "La Nocturne",
+      "artist": "Tiakola & Theodora"
     },
     {
-      "id": "runaway",
-      "file": "runaway.m4a",
-      "title": "Runaway",
-      "artist": "AURORA"
+      "id": "a-sky-full-of-stars",
+      "file": "a-sky-full-of-stars.m4a",
+      "title": "A Sky Full of Stars",
+      "artist": "Coldplay"
     },
     {
-      "id": "counting-stars",
-      "file": "counting-stars.m4a",
-      "title": "Counting Stars",
-      "artist": "OneRepublic"
+      "id": "happy-new-year",
+      "file": "happy-new-year.m4a",
+      "title": "Happy New Year",
+      "artist": "ABBA"
+    },
+    {
+      "id": "new-years-day",
+      "file": "new-years-day.m4a",
+      "title": "New Year’s Day",
+      "artist": "U2"
+    },
+    {
+      "id": "viva-la-vida",
+      "file": "viva-la-vida.m4a",
+      "title": "Viva La Vida",
+      "artist": "Coldplay"
+    },
+    {
+      "id": "unstoppable",
+      "file": "unstoppable.m4a",
+      "title": "Unstoppable",
+      "artist": "Sia"
     },
     {
       "id": "what-a-wonderful-world",
@@ -34,22 +53,10 @@
       "artist": "Louis Armstrong"
     },
     {
-      "id": "sante",
-      "file": "sante.m4a",
-      "title": "Santé",
-      "artist": "Stromae"
-    },
-    {
-      "id": "adventure-of-a-lifetime",
-      "file": "adventure-of-a-lifetime.m4a",
-      "title": "Adventure of a Lifetime",
-      "artist": "Coldplay"
-    },
-    {
-      "id": "blinding-lights",
-      "file": "blinding-lights.m4a",
-      "title": "Blinding Lights",
-      "artist": "The Weeknd"
+      "id": "cameleon",
+      "file": "cameleon.m4a",
+      "title": "Caméléon",
+      "artist": "Tiakola"
     }
   ]
 }

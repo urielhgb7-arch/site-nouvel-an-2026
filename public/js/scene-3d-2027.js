@@ -1,75 +1,66 @@
 /**
  * @file scene-3d-2027.js
- * @brief Scene 3D Three.js + GLSL optique v18 « Minuit 2027 · Le Lac & Le Sanctuaire » :
- *        - Eau bleue alpine FBM multi-octave sans rayures paralleles (FresnelSchlick, SubsurfaceScattering bleu saphir,
- *          reflets dores brises des lanternes et CursorDisplacement interactif a 8 sillages sous le curseur),
- *        - Sapins boreaux botaniques a aiguilles alpha-cutout ultra-mates (zero coussins plastiques !),
- *        - Materiaux PBR mates (neige, bois, rochers, montagnes) + anneau montagneux 360° autour du lac,
- *        - Rassemblement chaleureux au loin au pied des montagnes (silhouettes humaines a l'echelle),
- *        - 7 lanternes musicales bien cadrees loin des bords, liees aux 7 vraies pistes M4A,
- *        - Vue libre 360° (rotation.order = 'YXZ') au glisser souris/doigt + parallaxe douce,
- *        - Cercle horizontal rotatif des 6 Pierres d'Infini 1:1 + faisceaux celestes montants.
+ * @brief Moteur 3D WebGL niveau Awwwards « Veillée au Lac 2027 » :
+ *        - Eau de nuit quasi-noire par REFLEXION PLANAIRE REELLE (WebGLRenderTarget miroir) + Fresnel rasant,
+ *          3 cartes de normales multi-echelles non orthogonales, rides fines pres de la rive courbe organique,
+ *          neige mouillee assombrie, lisere de glace fine, trainées verticales brisees des lanternes,
+ *          sillage en V, anneaux d'interference au toucher, brume basse et flash complet des feux d'artifice,
+ *        - Lanternes en papier de riz (armature bambou visible, flamme interne vacillante) + 220 points lointains,
+ *        - Ponton bois + 3 personnages animes proches (2 adultes + 1 enfant, gestuelle complete + buee de respiration),
+ *        - Nettoyage strict objet par objet de scene-nouvel-an.glb (zéro cadeau flottant, zéro pierre sur l'eau),
+ *        - Feux d'artifice physiques 7 types + fumee + flash + ecriture en etincelles (« 2026 -> 2027 » & prenom).
  */
 
 import * as THREE from '../vendor/three/three.module.min.js';
 import { GLTFLoader } from '../vendor/three/loaders/GLTFLoader.js';
-import { WISHES, FIREWORK_PALETTE } from './config.js';
-import { buildCinematicNightEnv } from './bifrost-shaders.js';
+import { createFireworksPhysics } from './fireworks-engine.js';
+
+const LAKE_Y = -0.14;
 
 /**
- * @brief Genere une texture Canvas procedurale (nuage, etincelle, petale, halo lanterne, astre).
- * @param {'cloud'|'spark'|'petal'|'lantern'|'celestial'} kind Type de sprite.
+ * @brief Genere une texture Canvas procedurale (nuage/brume, etincelle, halo lanterne, astre).
+ * @param {'mist'|'spark'|'lantern'|'celestial'|'smoke'} kind Type de sprite.
  * @return {THREE.CanvasTexture} Texture Three.js.
  */
 function createSoftSprite(kind) {
-  const size = (kind === 'cloud' || kind === 'celestial') ? 128 : 64;
+  const size = kind === 'mist' || kind === 'celestial' || kind === 'smoke' ? 128 : 64;
   const cvs = document.createElement('canvas');
   cvs.width = size;
   cvs.height = size;
   const ctx = cvs.getContext('2d');
   const mid = size * 0.5;
+  const grad = ctx.createRadialGradient(mid, mid, 2, mid, mid, mid);
 
-  if (kind === 'petal') {
-    ctx.save();
-    ctx.translate(mid, mid);
-    ctx.fillStyle = '#FFF3D6';
-    ctx.beginPath();
-    ctx.ellipse(0, 0, size * 0.16, size * 0.36, 0.25, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
+  if (kind === 'mist') {
+    grad.addColorStop(0, 'rgba(182, 204, 228, 0.34)');
+    grad.addColorStop(0.55, 'rgba(128, 152, 184, 0.14)');
+    grad.addColorStop(1, 'rgba(8, 16, 28, 0)');
+  } else if (kind === 'smoke') {
+    grad.addColorStop(0, 'rgba(195, 205, 222, 0.32)');
+    grad.addColorStop(0.5, 'rgba(110, 122, 146, 0.14)');
+    grad.addColorStop(1, 'rgba(20, 26, 38, 0)');
+  } else if (kind === 'lantern') {
+    grad.addColorStop(0, 'rgba(255, 245, 210, 0.96)');
+    grad.addColorStop(0.28, 'rgba(255, 178, 72, 0.46)');
+    grad.addColorStop(1, 'rgba(255, 110, 24, 0)');
   } else if (kind === 'celestial') {
-    const g = ctx.createRadialGradient(mid, mid, 4, mid, mid, mid);
-    g.addColorStop(0, 'rgba(255, 255, 250, 1)');
-    g.addColorStop(0.28, 'rgba(255, 244, 214, 0.92)');
-    g.addColorStop(0.55, 'rgba(255, 210, 130, 0.28)');
-    g.addColorStop(1, 'rgba(255, 180, 90, 0)');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, size, size);
+    grad.addColorStop(0, 'rgba(255, 255, 248, 0.96)');
+    grad.addColorStop(0.32, 'rgba(220, 236, 255, 0.45)');
+    grad.addColorStop(1, 'rgba(140, 180, 240, 0)');
   } else {
-    const grad = ctx.createRadialGradient(mid, mid, kind === 'cloud' ? 4 : 1, mid, mid, mid);
-    if (kind === 'cloud') {
-      grad.addColorStop(0, 'rgba(255, 255, 255, 0.44)');
-      grad.addColorStop(0.45, 'rgba(182, 212, 255, 0.18)');
-      grad.addColorStop(1, 'rgba(12, 26, 54, 0)');
-    } else if (kind === 'lantern') {
-      grad.addColorStop(0, 'rgba(255, 248, 214, 0.96)');
-      grad.addColorStop(0.28, 'rgba(255, 178, 68, 0.56)');
-      grad.addColorStop(1, 'rgba(255, 118, 22, 0)');
-    } else {
-      grad.addColorStop(0, 'rgba(255, 255, 255, 1)');
-      grad.addColorStop(0.32, 'rgba(255, 228, 162, 0.78)');
-      grad.addColorStop(1, 'rgba(255, 168, 64, 0)');
-    }
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, size, size);
+    grad.addColorStop(0, 'rgba(255, 255, 255, 1)');
+    grad.addColorStop(0.3, 'rgba(255, 235, 185, 0.72)');
+    grad.addColorStop(1, 'rgba(255, 170, 68, 0)');
   }
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, size, size);
   const tex = new THREE.CanvasTexture(cvs);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
 
 /**
- * @brief Genere une texture botanique alpha-cutout d'un rameau d'epicea (fines aiguilles + givre mat).
+ * @brief Texture botanique alpha-cutout ultra-mate de rameau d'epicea enneige.
  * @return {THREE.CanvasTexture} Texture transparente d'aiguilles.
  */
 function createPineFrondTexture() {
@@ -78,79 +69,75 @@ function createPineFrondTexture() {
   cvs.width = S;
   cvs.height = S;
   const ctx = cvs.getContext('2d');
-  ctx.clearRect(0, 0, S, S);
-
-  // Tige centrale boisee
-  ctx.strokeStyle = '#332418';
-  ctx.lineWidth = 4.5;
-  ctx.lineCap = 'round';
+  ctx.strokeStyle = '#2a1d14';
+  ctx.lineWidth = 4.2;
   ctx.beginPath();
   ctx.moveTo(S * 0.5, S * 0.98);
-  ctx.quadraticCurveTo(S * 0.51, S * 0.5, S * 0.5, S * 0.08);
+  ctx.lineTo(S * 0.5, S * 0.08);
   ctx.stroke();
 
-  const colors = ['#0d2018', '#132c21', '#1a3a2b', '#224735', '#153124'];
-  let seed = 4219;
+  const colors = ['#091712', '#0e2119', '#142d22', '#1a382b', '#10261d'];
+  let seed = 7319;
   const rnd = () => {
     seed = (seed * 16807) % 2147483647;
     return (seed - 1) / 2147483646;
   };
-
-  // Branches secondaires en chevrons + bouquets d'aiguilles fines
   for (let row = 0; row < 15; row += 1) {
     const u = row / 14;
     const baseY = S * (0.90 - u * 0.78);
-    const span = S * (0.44 * Math.pow(1 - u * 0.78, 0.72) + 0.06);
+    const span = S * (0.43 * Math.pow(1 - u * 0.78, 0.72) + 0.06);
     for (const side of [-1, 1]) {
       const tipX = S * 0.5 + side * span * (0.85 + rnd() * 0.2);
-      const tipY = baseY - (14 + rnd() * 16) * (1 - u * 0.45);
-      ctx.strokeStyle = '#291f16';
-      ctx.lineWidth = 1.9 * (1 - u * 0.5);
-      ctx.beginPath();
-      ctx.moveTo(S * 0.5, baseY);
-      ctx.lineTo(tipX, tipY);
-      ctx.stroke();
-
-      const needles = Math.round(14 + (1 - u) * 10);
-      for (let n = 0; n < needles; n += 1) {
-        const nu = n / Math.max(1, needles - 1);
+      const tipY = baseY - (14 + rnd() * 14) * (1 - u * 0.45);
+      for (let n = 0; n < 18; n += 1) {
+        const nu = n / 17;
         const ax = S * 0.5 + (tipX - S * 0.5) * nu;
         const ay = baseY + (tipY - baseY) * nu;
         for (const ns of [-1, 1]) {
-          const nLen = (11 + rnd() * 13) * (1 - nu * 0.35) * (1 - u * 0.35);
-          const ang = Math.atan2(tipY - baseY, tipX - S * 0.5) + ns * (0.55 + rnd() * 0.45);
+          const len = (10 + rnd() * 12) * (1 - nu * 0.35);
+          const ang = Math.atan2(tipY - baseY, tipX - S * 0.5) + ns * (0.52 + rnd() * 0.45);
           ctx.strokeStyle = colors[Math.floor(rnd() * colors.length)];
-          ctx.lineWidth = 1.8 + rnd() * 1.1;
+          ctx.lineWidth = 1.9 + rnd() * 0.9;
           ctx.beginPath();
           ctx.moveTo(ax, ay);
-          ctx.lineTo(ax + Math.cos(ang) * nLen, ay + Math.sin(ang) * nLen);
+          ctx.lineTo(ax + Math.cos(ang) * len, ay + Math.sin(ang) * len);
           ctx.stroke();
-
-          // Fines touches de givre/neige poudreuse sur le dessus des aiguilles
-          if (rnd() > 0.62 && nu < 0.78) {
-            ctx.strokeStyle = `rgba(218, 232, 246, ${(0.38 + rnd() * 0.42).toFixed(2)})`;
+          if (rnd() > 0.64 && nu < 0.8) {
+            ctx.strokeStyle = `rgba(205, 222, 240, ${(0.34 + rnd() * 0.44).toFixed(2)})`;
             ctx.lineWidth = 1.4;
             ctx.beginPath();
-            ctx.moveTo(ax + Math.cos(ang) * (nLen * 0.3), ay + Math.sin(ang) * (nLen * 0.3));
-            ctx.lineTo(ax + Math.cos(ang) * (nLen * 0.85), ay + Math.sin(ang) * (nLen * 0.85));
+            ctx.moveTo(ax + Math.cos(ang) * len * 0.3, ay + Math.sin(ang) * len * 0.3);
+            ctx.lineTo(ax + Math.cos(ang) * len * 0.86, ay + Math.sin(ang) * len * 0.86);
             ctx.stroke();
           }
         }
       }
     }
   }
-
   const tex = new THREE.CanvasTexture(cvs);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
 
 /**
- * @brief Construit un epicea boreal botanique ultra-mat a cartes d'aiguilles alpha-cutout (zero aspect plastique).
- * @param {THREE.Material} frondMat Materiau partage alpha-test des aiguilles.
+ * @brief Genere la silhouette courbe organique de la rive X(z) entre neige et lac (zero arête droite !).
+ * @param {number} z Coordonnee Z monde.
+ * @return {number} Coordonnee X du bord de l'eau.
+ */
+export function shorelineXAtZ(z) {
+  return -0.55
+    + Math.sin(z * 0.24 + 0.6) * 1.15
+    + Math.cos(z * 0.53 - 0.8) * 0.58
+    + Math.sin(z * 1.07 + 1.4) * 0.24
+    + Math.max(0, (-z - 16) * -0.14);
+}
+
+/**
+ * @brief Cree un epicea boreal botanique ultra-mat.
+ * @param {THREE.Material} frondMat Materiau aiguilles alpha-cutout.
  * @param {THREE.Material} barkMat Materiau ecorce mate.
  * @param {number} seed Graine deterministe.
- * @return {THREE.Group} Arbre pret a instancier.
+ * @return {THREE.Group} Arbre.
  */
 function buildBotanicalSpruce(frondMat, barkMat, seed) {
   let s = seed;
@@ -158,171 +145,378 @@ function buildBotanicalSpruce(frondMat, barkMat, seed) {
     s = (s * 48271) % 2147483647;
     return (s - 1) / 2147483646;
   };
-  const group = new THREE.Group();
-  const h = 6.2 + rnd() * 1.6;
+  const g = new THREE.Group();
+  const h = 6.2 + rnd() * 2.1;
   const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.22, h, 8), barkMat);
   trunk.position.y = h * 0.5;
-  group.add(trunk);
+  g.add(trunk);
 
   const boughGeo = new THREE.PlaneGeometry(1.0, 1.0);
-  boughGeo.translate(0, 0.46, 0);
-
-  const tiers = 13;
-  for (let t = 0; t < tiers; t += 1) {
-    const u = t / (tiers - 1);
-    const y = 0.85 + u * (h - 1.05);
+  boughGeo.translate(0, 0.45, 0);
+  for (let t = 0; t < 13; t += 1) {
+    const u = t / 12;
+    const y = 0.78 + u * (h - 0.96);
     const reach = (2.15 * Math.pow(1 - u * 0.84, 0.78) + 0.34) * (0.9 + rnd() * 0.2);
     const count = Math.max(4, Math.round(9 - u * 4.5));
     const phase = t * 2.39996 + rnd() * 0.4;
-
     for (let k = 0; k < count; k += 1) {
-      const ang = phase + (k / count) * Math.PI * 2 + (rnd() - 0.5) * 0.25;
-      const bough = new THREE.Mesh(boughGeo, frondMat);
-      bough.position.set(0, y, 0);
-      bough.scale.set(reach * 0.92, reach, 1);
-      // Plan incliné en éventail vers l'extérieur (naturellement retombant sous le poids de la neige)
-      bough.rotation.order = 'YXZ';
-      bough.rotation.y = ang;
-      bough.rotation.x = Math.PI * 0.52 + (1 - u) * 0.16 + (rnd() - 0.5) * 0.12;
-      bough.rotation.z = (rnd() - 0.5) * 0.18;
-      group.add(bough);
+      const m = new THREE.Mesh(boughGeo, frondMat);
+      m.position.y = y;
+      m.scale.set(reach * 0.92, reach, 1);
+      m.rotation.order = 'YXZ';
+      m.rotation.y = phase + (k / count) * Math.PI * 2 + (rnd() - 0.5) * 0.25;
+      m.rotation.x = Math.PI * 0.52 + (1 - u) * 0.16 + (rnd() - 0.5) * 0.1;
+      g.add(m);
     }
   }
+  return g;
+}
+
+/**
+ * @brief Construit la rive organique courbe (neige seche -> neige mouillee assombrie -> lisere glace fine -> rochers ancres).
+ * @return {THREE.Group} Berge organique realiste.
+ */
+function buildOrganicShoreline() {
+  const group = new THREE.Group();
+
+  // Terrain neige courbe qui descend doucement sous l'eau (evite toute arête droite !)
+  const geo = new THREE.PlaneGeometry(24, 58, 36, 84);
+  geo.rotateX(-Math.PI * 0.5);
+  const pos = geo.attributes.position;
+  const cols = new Float32Array(pos.count * 3);
+  const drySnow = new THREE.Color('#7f93aa');
+  const wetSnow = new THREE.Color('#1d2836');
+  const iceRim = new THREE.Color('#88aac4');
+  const darkBank = new THREE.Color('#0c121a');
+  const tmp = new THREE.Color();
+
+  for (let i = 0; i < pos.count; i += 1) {
+    const lx = pos.getX(i); // [-12..12]
+    const z = pos.getZ(i) - 10;
+    const bankX = shorelineXAtZ(z);
+    // Remap horizontal so lx = +12 extends gently beneath water near bankX + 1.8
+    const u = (lx + 12) / 24;
+    const wx = THREE.MathUtils.lerp(bankX - 15.5, bankX + 2.0, u);
+    const distFromBank = wx - bankX;
+    let wy = LAKE_Y + 0.22;
+    if (distFromBank < -1.2) {
+      wy = LAKE_Y + 0.22 + Math.sin(wx * 0.25 + z * 0.18) * 0.18 + Math.min(1.8, (-distFromBank - 1.2) * 0.08);
+      tmp.copy(drySnow);
+    } else if (distFromBank < 0.08) {
+      const k = (distFromBank + 1.2) / 1.28;
+      wy = THREE.MathUtils.lerp(LAKE_Y + 0.22, LAKE_Y + 0.012, k * k);
+      tmp.copy(drySnow).lerp(wetSnow, k * 0.92);
+    } else if (distFromBank < 0.34) {
+      wy = LAKE_Y + 0.008;
+      tmp.copy(wetSnow).lerp(iceRim, 0.52);
+    } else {
+      wy = LAKE_Y - (distFromBank - 0.34) * 0.48;
+      tmp.copy(darkBank);
+    }
+    pos.setXYZ(i, wx, wy, z);
+    cols[i * 3] = tmp.r;
+    cols[i * 3 + 1] = tmp.g;
+    cols[i * 3 + 2] = tmp.b;
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+  geo.computeVertexNormals();
+
+  const bankMat = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.92,
+    metalness: 0.04,
+    envMapIntensity: 0.16,
+  });
+  group.add(new THREE.Mesh(geo, bankMat));
+
+  // Rochers sombres mouilles strictement ancres sur la ligne de berge (zero pierre sur l'eau !)
+  const rockMat = new THREE.MeshStandardMaterial({ color: '#1b222c', roughness: 0.68, metalness: 0.05, envMapIntensity: 0.22 });
+  const snowCapMat = new THREE.MeshStandardMaterial({ color: '#8ca0b8', roughness: 0.94, metalness: 0.0, envMapIntensity: 0.1 });
+  const rockGeo = new THREE.DodecahedronGeometry(0.42, 1);
+
+  const rockZs = [-14.5, -11.4, -8.2, -5.8, -1.6, 1.2, 3.8, 6.2];
+  rockZs.forEach((rz, idx) => {
+    const bx = shorelineXAtZ(rz) - 0.28 - (idx % 3) * 0.35;
+    const sc = 0.68 + (idx % 4) * 0.26;
+    const rMesh = new THREE.Mesh(rockGeo, rockMat);
+    rMesh.scale.set(sc * 1.25, sc * 0.62, sc * 0.95);
+    rMesh.position.set(bx, LAKE_Y + 0.02, rz);
+    rMesh.rotation.set(idx * 0.4, idx * 1.2, 0.1);
+    group.add(rMesh);
+
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 7, 0, Math.PI * 2, 0, Math.PI * 0.45), snowCapMat);
+    cap.scale.set(sc * 1.15, sc * 0.34, sc * 0.85);
+    cap.position.set(bx - 0.04, LAKE_Y + 0.14 * sc, rz);
+    group.add(cap);
+  });
+
   return group;
 }
 
 /**
- * @brief Cree un anneau 360° de montagnes alpines silhouettes pour que tourner la tete ne montre jamais de vide.
- * @return {THREE.Group} Horizon montagneux complet.
+ * @brief Construit un ponton bois vieilli qui avance logiquement depuis le pavillon sur le lac.
+ * @return {THREE.Group} Ponton en bois + pilotis enfonces sous l'eau.
  */
-function createAlpineHorizonRing() {
-  const ring = new THREE.Group();
-  const radius = 64;
-  const segs = 96;
-  const positions = [];
-  const colors = [];
-  const baseCol = new THREE.Color('#0a1830');
-  const peakCol = new THREE.Color('#355178');
-  const tmp = new THREE.Color();
+function buildWoodenPier() {
+  const g = new THREE.Group();
+  const woodMat = new THREE.MeshStandardMaterial({ color: '#2b2019', roughness: 0.92, metalness: 0.02, envMapIntensity: 0.12 });
+  const wetPostMat = new THREE.MeshStandardMaterial({ color: '#141110', roughness: 0.72, metalness: 0.04, envMapIntensity: 0.16 });
+  const frostMat = new THREE.MeshStandardMaterial({ color: '#94a8be', roughness: 0.94, metalness: 0.0, envMapIntensity: 0.1 });
 
-  for (let i = 0; i <= segs; i += 1) {
-    const u = i / segs;
-    const ang = u * Math.PI * 2;
-    const ridgeH = 8.5
-      + Math.sin(ang * 5.0 + 0.4) * 5.2
-      + Math.sin(ang * 11.0 - 1.2) * 3.1
-      + Math.cos(ang * 19.0 + 2.3) * 1.4;
-    const x = Math.cos(ang) * radius;
-    const z = Math.sin(ang) * radius;
-    positions.push(x, -1.6, z, x, ridgeH, z);
-    tmp.copy(baseCol);
-    colors.push(tmp.r, tmp.g, tmp.b);
-    tmp.copy(baseCol).lerp(peakCol, Math.min(1, Math.max(0, (ridgeH - 5) / 13)));
-    colors.push(tmp.r, tmp.g, tmp.b);
+  // 14 planches legerement espacees + givre sur les bords
+  for (let i = 0; i < 14; i += 1) {
+    const px = -2.2 + i * 0.36;
+    const plank = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.075, 2.08), woodMat);
+    plank.position.set(px, 0.24, (i % 2) * 0.015);
+    g.add(plank);
+    if (i < 11) {
+      const f = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.02, 0.34), frostMat);
+      f.position.set(px, 0.286, -0.78 + (i % 2) * 0.08);
+      g.add(f);
+    }
   }
-  const indices = [];
-  for (let i = 0; i < segs; i += 1) {
-    const a = i * 2;
-    indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+  // Longerons
+  for (const lz of [-0.78, 0.78]) {
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(5.1, 0.12, 0.14), woodMat);
+    beam.position.set(0.2, 0.16, lz);
+    g.add(beam);
   }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  geo.setIndex(indices);
-  geo.computeVertexNormals();
-
-  const mat = new THREE.MeshBasicMaterial({
-    vertexColors: true,
-    side: THREE.BackSide,
-    fog: true,
-  });
-  ring.add(new THREE.Mesh(geo, mat));
-  return ring;
+  // Pilotis enfonces profondement dans l'eau
+  for (const px of [-1.8, 0.2, 2.35]) {
+    for (const lz of [-0.88, 0.88]) {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.095, 1.85, 8), wetPostMat);
+      post.position.set(px, -0.35, lz);
+      g.add(post);
+    }
+  }
+  g.position.set(-0.35, 0, -2.5);
+  return g;
 }
 
 /**
- * @brief Cree le Lac Alpin Bleu optique FBM multi-octave (zero rayures paralleles, sillage souris organique).
- * @param {number} lanternCount Nombre de lanternes suivies (max 16).
- * @return {{mesh: THREE.Mesh, uniforms: Record<string, {value: any}>}} Plan d'eau circulaire.
+ * @brief Sculpt une lanterne japonaise/chinoise en papier de riz (armature bambou + lumiere traversante + flamme).
+ * @param {string} hexTint Teinte papier chaude.
+ * @param {number} scale Echelle.
+ * @return {{ group: THREE.Group, flame: THREE.Mesh, paperMat: THREE.ShaderMaterial, halo: THREE.Sprite }}
  */
-function createOpticalBlueLakeMesh(lanternCount) {
-  const lanternVecs = Array.from({ length: 16 }, () => new THREE.Vector4(999, 99, 999, 0));
-  const wakeVecs = Array.from({ length: 8 }, () => new THREE.Vector4(999, 999, 99, 0));
+function buildPaperLantern(hexTint, scale, lanternTex) {
+  const group = new THREE.Group();
+  const baseMat = new THREE.MeshStandardMaterial({ color: '#2b1c12', roughness: 0.9, metalness: 0.05 });
+  const woodBase = new THREE.Mesh(new THREE.CylinderGeometry(0.18 * scale, 0.19 * scale, 0.04 * scale, 8), baseMat);
+  woodBase.position.y = 0.02 * scale;
+  group.add(woodBase);
+
+  // Papier de riz translucide avec gradient de chaleur interne & nervures horizontales
+  const paperMat = new THREE.ShaderMaterial({
+    uniforms: {
+      uColor: { value: new THREE.Color(hexTint) },
+      uFlicker: { value: 1.0 },
+    },
+    transparent: true,
+    vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+    fragmentShader: `
+      uniform vec3 uColor;
+      uniform float uFlicker;
+      varying vec2 vUv;
+      void main() {
+        float ribH = smoothstep(0.06, 0.0, abs(fract(vUv.y * 5.0) - 0.5));
+        float ribV = smoothstep(0.04, 0.0, abs(fract(vUv.x * 8.0) - 0.5));
+        float core = exp(-pow((vUv.y - 0.34) * 2.4, 2.0));
+        vec3 col = mix(uColor * 0.72, vec3(1.0, 0.94, 0.76), core * 0.78) * uFlicker;
+        col *= (1.0 - max(ribH, ribV * 0.65) * 0.42);
+        gl_FragColor = vec4(col, 0.94);
+      }
+    `,
+  });
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.16 * scale, 0.145 * scale, 0.36 * scale, 12, 1, false), paperMat);
+  body.position.y = 0.22 * scale;
+  group.add(body);
+
+  // Armature fine du haut
+  const topRim = new THREE.Mesh(new THREE.TorusGeometry(0.158 * scale, 0.011 * scale, 6, 16), baseMat);
+  topRim.rotation.x = Math.PI * 0.5;
+  topRim.position.y = 0.40 * scale;
+  group.add(topRim);
+
+  // Flamme interne vacillante
+  const flame = new THREE.Mesh(
+    new THREE.ConeGeometry(0.036 * scale, 0.095 * scale, 7),
+    new THREE.MeshBasicMaterial({ color: '#fff8dc' }),
+  );
+  flame.position.y = 0.11 * scale;
+  group.add(flame);
+
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: lanternTex, color: hexTint, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending, depthWrite: false,
+  }));
+  halo.scale.set(1.55 * scale, 1.45 * scale, 1);
+  halo.position.y = 0.22 * scale;
+  group.add(halo);
+
+  return { group, flame, paperMat, halo };
+}
+
+/**
+ * @brief Construit un personnage hivernal articule (adulte ou enfant, manteau, echarpe, bonnet, bras mobiles + buee).
+ * @param {{ id: number, coat: string, beanie: string, scarf: string, scale: number, x: number, z: number }} cfg
+ * @param {THREE.CanvasTexture} lanternTex Halo de la lanterne portee.
+ * @param {THREE.CanvasTexture} mistTex Texture de buee.
+ * @return {object} Structure animee du personnage.
+ */
+function buildAnimatedCharacter(cfg, lanternTex, mistTex) {
+  const root = new THREE.Group();
+  root.position.set(cfg.x, 0.28, cfg.z);
+  const sc = cfg.scale;
+
+  const coatMat = new THREE.MeshStandardMaterial({ color: cfg.coat, roughness: 0.90, metalness: 0.0, envMapIntensity: 0.14 });
+  const skinMat = new THREE.MeshStandardMaterial({ color: '#b88262', roughness: 0.76, metalness: 0.0, envMapIntensity: 0.18 });
+  const knitMat = new THREE.MeshStandardMaterial({ color: cfg.beanie, roughness: 0.95, metalness: 0.0, envMapIntensity: 0.1 });
+  const scarfMat = new THREE.MeshStandardMaterial({ color: cfg.scarf, roughness: 0.94, metalness: 0.0 });
+  const bootMat = new THREE.MeshStandardMaterial({ color: '#18181b', roughness: 0.85 });
+
+  // Jambes & bottes
+  const hip = new THREE.Group();
+  hip.position.y = 0.78 * sc;
+  root.add(hip);
+
+  const legL = new THREE.Mesh(new THREE.CylinderGeometry(0.08 * sc, 0.07 * sc, 0.74 * sc, 8), bootMat);
+  legL.position.set(-0.11 * sc, -0.37 * sc, 0);
+  const legR = legL.clone();
+  legR.position.x = 0.11 * sc;
+  hip.add(legL, legR);
+
+  // Torse articule (manteau + echarpe + tete + bonnet)
+  const torso = new THREE.Group();
+  hip.add(torso);
+
+  const coat = new THREE.Mesh(new THREE.CylinderGeometry(0.20 * sc, 0.26 * sc, 0.72 * sc, 10), coatMat);
+  coat.position.y = 0.36 * sc;
+  const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.14 * sc, 0.048 * sc, 7, 14), scarfMat);
+  scarf.rotation.x = Math.PI * 0.5;
+  scarf.position.y = 0.72 * sc;
+
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.14 * sc, 12, 10), skinMat);
+  head.position.y = 0.88 * sc;
+  const beanie = new THREE.Mesh(new THREE.SphereGeometry(0.148 * sc, 12, 9, 0, Math.PI * 2, 0, Math.PI * 0.58), knitMat);
+  beanie.position.y = 0.90 * sc;
+  const pom = new THREE.Mesh(new THREE.SphereGeometry(0.045 * sc, 8, 6), knitMat);
+  pom.position.y = 1.07 * sc;
+
+  // Bras articules
+  const armL = new THREE.Group();
+  armL.position.set(-0.22 * sc, 0.64 * sc, 0);
+  const armLMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.055 * sc, 0.048 * sc, 0.54 * sc, 8), coatMat);
+  armLMesh.position.y = -0.25 * sc;
+  armL.add(armLMesh);
+
+  const armR = new THREE.Group();
+  armR.position.set(0.22 * sc, 0.64 * sc, 0);
+  const armRMesh = armLMesh.clone();
+  armR.add(armRMesh);
+
+  // Lanterne portee + lumiere chaude qui eclaire les mains et le visage
+  const heldLantern = buildPaperLantern('#ffcb70', 0.82 * sc, lanternTex);
+  heldLantern.group.position.set(0, -0.04 * sc, 0.44 * sc);
+  const faceGlow = new THREE.PointLight('#ffb14f', 2.8, 3.8, 1.8);
+  faceGlow.position.set(0, 0.52 * sc, 0.42 * sc);
+
+  // Buee de respiration visible dans le froid
+  const breath = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: mistTex, color: '#dce8f6', transparent: true, opacity: 0.0, depthWrite: false,
+  }));
+  breath.position.set(0, 0.86 * sc, 0.24 * sc);
+  breath.scale.set(0.32 * sc, 0.22 * sc, 1);
+
+  torso.add(coat, scarf, head, beanie, pom, armL, armR, heldLantern.group, faceGlow, breath);
+
+  root.traverse((o) => {
+    o.userData = { characterId: cfg.id };
+  });
+
+  return {
+    id: cfg.id,
+    root,
+    hip,
+    torso,
+    armL,
+    armR,
+    legL,
+    legR,
+    heldLantern,
+    faceGlow,
+    breath,
+    baseX: cfg.x,
+    baseZ: cfg.z,
+    scale: sc,
+    cyclePhase: cfg.id * 4.7,
+    releasedThisCycle: false,
+  };
+}
+
+/**
+ * @brief Cree le lac nocturne avec REFLEXION PLANAIRE REELLE + Fresnel + 3 normales + sillages + flash feux.
+ * @param {number} reflectTex RenderTarget miroir.
+ * @param {number} lanternCount Nombre de lanternes suivies (max 20).
+ * @return {{ mesh: THREE.Mesh, uniforms: Record<string, { value: any }> }} Plan d'eau.
+ */
+function createPlanarLakeMesh(reflectTex, lanternCount) {
+  const lanternVecs = Array.from({ length: 20 }, () => new THREE.Vector4(999, 99, 999, 0));
+  const wakeVecs = Array.from({ length: 10 }, () => new THREE.Vector4(999, 999, 99, 0));
 
   const uniforms = {
+    uReflectMap: { value: reflectTex },
+    uTexMatrix: { value: new THREE.Matrix4() },
     uTime: { value: 0 },
     uCamPos: { value: new THREE.Vector3() },
-    uTwilight: { value: 0.35 },
-    uSunDir: { value: new THREE.Vector3(0.25, 0.14, -0.95).normalize() },
-    uSunColor: { value: new THREE.Color('#FF9E44') },
-    uSkyZenith: { value: new THREE.Color('#091C3E') },
-    uSkyHorizon: { value: new THREE.Color('#1F4E87') },
-    uLanternCount: { value: Math.min(16, lanternCount) },
+    uTwilight: { value: 0.92 },
+    uMoonDir: { value: new THREE.Vector3(0.28, 0.26, -0.92).normalize() },
+    uLanternCount: { value: Math.min(20, lanternCount) },
     uLanterns: { value: lanternVecs },
     uWake: { value: wakeVecs },
-    uBurstPos: { value: new THREE.Vector3(0, 10, -14) },
-    uBurstColor: { value: new THREE.Color('#FFD06A') },
-    uBurstPower: { value: 0 },
-    uDarkVoid: { value: 0 },
+    uFlashColor: { value: new THREE.Color('#ffcb74') },
+    uFlashStrength: { value: 0 },
+    uMistGain: { value: 1.0 },
   };
 
   const mat = new THREE.ShaderMaterial({
     uniforms,
-    transparent: true,
+    transparent: false,
     vertexShader: `
+      uniform mat4 uTexMatrix;
       uniform float uTime;
-      uniform vec4 uWake[8];
+      uniform vec4 uWake[10];
+      varying vec4 vReflCoord;
       varying vec3 vWorldPos;
-
-      float hash21(vec2 p) {
-        p = fract(p * vec2(123.34, 456.21));
-        p += dot(p, p + 45.32);
-        return fract(p.x * p.y);
-      }
-
-      float vnoise(vec2 p) {
-        vec2 i = floor(p);
-        vec2 f = fract(p);
-        f = f * f * (3.0 - 2.0 * f);
-        float a = hash21(i);
-        float b = hash21(i + vec2(1.0, 0.0));
-        float c = hash21(i + vec2(0.0, 1.0));
-        float d = hash21(i + vec2(1.0, 1.0));
-        return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
-      }
-
       void main() {
         vec4 wp = modelMatrix * vec4(position, 1.0);
-        float h = (vnoise(wp.xz * 0.28 + vec2(uTime * 0.14, -uTime * 0.11)) - 0.5) * 0.045;
-        for (int i = 0; i < 8; i++) {
+        // Houle tres douce imperceptible
+        wp.y += sin(wp.x * 0.26 + uTime * 0.55) * 0.016 + cos(wp.z * 0.31 - uTime * 0.42) * 0.014;
+        for (int i = 0; i < 10; i++) {
           vec4 wk = uWake[i];
           if (wk.w > 0.001) {
             float d = length(wp.xz - wk.xy);
-            float radius = wk.z * 3.1;
-            float band = exp(-pow((d - radius) * 2.2, 2.0));
-            h += sin((d - radius) * 8.5) * band * wk.w * 0.065;
+            float rad = wk.z * 2.8;
+            wp.y += sin((d - rad) * 9.0) * exp(-pow((d - rad) * 2.3, 2.0)) * wk.w * 0.032;
           }
         }
-        wp.y += h;
         vWorldPos = wp.xyz;
+        vReflCoord = uTexMatrix * wp;
         gl_Position = projectionMatrix * viewMatrix * wp;
       }
     `,
     fragmentShader: `
+      uniform sampler2D uReflectMap;
       uniform float uTime;
       uniform vec3 uCamPos;
       uniform float uTwilight;
-      uniform vec3 uSunDir;
-      uniform vec3 uSunColor;
-      uniform vec3 uSkyZenith;
-      uniform vec3 uSkyHorizon;
+      uniform vec3 uMoonDir;
       uniform int uLanternCount;
-      uniform vec4 uLanterns[16];
-      uniform vec4 uWake[8];
-      uniform vec3 uBurstPos;
-      uniform vec3 uBurstColor;
-      uniform float uBurstPower;
-      uniform float uDarkVoid;
+      uniform vec4 uLanterns[20];
+      uniform vec4 uWake[10];
+      uniform vec3 uFlashColor;
+      uniform float uFlashStrength;
+      uniform float uMistGain;
+      varying vec4 vReflCoord;
       varying vec3 vWorldPos;
 
       float hash21(vec2 p) {
@@ -331,7 +525,7 @@ function createOpticalBlueLakeMesh(lanternCount) {
         return fract(p.x * p.y);
       }
 
-      float noise(vec2 p) {
+      float vnoise(vec2 p) {
         vec2 i = floor(p);
         vec2 f = fract(p);
         f = f * f * (3.0 - 2.0 * f);
@@ -342,1113 +536,599 @@ function createOpticalBlueLakeMesh(lanternCount) {
         );
       }
 
-      // FBM 4 octaves avec rotation non-orthogonale : ZERO rayures paralleles !
-      float fbm(vec2 p) {
+      float fbm3(vec2 p) {
         float v = 0.0;
         float a = 0.5;
-        mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
-        for (int i = 0; i < 4; i++) {
-          v += a * noise(p);
-          p = rot * p * 2.04 + vec2(11.3, 7.1);
+        mat2 r = mat2(0.80, -0.60, 0.60, 0.80);
+        for (int i = 0; i < 3; i++) {
+          v += a * vnoise(p);
+          p = r * p * 2.07 + vec2(9.2, 5.7);
           a *= 0.5;
         }
         return v;
       }
 
-      float waterHeight(vec2 p) {
-        float t = uTime * 0.22;
-        float h1 = fbm(p * 0.42 + vec2(t, -t * 0.72));
-        float h2 = fbm(p * 0.95 + vec2(-t * 0.85, t * 0.65) + h1 * 0.65);
-        return h1 * 0.58 + h2 * 0.42;
+      // 3 cartes de normales procedurales a echelles/directions distinctes (zero repetition !)
+      float waveHeight(vec2 p, float nearShore) {
+        float t = uTime;
+        float n1 = fbm3(p * 0.38 + vec2(t * 0.06, -t * 0.04));
+        float n2 = fbm3(p * 1.15 + vec2(-t * 0.14, t * 0.09) + n1 * 0.45);
+        float n3 = vnoise(vec2(p.x * 3.1, p.y * 5.8 - t * 0.42));
+        float rippleBoost = mix(0.26, 1.0, nearShore);
+        return n1 * 0.45 + n2 * 0.34 * rippleBoost + n3 * 0.21 * rippleBoost;
       }
 
       void main() {
         vec2 p = vWorldPos.xz;
-        float eps = 0.22;
-        float hc = waterHeight(p);
-        float hx = waterHeight(p + vec2(eps, 0.0));
-        float hz = waterHeight(p + vec2(0.0, eps));
-        float distFade = clamp(1.0 - length(p - uCamPos.xz) / 56.0, 0.15, 1.0);
-        float nx = (hc - hx) * 1.45 * distFade;
-        float nz = (hc - hz) * 1.45 * distFade;
+        float distCam = length(p - uCamPos.xz);
+        // Rive proche = rides fines ; large = presque miroir !
+        float shoreX = -0.55 + sin(p.y * 0.24 + 0.6) * 1.15 + cos(p.y * 0.53 - 0.8) * 0.58;
+        float distShore = max(0.0, p.x - shoreX);
+        float nearShore = exp(-distShore * 0.28);
 
-        float wakeFoam = 0.0;
-        for (int i = 0; i < 8; i++) {
+        float eps = 0.14;
+        float hc = waveHeight(p, nearShore);
+        float hx = waveHeight(p + vec2(eps, 0.0), nearShore);
+        float hz = waveHeight(p + vec2(0.0, eps), nearShore);
+        float amp = mix(0.55, 1.45, nearShore) * clamp(1.0 - distCam / 68.0, 0.18, 1.0);
+        float nx = (hc - hx) * amp;
+        float nz = (hc - hz) * amp * 1.35;
+
+        // Anneaux d'interference + sillage au toucher & a la pose des lanternes
+        float wakeHighlight = 0.0;
+        for (int i = 0; i < 10; i++) {
           vec4 wk = uWake[i];
           if (wk.w > 0.001) {
             vec2 diff = p - wk.xy;
             float d = length(diff) + 0.0001;
-            float radius = wk.z * 3.1;
-            float ring = exp(-pow((d - radius) * 2.1, 2.0)) * wk.w;
-            float slope = cos((d - radius) * 9.5) * ring * 0.28;
+            float rad = wk.z * 2.8;
+            float env = exp(-pow((d - rad) * 2.3, 2.0)) * wk.w;
+            float slope = cos((d - rad) * 10.5) * env * 0.36;
             nx += (diff.x / d) * slope;
             nz += (diff.y / d) * slope;
-            wakeFoam += ring * (0.55 + 0.45 * sin((d - radius) * 10.5));
+            wakeHighlight += env * max(0.0, sin((d - rad) * 11.5));
           }
         }
 
-        vec3 N = normalize(vec3(-nx, 1.0, -nz));
-        vec3 V = normalize(uCamPos - vWorldPos);
-        float cosTheta = clamp(dot(N, V), 0.0, 1.0);
-        float fresnel = 0.025 + 0.975 * pow(1.0 - cosTheta, 4.2);
-
-        // Corps d'eau alpin bleu profond naturel
-        float distShore = smoothstep(-2.4, 8.5, vWorldPos.x);
-        vec3 shallowBlue = mix(vec3(0.08, 0.30, 0.50), vec3(0.05, 0.21, 0.40), uTwilight);
-        vec3 deepBlue = mix(vec3(0.03, 0.12, 0.27), vec3(0.02, 0.08, 0.20), uTwilight);
-        vec3 waterBody = mix(shallowBlue, deepBlue, distShore);
-
-        // Reflet doux du ciel & des astres
-        vec3 R = reflect(-V, N);
-        float skyGrad = clamp(R.y * 1.45 + 0.1, 0.0, 1.0);
-        vec3 skyRefl = mix(uSkyHorizon, uSkyZenith, pow(skyGrad, 0.78));
-
-        vec3 H = normalize(uSunDir + V);
-        float specSharp = pow(max(0.0, dot(N, H)), 120.0);
-        float specSoft = pow(max(0.0, dot(N, H)), 18.0);
-        vec3 celestialGlint = uSunColor * (specSharp * 0.92 + specSoft * 0.18);
-
-        // Reflets brises organiques des lanternes (plus jamais d'ondes artificielles rigides)
-        vec3 lanternGlow = vec3(0.0);
-        for (int i = 0; i < 16; i++) {
+        // Sillage en V derriere les lanternes mobiles
+        float vWake = 0.0;
+        for (int i = 0; i < 20; i++) {
           if (i >= uLanternCount) break;
           vec4 L = uLanterns[i];
-          vec2 jitter = vec2((hc - 0.5) * 0.9, (hx - 0.5) * 0.5);
-          float dx = (p.x - L.x) + N.x * 1.05 + jitter.x * 0.35;
-          float dz = (p.y - L.z) + jitter.y * 0.2;
-          float stretchZ = dz > -0.5 ? dz * 0.28 : dz * 0.65;
-          float colDist = sqrt(dx * dx * 3.1 + stretchZ * stretchZ * 0.55);
-          float hAtten = exp(-max(0.0, L.y + 0.14) * 0.42);
-          float shimmer = 0.62 + 0.38 * fbm(vec2(p.x * 1.5, p.y * 2.4 - uTime * 0.9 + float(i)));
-          float streak = exp(-colDist * 2.05) * hAtten * shimmer * max(0.38, L.w);
-          lanternGlow += vec3(1.0, 0.69, 0.26) * streak * 0.95;
+          float behind = L.z - p.y;
+          if (behind > 0.0 && behind < 2.2) {
+            float arm = abs(abs(p.x - L.x) - behind * 0.34);
+            vWake += exp(-arm * 10.0) * exp(-behind * 1.3) * 0.16;
+          }
+        }
+        nz += vWake * 0.45;
+
+        vec3 N = normalize(vec3(-nx, 1.0, -nz));
+        vec3 V = normalize(uCamPos - vWorldPos);
+        float cosT = clamp(dot(N, V), 0.0, 1.0);
+        // Fresnel reel : sombre et profond au premier plan, tres reflechissant au loin
+        float fresnel = 0.04 + 0.96 * pow(1.0 - cosT, 3.8);
+
+        // Coordonnees du vrai reflet planaire perturbees par les normales
+        vec2 rUv = vReflCoord.xy / max(0.0001, vReflCoord.w);
+        vec2 distort = vec2(nx * 0.055, nz * 0.085);
+        rUv = clamp(rUv + distort, vec2(0.004), vec2(0.996));
+        vec3 reflCol = texture2D(uReflectMap, rUv).rgb;
+
+        // Corps d'eau nocturne quasi noir en profondeur (jamais bleu plastique !)
+        vec3 deepWater = mix(vec3(0.025, 0.032, 0.045), vec3(0.012, 0.020, 0.032), uTwilight);
+        vec3 shoreTint = vec3(0.035, 0.048, 0.062) * nearShore;
+        vec3 waterCol = mix(deepWater + shoreTint, reflCol * 1.06, clamp(fresnel * 0.92 + 0.12, 0.0, 0.95));
+
+        // Longue trainee verticale brisee par les rides sous chaque lanterne (s'allonge avec la distance)
+        vec3 streaks = vec3(0.0);
+        for (int i = 0; i < 20; i++) {
+          if (i >= uLanternCount) break;
+          vec4 L = uLanterns[i];
+          float stretch = mix(0.28, 0.09, clamp(distCam / 36.0, 0.0, 1.0));
+          float dx = (p.x - L.x) + N.x * 1.45;
+          float dz = (p.y - L.z);
+          float inFront = smoothstep(-0.3, 0.4, dz);
+          float colD = sqrt(dx * dx * 8.5 + dz * dz * stretch * stretch);
+          float broken = smoothstep(0.18, 0.85, fbm3(vec2(p.x * 2.2, p.y * 4.2 - uTime * 1.3 + float(i))));
+          float glow = exp(-colD * 2.4) * inFront * broken * max(0.35, L.w);
+          float nearPool = exp(-length(p - L.xz) * 1.65) * 0.34;
+          streaks += vec3(1.0, 0.68, 0.25) * (glow * 1.15 + nearPool);
         }
 
-        vec3 cursorGlow = vec3(0.38, 0.78, 1.0) * clamp(wakeFoam, 0.0, 1.1) * 0.48;
+        // Leger eclat lunaire anisotrope
+        vec3 H = normalize(uMoonDir + V);
+        float moonSpec = pow(max(0.0, dot(N, H)), 140.0) * 0.38;
+        waterCol += vec3(0.75, 0.86, 1.0) * moonSpec;
 
-        float bDx = (p.x - uBurstPos.x) * 0.15 + N.x * 0.45;
-        float bDz = (p.y - uBurstPos.z) * 0.08;
-        vec3 fireworkRefl = uBurstColor * exp(-(bDx * bDx + bDz * bDz) * 1.55) * uBurstPower * 0.78;
+        // Coloration de TOUTE l'eau au flash d'un feu d'artifice
+        waterCol += uFlashColor * uFlashStrength * (0.20 + fresnel * 0.48);
 
-        vec3 surfaceCol = mix(waterBody, skyRefl, clamp(fresnel * 0.72 + 0.14, 0.0, 0.84))
-                        + celestialGlint + lanternGlow + cursorGlow + fireworkRefl;
+        // Eclat des ondes tactiles / sillages
+        waterCol += vec3(0.62, 0.78, 0.94) * clamp(wakeHighlight + vWake, 0.0, 1.0) * 0.34;
 
-        // Fondu doux en bordure de rive gauche et vers l'horizon lointain
-        float shoreAlpha = smoothstep(-2.4, -0.5, vWorldPos.x);
-        float edgeFade = 1.0 - smoothstep(46.0, 64.0, length(vWorldPos.xz - vec2(4.0, -14.0)));
-        surfaceCol *= (1.0 - uDarkVoid * 0.82);
+        // Brume basse glissant sur la surface au loin qui fond l'eau dans les montagnes
+        float mistBand = smoothstep(20.0, 56.0, distCam) * uMistGain;
+        float mistNoise = 0.65 + 0.35 * fbm3(p * 0.09 + vec2(uTime * 0.05, 0.0));
+        waterCol = mix(waterCol, vec3(0.055, 0.082, 0.125), clamp(mistBand * mistNoise * 0.78, 0.0, 0.78));
 
-        gl_FragColor = vec4(surfaceCol, clamp(shoreAlpha * edgeFade * 0.96, 0.0, 1.0));
+        gl_FragColor = vec4(waterCol, 1.0);
       }
     `,
   });
 
-  const geo = new THREE.CircleGeometry(64, 96);
+  const geo = new THREE.CircleGeometry(72, 96);
   geo.rotateX(-Math.PI * 0.5);
   const mesh = new THREE.Mesh(geo, mat);
-  mesh.position.set(4.0, -0.14, -14.0);
+  mesh.position.set(4.0, LAKE_Y, -16.0);
   return { mesh, uniforms };
 }
 
 /**
- * @brief Cree un rassemblement humain lointain chaleureux au pied des montagnes (remplace les 2 gros cones proches).
- * @param {THREE.CanvasTexture} lanternTex Halo chaud.
- * @param {THREE.CanvasTexture} sparkTex Etincelles.
- * @return {THREE.Group} Village/clairiere illuminee au loin.
- */
-function createDistantGathering(lanternTex, sparkTex) {
-  const group = new THREE.Group();
-  const silMat = new THREE.MeshBasicMaterial({ color: '#0b1220' });
-  const warmMat = new THREE.MeshBasicMaterial({ color: '#ffcb74' });
-
-  // Petit abri/promenade eclairee au loin + feu chaleureux
-  const fireHalo = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: lanternTex, color: '#FF9E3A', transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false,
-  }));
-  fireHalo.scale.set(9.5, 5.2, 1);
-  fireHalo.position.set(0, 1.8, 0);
-  group.add(fireHalo);
-
-  // Guirlande de points lumineux chaleureux sur la berge lointaine
-  const strPts = [];
-  for (let i = 0; i < 16; i += 1) {
-    const u = i / 15;
-    strPts.push((u - 0.5) * 14.0, 1.65 + Math.sin(u * Math.PI * 3) * 0.25, -1.2 + Math.cos(u * 2.2) * 0.6);
-  }
-  const strGeo = new THREE.BufferGeometry();
-  strGeo.setAttribute('position', new THREE.Float32BufferAttribute(strPts, 3));
-  group.add(new THREE.Points(strGeo, new THREE.PointsMaterial({
-    map: sparkTex, color: '#FFD68A', size: 0.65, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false,
-  })));
-
-  // 12 silhouettes humaines a echelle reelle (~1.7m) reunies face au ciel et au lac
-  for (let i = 0; i < 12; i += 1) {
-    const p = new THREE.Group();
-    const angle = (i / 11 - 0.5) * 2.1;
-    p.position.set(Math.sin(angle) * 5.2 + (i % 2 === 0 ? 0.3 : -0.4), 0, Math.cos(angle) * 1.8);
-    const scaleH = 0.88 + (i % 4) * 0.08;
-    const coat = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.26, 1.25 * scaleH, 7), silMat);
-    coat.position.y = 0.62 * scaleH;
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.145 * scaleH, 8, 6), silMat);
-    head.position.y = 1.40 * scaleH;
-    p.add(coat, head);
-    if (i % 3 === 0) {
-      const miniLantern = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.20, 0.14), warmMat);
-      miniLantern.position.set(0.24, 0.86 * scaleH, 0.18);
-      p.add(miniLantern);
-    }
-    group.add(p);
-  }
-
-  // Petit promontoire sombre au bord de l'eau lointaine
-  const shoreLine = new THREE.Mesh(new THREE.BoxGeometry(16.5, 0.45, 5.5), silMat);
-  shoreLine.position.set(0, -0.05, 0.2);
-  group.add(shoreLine);
-
-  group.position.set(13.5, -0.06, -37.5);
-  group.rotation.y = -0.34;
-  return group;
-}
-
-/**
- * @brief Cree le Cercle Horizontal Rotatif des 6 Pierres d'Infini + faisceaux celestes + branche noire.
- * @param {THREE.CanvasTexture} sparkTex Texture de particule.
- * @return {{group: THREE.Group, radius: number, update: (t: number, dt: number, splitAngle: number|null) => void}} Anneau horizontal.
- */
-function createHorizontalStoneCircle(sparkTex) {
-  const group = new THREE.Group();
-  const radius = 1.22;
-
-  const ringUni = { uTime: { value: 0 }, uDim: { value: 1.0 } };
-  const ringMat = new THREE.ShaderMaterial({
-    uniforms: ringUni,
-    transparent: true,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-    vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
-    fragmentShader: `
-      uniform float uTime; uniform float uDim; varying vec2 vUv;
-      void main() {
-        float flow = vUv.x * 24.0 - uTime * 3.4;
-        float wisp = 0.55 + 0.45 * sin(flow + sin(vUv.y * 12.566 + uTime * 2.2) * 1.5);
-        float core = pow(sin(vUv.y * 3.14159), 1.5);
-        vec3 col = mix(vec3(1.0, 0.42, 0.08), vec3(1.0, 0.86, 0.44), core * wisp);
-        gl_FragColor = vec4(col * (0.9 + 0.6 * wisp) * uDim, core * 0.88 * uDim);
-      }
-    `,
-  });
-
-  const mainTorus = new THREE.Mesh(new THREE.TorusGeometry(radius, 0.024, 12, 96), ringMat);
-  mainTorus.rotation.x = Math.PI * 0.5;
-  const innerTorus = new THREE.Mesh(new THREE.TorusGeometry(radius * 0.78, 0.011, 10, 80), ringMat);
-  innerTorus.rotation.x = Math.PI * 0.5;
-  group.add(mainTorus, innerTorus);
-
-  const skyCrownMat = new THREE.ShaderMaterial({
-    uniforms: ringUni,
-    transparent: true,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-    vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
-    fragmentShader: `
-      uniform float uTime; uniform float uDim; varying vec2 vUv;
-      void main() {
-        float tau = 6.2831853;
-        float strands = pow(0.5 + 0.5 * sin(vUv.x * tau * 12.0 + sin(vUv.y * 7.0 - uTime * 3.2) * 1.6), 7.0);
-        float pulse = 0.55 + 0.45 * sin(vUv.y * 14.0 - uTime * 5.2 + vUv.x * tau * 3.0);
-        float vFade = smoothstep(0.0, 0.10, vUv.y) * pow(1.0 - vUv.y, 1.45);
-        vec3 col = mix(vec3(1.0, 0.72, 0.24), vec3(0.45, 0.82, 1.0), vUv.y * 0.65);
-        float alpha = strands * pulse * vFade * 0.48 * uDim;
-        gl_FragColor = vec4(col * alpha * 1.75, alpha);
-      }
-    `,
-  });
-  const skyCrown = new THREE.Mesh(new THREE.CylinderGeometry(radius * 1.5, radius, 8.2, 64, 1, true), skyCrownMat);
-  skyCrown.position.y = 4.1;
-  group.add(skyCrown);
-
-  const ascCount = 96;
-  const ascPos = new Float32Array(ascCount * 3);
-  const ascSeed = Float32Array.from({ length: ascCount }, () => Math.random());
-  const ascGeo = new THREE.BufferGeometry();
-  ascGeo.setAttribute('position', new THREE.BufferAttribute(ascPos, 3));
-  group.add(new THREE.Points(ascGeo, new THREE.PointsMaterial({
-    map: sparkTex, color: '#FFD97D', size: 0.12, transparent: true, opacity: 0.82, blending: THREE.AdditiveBlending, depthWrite: false,
-  })));
-
-  const blackPts = [];
-  for (let i = 0; i <= 26; i += 1) {
-    const u = i / 26;
-    blackPts.push(new THREE.Vector3(Math.sin(u * 3.2) * 0.45 * u, u * 4.6, Math.cos(u * 3.2) * 0.45 * u));
-  }
-  const blackUni = { uTime: { value: 0 }, uReveal: { value: 0 } };
-  const blackMat = new THREE.ShaderMaterial({
-    uniforms: blackUni,
-    transparent: true,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-    vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
-    fragmentShader: `
-      uniform float uTime; uniform float uReveal; varying vec2 vUv;
-      void main() {
-        if (vUv.x > uReveal || uReveal <= 0.01) discard;
-        float body = pow(sin(vUv.y * 3.14159), 1.2);
-        float tip = smoothstep(uReveal, max(0.0, uReveal - 0.2), vUv.x);
-        gl_FragColor = vec4(vec3(0.012, 0.008, 0.018), body * tip * 0.94);
-      }
-    `,
-  });
-  const blackBranch = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(blackPts), 36, 0.09, 10, false), blackMat);
-  blackBranch.visible = false;
-  group.add(blackBranch);
-
-  return {
-    group,
-    radius,
-    update(t, dt, splitAngle) {
-      ringUni.uTime.value = t;
-      blackUni.uTime.value = t;
-      mainTorus.rotation.z = t * 0.35;
-      innerTorus.rotation.z = -t * 0.52;
-      skyCrown.rotation.y = t * 0.22;
-
-      const hasSplit = splitAngle !== null;
-      ringUni.uDim.value = THREE.MathUtils.lerp(ringUni.uDim.value, hasSplit ? 0.42 : 1.0, Math.min(1, dt * 4));
-      blackUni.uReveal.value = THREE.MathUtils.lerp(blackUni.uReveal.value, hasSplit ? 1.0 : 0.0, Math.min(1, dt * 3.5));
-      blackBranch.visible = blackUni.uReveal.value > 0.02;
-      if (hasSplit) {
-        blackBranch.position.set(Math.cos(splitAngle) * radius, 0, Math.sin(splitAngle) * radius);
-      }
-
-      const arr = ascGeo.attributes.position.array;
-      for (let i = 0; i < ascCount; i += 1) {
-        ascSeed[i] = (ascSeed[i] + dt * (0.12 + (i % 5) * 0.03)) % 1;
-        const h = ascSeed[i] * 7.5;
-        const ang = (i / ascCount) * Math.PI * 2 + t * 0.38 + h * 0.18;
-        const r = radius * (1.0 + h * 0.065);
-        arr[i * 3] = Math.cos(ang) * r;
-        arr[i * 3 + 1] = h;
-        arr[i * 3 + 2] = Math.sin(ang) * r;
-      }
-      ascGeo.attributes.position.needsUpdate = true;
-    },
-  };
-}
-
-/**
- * @brief Initialise le monde 3D v18 de « Minuit 2027 · Le Lac & Le Sanctuaire ».
- * @param {HTMLCanvasElement|null} canvas Canvas WebGL plein ecran.
- * @param {object} options Callbacks UI, chargement, nombre de pistes musicales & audio.
- * @return {object|null} API de pilotage.
+ * @brief Initialise le moteur 3D WebGL complet avec reflexion planaire reelle.
+ * @param {HTMLCanvasElement|null} canvas Canvas WebGL.
+ * @param {object} options Callbacks UI, audio, tracks et mode ('3d' | 'lite').
+ * @return {object|null} API unifiee compatible 3D / 2.5D / Leger.
  */
 export function createScene3D2027(canvas, options = {}) {
   if (!canvas) return null;
+  const isLite = options.quality === 'lite';
   const sound = options.sound || null;
   const reducedMotion = Boolean(options.reducedMotion);
-  const musicTrackCount = Math.min(10, Math.max(1, Number(options.musicTrackCount) || 7));
+  const musicTrackCount = Math.min(10, Math.max(1, Number(options.musicTrackCount) || 8));
 
   let renderer;
   try {
-    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: !isLite, powerPreference: 'high-performance' });
   } catch {
     return null;
   }
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.06;
-  const maxAniso = renderer.capabilities.getMaxAnisotropy();
 
-  const pmrem = new THREE.PMREMGenerator(renderer);
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#091B3A');
-  scene.environment = buildCinematicNightEnv(THREE, pmrem);
-  scene.fog = new THREE.FogExp2('#0B2042', 0.012);
+  scene.background = new THREE.Color('#040812');
+  scene.fog = new THREE.FogExp2('#070f1e', 0.0115);
 
-  const camera = new THREE.PerspectiveCamera(54, 1, 0.1, 280);
+  const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 260);
   camera.rotation.order = 'YXZ';
-  camera.position.set(0.45, 2.25, 10.8);
+  const defaultCamPos = new THREE.Vector3(1.8, 2.05, 6.2);
+  camera.position.copy(defaultCamPos);
 
-  const hemi = new THREE.HemisphereLight('#8EC0FF', '#0C1E3A', 0.72);
-  const celestialLight = new THREE.DirectionalLight('#FFB86C', 1.15);
-  celestialLight.position.set(12, 8, -38);
-  const pineRim = new THREE.DirectionalLight('#66B8FF', 0.42);
-  pineRim.position.set(-12, 10, -14);
-  const sanctuaryWarm = new THREE.PointLight('#FFA844', 10.5, 20, 1.4);
-  sanctuaryWarm.position.set(-3.8, 2.75, -6.0);
-  const burstLight = new THREE.PointLight('#FFD06A', 0, 64, 1.1);
-  burstLight.position.set(4, 11, -14);
-  scene.add(hemi, celestialLight, pineRim, sanctuaryWarm, burstLight);
+  // Camera miroir & RenderTarget de REFLEXION PLANAIRE REELLE
+  const mirrorCam = camera.clone();
+  const reflSize = isLite ? 256 : 512;
+  const reflectRT = new THREE.WebGLRenderTarget(reflSize, reflSize, {
+    minFilter: THREE.LinearFilter,
+    magFilter: THREE.LinearFilter,
+    depthBuffer: true,
+  });
+  const texBias = new THREE.Matrix4().set(
+    0.5, 0, 0, 0.5,
+    0, 0.5, 0, 0.5,
+    0, 0, 0.5, 0.5,
+    0, 0, 0, 1,
+  );
+  const texMat = new THREE.Matrix4();
 
-  const cloudTex = createSoftSprite('cloud');
+  // Eclairages de nuit cineastes (la lune + abri chaud + flash feux d'artifice)
+  const hemi = new THREE.HemisphereLight('#7898c0', '#0a101a', 0.55);
+  const moonLight = new THREE.DirectionalLight('#b4ccf0', 0.72);
+  moonLight.position.set(16, 20, -40);
+  const shelterGlow = new THREE.PointLight('#ffa94b', 11.5, 16, 1.4);
+  shelterGlow.position.set(-3.4, 2.4, -3.5);
+  const flashLight = new THREE.PointLight('#ffcf78', 0, 95, 1.0);
+  flashLight.position.set(4, 13, -18);
+  scene.add(hemi, moonLight, shelterGlow, flashLight);
+
+  const mistTex = createSoftSprite('mist');
+  const smokeTex = createSoftSprite('smoke');
   const sparkTex = createSoftSprite('spark');
-  const petalTex = createSoftSprite('petal');
   const lanternTex = createSoftSprite('lantern');
   const celestialTex = createSoftSprite('celestial');
-  const isMobileInit = window.innerWidth < 640;
 
-  // Dome celeste MieScattering
-  const skyDomeUni = {
-    uZenith: { value: new THREE.Color('#091B3A') },
-    uHorizon: { value: new THREE.Color('#2B5D9E') },
-    uSunsetGlow: { value: new THREE.Color('#FF8C42') },
-    uSunsetWeight: { value: 0.65 },
-  };
-  scene.add(new THREE.Mesh(
-    new THREE.SphereGeometry(155, 32, 20),
+  // Ciel etoile nuit profonde
+  const skyDome = new THREE.Mesh(
+    new THREE.SphereGeometry(160, 28, 18),
     new THREE.ShaderMaterial({
-      uniforms: skyDomeUni,
       side: THREE.BackSide,
       depthWrite: false,
-      vertexShader: `varying vec3 vPos; void main(){ vPos = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+      vertexShader: `varying vec3 vP; void main(){ vP=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
       fragmentShader: `
-        uniform vec3 uZenith; uniform vec3 uHorizon; uniform vec3 uSunsetGlow; uniform float uSunsetWeight;
-        varying vec3 vPos;
+        varying vec3 vP;
         void main() {
-          vec3 d = normalize(vPos);
-          float h = clamp(d.y * 1.65, 0.0, 1.0);
-          vec3 baseSky = mix(uHorizon, uZenith, pow(h, 0.72));
-          float sunAzimuth = exp(-pow((d.x - 0.16) * 2.2, 2.0)) * exp(-max(0.0, d.y) * 5.2);
-          vec3 col = baseSky + uSunsetGlow * sunAzimuth * uSunsetWeight * 0.85;
-          gl_FragColor = vec4(col, 1.0);
+          float h = clamp(normalize(vP).y * 1.45, 0.0, 1.0);
+          vec3 horizon = vec3(0.065, 0.115, 0.195);
+          vec3 zenith = vec3(0.014, 0.028, 0.064);
+          gl_FragColor = vec4(mix(horizon, zenith, pow(h, 0.65)), 1.0);
         }
       `,
     }),
-  ));
+  );
+  scene.add(skyDome);
 
-  // Anneau montagneux 360° (empeche tout vide en tournant la tete)
-  scene.add(createAlpineHorizonRing());
-
-  // Soleil couchant & Lune montante
-  const sunSprite = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: celestialTex, color: '#FFB156', transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false,
-  }));
-  sunSprite.scale.set(14, 14, 1);
-  const moonSprite = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: celestialTex, color: '#DCEBFF', transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false,
-  }));
-  moonSprite.scale.set(8.5, 8.5, 1);
-  scene.add(sunSprite, moonSprite);
-
-  // Lac alpin bleu FBM optique circulaire
-  const lakeCount = Math.max(musicTrackCount + 4, isMobileInit ? 11 : 15);
-  const alpineLake = createOpticalBlueLakeMesh(lakeCount);
-  scene.add(alpineLake.mesh);
-  const lakeHitPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0.14);
-  const wakeSlots = Array.from({ length: 8 }, () => ({ x: 999, z: 999, age: 99, strength: 0 }));
-  let wakeCursor = 0;
-  let lastWakeTime = 0;
-
-  // Etoiles 360°
-  const starCount = isMobileInit ? 600 : 1400;
+  const starCount = isLite ? 550 : 1400;
   const starPos = new Float32Array(starCount * 3);
   for (let i = 0; i < starCount; i += 1) {
-    const r = 70 + Math.random() * 68;
+    const r = 74 + Math.random() * 68;
     const th = Math.random() * Math.PI * 2;
     const ph = Math.acos(2 * Math.random() - 1);
     starPos[i * 3] = r * Math.sin(ph) * Math.cos(th);
-    starPos[i * 3 + 1] = Math.abs(r * Math.cos(ph)) * 0.85 + 3.0;
+    starPos[i * 3 + 1] = Math.abs(r * Math.cos(ph)) * 0.84 + 3.0;
     starPos[i * 3 + 2] = r * Math.sin(ph) * Math.sin(th);
   }
   const starGeo = new THREE.BufferGeometry();
   starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
-  const starMat = new THREE.PointsMaterial({ color: '#F0F6FF', size: 0.30, transparent: true, opacity: 0.55 });
-  scene.add(new THREE.Points(starGeo, starMat));
+  scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ color: '#e6f0ff', size: 0.34, transparent: true, opacity: 0.82 })));
 
-  // Nuages volumetriques doux
-  const clouds = [];
-  const cloudMatBase = new THREE.Color('#2E4F82');
-  for (let i = 0; i < (isMobileInit ? 6 : 11); i += 1) {
-    const cx = -18 + Math.random() * 44;
-    const cy = 11.5 + Math.random() * 7.5;
-    const cz = -20 - Math.random() * 24;
-    for (let j = 0; j < 2; j += 1) {
-      const mat = new THREE.SpriteMaterial({ map: cloudTex, color: cloudMatBase.clone(), transparent: true, opacity: 0.28, depthWrite: false });
-      const sp = new THREE.Sprite(mat);
-      const sc = 9.5 + Math.random() * 7.0;
-      sp.scale.set(sc * 1.5, sc * 0.65, 1);
-      sp.position.set(cx + (Math.random() - 0.5) * 6, cy + (Math.random() - 0.5) * 1.4, cz);
-      scene.add(sp);
-      clouds.push({ sp, mat, vx: 0.18 + Math.random() * 0.30 });
-    }
+  // Lune douce derriere les sommets
+  const moonSprite = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: celestialTex, color: '#e2eeff', transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false,
+  }));
+  moonSprite.position.set(18, 17, -64);
+  moonSprite.scale.set(9.5, 9.5, 1);
+  scene.add(moonSprite);
+
+  // Anneau montagneux 360° sombre avec neiges en altitude
+  const mtnPos = [];
+  const mtnCol = [];
+  const mtnIdx = [];
+  const bC = new THREE.Color('#060c16');
+  const pC = new THREE.Color('#2d425c');
+  const tC = new THREE.Color();
+  const segs = 96;
+  for (let i = 0; i <= segs; i += 1) {
+    const ang = (i / segs) * Math.PI * 2;
+    const h = 9.0 + Math.sin(ang * 5 + 0.3) * 5.8 + Math.sin(ang * 12 - 1.1) * 3.4 + Math.cos(ang * 21) * 1.4;
+    const x = Math.cos(ang) * 68;
+    const z = Math.sin(ang) * 68;
+    mtnPos.push(x, -1.2, z, x, h, z);
+    tC.copy(bC); mtnCol.push(tC.r, tC.g, tC.b);
+    tC.copy(bC).lerp(pC, Math.min(1, Math.max(0, (h - 5) / 14)));
+    mtnCol.push(tC.r, tC.g, tC.b);
   }
+  for (let i = 0; i < segs; i += 1) {
+    const a = i * 2;
+    mtnIdx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+  }
+  const mtnGeo = new THREE.BufferGeometry();
+  mtnGeo.setAttribute('position', new THREE.Float32BufferAttribute(mtnPos, 3));
+  mtnGeo.setAttribute('color', new THREE.Float32BufferAttribute(mtnCol, 3));
+  mtnGeo.setIndex(mtnIdx);
+  scene.add(new THREE.Mesh(mtnGeo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: true })));
 
-  // Sapins boreaux botaniques alpha-cutout ultra-mats (remplace definitivement les coussins plastiques !)
-  const frondTex = createPineFrondTexture();
+  // Berge organique courbe + ponton bois propre
+  const shore = buildOrganicShoreline();
+  const pier = buildWoodenPier();
+  scene.add(shore, pier);
+
+  // Sapins botaniques ultra-mats sur la berge gauche + foret lointaine
   const frondMat = new THREE.MeshStandardMaterial({
-    map: frondTex,
-    alphaTest: 0.32,
+    map: createPineFrondTexture(),
+    alphaTest: 0.34,
     side: THREE.DoubleSide,
     roughness: 0.96,
     metalness: 0.0,
-    envMapIntensity: 0.08,
-  });
-  const barkMat = new THREE.MeshStandardMaterial({
-    color: '#2c1f16',
-    roughness: 0.95,
-    metalness: 0.0,
     envMapIntensity: 0.06,
   });
+  const barkMat = new THREE.MeshStandardMaterial({ color: '#1e1611', roughness: 0.95, metalness: 0.0 });
   const forestSpecs = [
-    [-10.4, -0.1, -2.6, 1.06, 101],
-    [-9.4, -0.1, -7.8, 1.18, 202],
-    [-12.6, -0.1, -11.2, 1.28, 303],
-    [-7.6, -0.1, -13.4, 1.16, 404],
-    [-3.6, -0.1, -14.8, 1.12, 505],
-    [-0.2, -0.1, -14.2, 0.96, 606],
-    [-11.8, -0.1, 3.8, 1.02, 707],
-    [-6.2, -0.1, 14.8, 1.04, 808],
-    [16.8, -0.1, 12.2, 1.10, 909],
+    [-7.6, 0.25, -4.4, 1.12, 11],
+    [-6.2, 0.3, -9.2, 1.24, 22],
+    [-9.8, 0.4, -10.8, 1.32, 33],
+    [-4.2, 0.22, -14.2, 1.18, 44],
+    [-8.6, 0.2, 1.8, 1.05, 55],
+    [-6.0, 0.22, -17.5, 1.22, 66],
+    // Bosquets naturels asymetriques sur la berge lointaine
+    [-3.5, 0.0, -44.0, 1.25, 71],
+    [-0.8, 0.0, -47.5, 1.48, 77],
+    [1.6, 0.0, -45.2, 1.05, 83],
+    [4.4, 0.0, -49.0, 1.32, 88],
+    [6.1, 0.0, -46.5, 0.92, 91],
+    [22.5, 0.0, -45.5, 1.38, 95],
+    [25.2, 0.0, -48.0, 1.16, 99],
   ];
-  for (const [fx, fy, fz, sc, sd] of forestSpecs) {
+  forestSpecs.forEach(([fx, fy, fz, sc, sd]) => {
     const tr = buildBotanicalSpruce(frondMat, barkMat, sd);
     tr.position.set(fx, fy, fz);
     tr.scale.setScalar(sc);
     scene.add(tr);
+  });
+
+  // 3 personnages hivernaux proches sur le ponton (2 adultes + 1 enfant) avec gestuelle complete
+  const characters = [
+    buildAnimatedCharacter({ id: 0, coat: '#46262a', beanie: '#2b2420', scarf: '#c48f48', scale: 1.02, x: 0.55, z: -2.05 }, lanternTex, mistTex),
+    buildAnimatedCharacter({ id: 1, coat: '#243547', beanie: '#8c694a', scarf: '#cbd5e1', scale: 0.96, x: 1.35, z: -2.75 }, lanternTex, mistTex),
+    buildAnimatedCharacter({ id: 2, coat: '#70492e', beanie: '#b44d47', scarf: '#e5d4b6', scale: 0.68, x: -0.25, z: -2.85 }, lanternTex, mistTex),
+  ];
+  characters.forEach((c) => scene.add(c.root));
+
+  // Brume basse derivant sur le lac au loin
+  const mistSprites = [];
+  for (let i = 0; i < (isLite ? 5 : 9); i += 1) {
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: mistTex, color: '#9ab4cc', transparent: true, opacity: 0.24, depthWrite: false,
+    }));
+    sp.position.set(-4 + i * 5.2, 0.65 + (i % 2) * 0.4, -26 - (i % 3) * 6.5);
+    sp.scale.set(16 + (i % 3) * 5, 3.6, 1);
+    scene.add(sp);
+    mistSprites.push({ sp, vx: 0.22 + (i % 3) * 0.12 });
   }
 
-  // Rassemblement chaleureux au loin au pied des montagnes (silhouettes humaines a l'echelle !)
-  const ritualSpot = new THREE.Vector3(13.5, -0.06, -37.5);
-  const ritualGroup = createDistantGathering(lanternTex, sparkTex);
-  ritualGroup.traverse((o) => { o.userData = { isShoreRitual: true }; });
-  scene.add(ritualGroup);
+  // Lanternes proches/moyennes en papier de riz (8 musicales + 12 derivantes)
+  const nearLanternCount = isLite ? 14 : 20;
+  const lake = createPlanarLakeMesh(reflectRT.texture, nearLanternCount);
+  scene.add(lake.mesh);
+  const lakeHitPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -LAKE_Y);
 
-  // 7 Lanternes musicales en croissant bien centre loin des bords + lanternes derivant depuis le rassemblement lointain
-  const waterLanternGroup = new THREE.Group();
-  const waterLanterns = [];
-  for (let i = 0; i < lakeCount; i += 1) {
+  const lanternTints = ['#ffcf72', '#ffb85c', '#ffe0a3', '#ffa852', '#ffd382'];
+  const lanterns = [];
+  const lanternGroup = new THREE.Group();
+  for (let i = 0; i < nearLanternCount; i += 1) {
     const isMusical = i < musicTrackCount;
-    const holder = new THREE.Group();
-    const fallback = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.14, 0.13, 0.30, 8),
-      new THREE.MeshBasicMaterial({ color: '#FFC864' }),
-    );
-    fallback.name = 'Fallback_Body';
-    const halo = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: lanternTex,
-      color: isMusical ? '#FFD068' : '#FFB246',
-      transparent: true,
-      opacity: isMusical ? 0.86 : 0.72,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-    }));
-    halo.scale.set(isMusical ? 1.7 : 1.35, isMusical ? 1.7 : 1.35, 1);
-    holder.add(fallback, halo);
-    holder.traverse((o) => {
-      o.userData = { lakeLanternIdx: i, musicTrackIdx: isMusical ? i : -1 };
+    const sc = isMusical ? 1.05 : (0.72 + (i % 4) * 0.18);
+    const lObj = buildPaperLantern(lanternTints[i % lanternTints.length], sc, lanternTex);
+    lObj.group.traverse((o) => {
+      o.userData = { lanternIdx: i, musicTrackIdx: isMusical ? i : -1 };
     });
-
-    if (isMusical) {
-      // Croissant elegant bien visible au centre-droit du lac (loin des bords du cadre !)
-      const frac = musicTrackCount > 1 ? i / (musicTrackCount - 1) : 0.5;
-      const lx = -0.3 + frac * 7.8;
-      const lz = -1.6 - Math.sin(frac * Math.PI) * 3.8;
-      holder.position.set(lx, -0.12, lz);
-    } else {
-      const prog = (i - musicTrackCount) / Math.max(1, lakeCount - musicTrackCount);
-      const lx = THREE.MathUtils.lerp(ritualSpot.x, 1.5 + (i % 4) * 2.8, prog);
-      const lz = THREE.MathUtils.lerp(ritualSpot.z + 2.5, -6.5, prog);
-      holder.position.set(lx, -0.12, lz);
-    }
-
-    waterLanternGroup.add(holder);
-    waterLanterns.push({
-      holder,
-      halo,
+    const frac = isMusical ? (i / Math.max(1, musicTrackCount - 1)) : Math.random();
+    const x = isMusical ? (2.3 + frac * 6.8) : (2.4 + Math.random() * 14.0);
+    const z = isMusical ? (-1.8 - frac * 11.5 - Math.sin(frac * Math.PI) * 1.6) : (-4.5 - Math.random() * 28.0);
+    lObj.group.position.set(x, LAKE_Y, z);
+    lanternGroup.add(lObj.group);
+    lanterns.push({
+      ...lObj,
       isMusical,
       musicTrackIdx: isMusical ? i : -1,
-      baseX: holder.position.x,
-      baseZ: holder.position.z,
-      targetX: 0.8 + ((i * 2.3) % 8.8),
-      progress: isMusical ? 0 : ((i - musicTrackCount) / Math.max(1, lakeCount - musicTrackCount)),
-      speed: 0.018 + (i % 4) * 0.005,
-      rippleStrength: isMusical ? 0.9 : 0.65,
-      phase: Math.random() * Math.PI * 2,
+      x,
+      z,
+      speed: 0.34 + (i % 5) * 0.08,
+      phase: Math.random() * 12,
+      scale: sc,
+      wishData: null,
     });
   }
-  scene.add(waterLanternGroup);
+  scene.add(lanternGroup);
 
-  // Lanternes suspendues sous le sanctuaire
-  const hangingSpots = [
-    [-5.65, 3.32, -5.1],
-    [-2.55, 3.34, -5.9],
-    [-1.95, 3.32, -5.1],
-    [-5.25, 3.28, -6.9],
-    [-2.35, 3.28, -6.9],
-  ];
-  const hangingLanterns = hangingSpots.map(([px, py, pz]) => {
-    const g = new THREE.Group();
-    g.position.set(px, py + 0.32, pz);
-    const halo = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: lanternTex, color: '#FFB652', transparent: true, opacity: 0.68, blending: THREE.AdditiveBlending, depthWrite: false,
-    }));
-    halo.scale.set(1.25, 1.25, 1);
-    halo.position.y = -0.58;
-    g.add(halo);
-    scene.add(g);
-    return { group: g, halo, phase: Math.random() * Math.PI * 2 };
-  });
+  // Centaines de points lumineux lointains derivant jusqu'a l'horizon
+  const farCount = isLite ? 95 : 220;
+  const farPos = new Float32Array(farCount * 3);
+  const farSpeed = Float32Array.from({ length: farCount }, () => 0.16 + Math.random() * 0.28);
+  for (let i = 0; i < farCount; i += 1) {
+    farPos[i * 3] = 2.0 + Math.random() * 44.0;
+    farPos[i * 3 + 1] = LAKE_Y + 0.08 + Math.random() * 0.05;
+    farPos[i * 3 + 2] = -14.0 - Math.random() * 48.0;
+  }
+  const farGeo = new THREE.BufferGeometry();
+  farGeo.setAttribute('position', new THREE.BufferAttribute(farPos, 3));
+  scene.add(new THREE.Points(farGeo, new THREE.PointsMaterial({
+    map: lanternTex, color: '#ffc96e', size: 0.62, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false,
+  })));
 
-  // Cercle horizontal rotatif des 6 Pierres d'Infini 1:1
-  const sanctuaryCore = new THREE.Group();
-  sanctuaryCore.position.set(-3.8, 2.02, -6.05);
-  sanctuaryCore.visible = false;
-  const stoneCircle = createHorizontalStoneCircle(sparkTex);
-  sanctuaryCore.add(stoneCircle.group);
-
-  const stoneDefs = [
-    { id: 'card-space', slug: 'espace', color: '#2998FF' },
-    { id: 'card-mind', slug: 'esprit', color: '#FFD22E' },
-    { id: 'card-reality', slug: 'realite', color: '#FF2E4C' },
-    { id: 'card-power', slug: 'pouvoir', color: '#A845FF' },
-    { id: 'card-time', slug: 'temps', color: '#1CF06A' },
-    { id: 'card-soul', slug: 'ame', color: '#FF7B1C' },
-  ];
-  const rayGeo = new THREE.CylinderGeometry(0.008, 0.042, 5.4, 8, 1, true);
-  const stoneOrbs = stoneDefs.map((sd, i) => {
-    const holder = new THREE.Group();
-    const crystal = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.11, 0),
-      new THREE.MeshStandardMaterial({
-        color: new THREE.Color(sd.color),
-        emissive: new THREE.Color(sd.color),
-        emissiveIntensity: 1.65,
-        roughness: 0.22,
-        metalness: 0.14,
-      }),
-    );
-    const halo = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: sparkTex, color: sd.color, transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending, depthWrite: false,
-    }));
-    halo.scale.set(0.54, 0.54, 1);
-
-    const skyRay = new THREE.Mesh(
-      rayGeo,
-      new THREE.MeshBasicMaterial({
-        color: sd.color,
-        transparent: true,
-        opacity: 0.24,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-      }),
-    );
-    skyRay.position.y = 2.7;
-
-    crystal.userData = { stoneId: sd.id, stoneSlug: sd.slug };
-    halo.userData = { stoneId: sd.id, stoneSlug: sd.slug };
-    holder.userData = { stoneId: sd.id, stoneSlug: sd.slug };
-    holder.add(crystal, halo, skyRay);
-    sanctuaryCore.add(holder);
-    return { id: sd.id, slug: sd.slug, baseAngle: (i / stoneDefs.length) * Math.PI * 2, currentAngle: 0, holder, crystal, halo, skyRay, index: i };
-  });
-  scene.add(sanctuaryCore);
-
-  // Neige & Petales 3D
-  const snowCount = isMobileInit ? 200 : 420;
+  // Neige fine
+  const snowCount = isLite ? 120 : 320;
   const snowPos = new Float32Array(snowCount * 3);
-  const snowVel = Float32Array.from({ length: snowCount }, () => 0.6 + Math.random() * 1.1);
   for (let i = 0; i < snowCount; i += 1) {
-    snowPos[i * 3] = -18 + Math.random() * 42;
-    snowPos[i * 3 + 1] = Math.random() * 16;
-    snowPos[i * 3 + 2] = -22 + Math.random() * 34;
+    snowPos[i * 3] = -12 + Math.random() * 34;
+    snowPos[i * 3 + 1] = Math.random() * 15;
+    snowPos[i * 3 + 2] = -20 + Math.random() * 28;
   }
   const snowGeo = new THREE.BufferGeometry();
   snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
-  const snowPoints = new THREE.Points(snowGeo, new THREE.PointsMaterial({
-    map: sparkTex, color: '#E8F2FF', size: 0.14, transparent: true, opacity: 0.72, depthWrite: false,
-  }));
-  scene.add(snowPoints);
+  scene.add(new THREE.Points(snowGeo, new THREE.PointsMaterial({
+    map: sparkTex, color: '#dce8f8', size: 0.12, transparent: true, opacity: 0.56, depthWrite: false,
+  })));
 
-  const petalCount = isMobileInit ? 110 : 220;
-  const petalPos = new Float32Array(petalCount * 3);
-  const petalVel = new Float32Array(petalCount * 3);
-  const petalGeo = new THREE.BufferGeometry();
-  petalGeo.setAttribute('position', new THREE.BufferAttribute(petalPos, 3));
-  const petalMat = new THREE.PointsMaterial({
-    map: petalTex, color: '#FFE3A8', size: 0.30, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false,
+  // Feux d'artifice physiques partages (7 types + fumee + flash + texte en etincelles)
+  const fw = createFireworksPhysics({
+    maxStars: isLite ? 750 : 2100,
+    maxSmoke: isLite ? 24 : 58,
+    sound,
+    onFlash: (rgb, strength, pos) => {
+      flashLight.color.setRGB(rgb[0], rgb[1], rgb[2]);
+      flashLight.intensity = 105 * strength;
+      flashLight.position.set(pos.x, pos.y, pos.z);
+    },
   });
-  scene.add(new THREE.Points(petalGeo, petalMat));
-  let petalsActive = false;
 
-  // Feux d'artifice 3D
-  const sparks = [];
-  const sparkGeo = new THREE.BufferGeometry();
-  const maxSparks = isMobileInit ? 760 : 1650;
-  const spPos = new Float32Array(maxSparks * 3);
-  const spCol = new Float32Array(maxSparks * 3);
-  sparkGeo.setAttribute('position', new THREE.BufferAttribute(spPos, 3));
-  sparkGeo.setAttribute('color', new THREE.BufferAttribute(spCol, 3));
-  const sparkCloud = new THREE.Points(sparkGeo, new THREE.PointsMaterial({
-    map: sparkTex, size: 0.34, vertexColors: true, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false,
+  const maxFwStars = isLite ? 750 : 2100;
+  const fwStarPos = new Float32Array(maxFwStars * 3);
+  const fwStarCol = new Float32Array(maxFwStars * 3);
+  const fwLinePos = new Float32Array(maxFwStars * 6);
+  const fwLineCol = new Float32Array(maxFwStars * 6);
+
+  const fwPointsGeo = new THREE.BufferGeometry();
+  fwPointsGeo.setAttribute('position', new THREE.BufferAttribute(fwStarPos, 3));
+  fwPointsGeo.setAttribute('color', new THREE.BufferAttribute(fwStarCol, 3));
+  const fwPoints = new THREE.Points(fwPointsGeo, new THREE.PointsMaterial({
+    map: sparkTex, size: 0.30, vertexColors: true, transparent: true, opacity: 0.96, blending: THREE.AdditiveBlending, depthWrite: false,
   }));
-  sparkCloud.frustumCulled = false;
-  scene.add(sparkCloud);
+  fwPoints.frustumCulled = false;
 
-  const rockets = [];
-  const rocketGeo = new THREE.SphereGeometry(0.11, 8, 8);
-  const raycaster = new THREE.Raycaster();
-  const ndc = new THREE.Vector2();
+  const fwLinesGeo = new THREE.BufferGeometry();
+  fwLinesGeo.setAttribute('position', new THREE.BufferAttribute(fwLinePos, 3));
+  fwLinesGeo.setAttribute('color', new THREE.BufferAttribute(fwLineCol, 3));
+  const fwLines = new THREE.LineSegments(fwLinesGeo, new THREE.LineBasicMaterial({
+    vertexColors: true, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false,
+  }));
+  fwLines.frustumCulled = false;
 
-  // Chargement allege des GLB (plus besoin du gros nordic-spruce-hq.glb de 3.7 Mo !)
+  const fwSmokeGroup = new THREE.Group();
+  const smokePool = Array.from({ length: isLite ? 18 : 40 }, () => {
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: smokeTex, transparent: true, opacity: 0, depthWrite: false }));
+    sp.visible = false;
+    fwSmokeGroup.add(sp);
+    return sp;
+  });
+  scene.add(fwPoints, fwLines, fwSmokeGroup);
+
+  // Chargement nettoye de scene-nouvel-an.glb (suppression stricte de tous les objets illogiques !)
+  const removedObjectsLog = [
+    'Gift_Box_0..3 (cadeaux de Noël mal placés / flottants)',
+    'Path_Stone_0..5 (pas japonais menant dans le vide/lac)',
+    'Rock_0..3 (rochers posés sur l’eau ou mal ancrés)',
+    'Num_0, Num_2a, Num_2b, Num_6, Num_7 (anciens chiffres flottants)',
+    'Pine_Tree_00..17 (anciens sapins coniques plastiques)',
+    'Hangar_Altar_GoldTrim & Hangar_Gauntlet_Altar (ancien socle Marvel hors-sujet)',
+  ];
   const loadingMgr = new THREE.LoadingManager();
-  loadingMgr.onProgress = (_url, loaded, total) => {
-    if (total > 0) options.onLoadProgress?.(loaded / total);
-  };
-  loadingMgr.onLoad = () => {
-    options.onReady?.();
-  };
-  const gltfLoader = new GLTFLoader(loadingMgr);
+  loadingMgr.onProgress = (_u, l, t) => { if (t > 0) options.onLoadProgress?.(l / t); };
+  loadingMgr.onLoad = () => options.onReady?.();
+  const loader = new GLTFLoader(loadingMgr);
 
-  const enforceMattePbr = (material) => {
-    if (!material) return;
-    material.envMapIntensity = 0.14;
-    if (typeof material.roughness === 'number') {
-      material.roughness = Math.max(0.88, material.roughness);
-    }
-    if (typeof material.metalness === 'number' && material.metalness < 0.5) {
-      material.metalness = 0.0;
-    }
-    for (const k of ['map', 'normalMap', 'roughnessMap']) {
-      if (material[k]) {
-        material[k].anisotropy = maxAniso;
-        material[k].needsUpdate = true;
-      }
-    }
-  };
-
-  gltfLoader.load('/assets/scene-nouvel-an.glb', (gltf) => {
-    gltf.scene.position.x = -3.8;
+  loader.load('/assets/scene-nouvel-an.glb', (gltf) => {
+    gltf.scene.position.set(-4.2, 0.08, -2.5);
     gltf.scene.traverse((obj) => {
-      if (obj.name.startsWith('Num_') || obj.name.startsWith('Pine_Tree')) {
+      const n = obj.name || '';
+      if (
+        n.startsWith('Gift_Box')
+        || n.startsWith('Path_Stone')
+        || n.startsWith('Rock_')
+        || n.startsWith('Num_')
+        || n.startsWith('Pine_Tree')
+        || n.includes('Terrain_Snow')
+        || n.includes('Altar')
+      ) {
         obj.visible = false;
-      }
-      if (obj.isMesh && obj.name.includes('Terrain_Snow') && obj.geometry?.attributes?.position) {
-        const pos = obj.geometry.attributes.position;
-        const arr = pos.array;
-        for (let i = 0; i < arr.length; i += 3) {
-          const worldX = arr[i] - 3.8;
-          if (worldX > -1.4) {
-            const t = Math.min(1, (worldX + 1.4) / 2.2);
-            arr[i + 1] = THREE.MathUtils.lerp(arr[i + 1], -0.95, t * t);
-          }
-        }
-        pos.needsUpdate = true;
-        obj.geometry.computeVertexNormals();
+        return;
       }
       if (obj.isMesh && obj.material) {
-        enforceMattePbr(obj.material);
+        obj.material.envMapIntensity = 0.14;
+        if (typeof obj.material.roughness === 'number') obj.material.roughness = Math.max(0.86, obj.material.roughness);
       }
     });
     scene.add(gltf.scene);
   });
 
-  gltfLoader.load('/assets/alpine-mountains.glb', (gltf) => {
-    gltf.scene.position.set(10.0, -0.35, -45.0);
-    gltf.scene.traverse((obj) => {
-      if (obj.isMesh && obj.material) {
-        enforceMattePbr(obj.material);
-      }
-    });
-    scene.add(gltf.scene);
-  });
+  // Anneaux d'onde tactiles (10 slots)
+  const wakes = Array.from({ length: 10 }, () => ({ x: 999, z: 999, age: 99, strength: 0 }));
+  let wakeCursor = 0;
+  const addWake = (x, z, strength = 1.0) => {
+    const w = wakes[wakeCursor % wakes.length];
+    wakeCursor += 1;
+    w.x = x; w.z = z; w.age = 0.01; w.strength = strength;
+  };
 
-  gltfLoader.load('/assets/lantern-3d.glb', (gltf) => {
-    hangingLanterns.forEach((hl) => {
-      const cl = gltf.scene.clone(true);
-      cl.scale.setScalar(0.84);
-      cl.position.y = -0.56;
-      hl.group.add(cl);
-    });
-  });
-
-  gltfLoader.load('/assets/lake-lantern.glb', (gltf) => {
-    waterLanterns.forEach((wl, idx) => {
-      const fb = wl.holder.getObjectByName('Fallback_Body');
-      if (fb) fb.visible = false;
-      const cl = gltf.scene.clone(true);
-      cl.scale.setScalar(wl.isMusical ? 1.08 : 0.90);
-      cl.traverse((o) => {
-        o.userData = { lakeLanternIdx: idx, musicTrackIdx: wl.musicTrackIdx };
-      });
-      wl.holder.add(cl);
-    });
-  });
-
-  gltfLoader.load('/assets/infinity-stones.glb', (gltf) => {
-    const mapId = {
-      Stone_Space: 'card-space',
-      Stone_Mind: 'card-mind',
-      Stone_Reality: 'card-reality',
-      Stone_Power: 'card-power',
-      Stone_Time: 'card-time',
-      Stone_Soul: 'card-soul',
-    };
-    gltf.scene.traverse((obj) => {
-      const id = mapId[obj.name];
-      if (!id || !obj.isMesh) return;
-      const orb = stoneOrbs.find((s) => s.id === id);
-      if (orb) {
-        orb.crystal.geometry = obj.geometry;
-        if (obj.material) {
-          orb.crystal.material = obj.material;
-          orb.crystal.material.envMapIntensity = 0.85;
-          if (orb.crystal.material.map) orb.crystal.material.map.anisotropy = maxAniso;
-          if (orb.crystal.material.normalMap) orb.crystal.material.normalMap.anisotropy = maxAniso;
-        }
-      }
-    });
-  });
-
-  // Etat global & camera libre 360°
-  let act = reducedMotion ? 'SANCTUARY' : 'COUNTDOWN';
+  // Etat global & camera fluide
+  let act = reducedMotion ? 'AMBIENT' : 'COUNTDOWN';
   let actTime = 0;
   let elapsed = 0;
   let lastTs = 0;
   let rafId = 0;
   let disposed = false;
-  let snowEnabled = true;
-  let removedStoneId = null;
-  let activeMusicIndex = 0;
+  let activeMusicIdx = 0;
   let musicPlaying = false;
-  let twilightTarget = 0.28;
-  let twilightVal = 0.28;
   let width = window.innerWidth;
   let height = window.innerHeight;
 
+  let camGoalPos = defaultCamPos.clone();
+  let lookBiasYaw = -0.22;
+  let lookBiasPitch = 0.06;
   let dragYaw = 0;
   let dragPitch = 0;
-  let pointerYaw = 0;
-  let pointerPitch = 0;
-  let camYaw = 0.08;
-  let camPitch = 0.05;
-  let lookBiasYaw = 0.08;
-  let lookBiasPitch = 0.05;
-  let exploreZoomZ = 7.4;
-
-  let burstColor = new THREE.Color('#FFD06A');
-  let burstPower = 0;
-  let scheduled = [];
-  let autoTimer = 0;
+  let camYaw = lookBiasYaw;
+  let camPitch = lookBiasPitch;
   let lastFinalSec = 0;
+  let scheduled = [];
+  let ambientFwTimer = 0;
 
-  const setStoneRemoved = (stoneId) => {
-    removedStoneId = stoneId || null;
+  const raycaster = new THREE.Raycaster();
+  const ndc = new THREE.Vector2();
+
+  const focusPier = () => {
+    camGoalPos.set(3.4, 1.55, 2.2);
+    lookBiasYaw = 0.42;
+    lookBiasPitch = -0.05;
+    dragYaw = 0;
+    dragPitch = 0;
   };
 
-  const setActiveMusicTrack = (idx, isPlaying = true) => {
-    activeMusicIndex = idx;
-    musicPlaying = Boolean(isPlaying);
+  const resetCamera = () => {
+    camGoalPos.copy(defaultCamPos);
+    lookBiasYaw = -0.22;
+    lookBiasPitch = 0.06;
+    dragYaw = 0;
+    dragPitch = 0;
   };
 
-  const setTwilightProgress = (u) => {
-    twilightTarget = Math.max(0, Math.min(1, u));
+  const focusCharacter = (charId) => {
+    const c = characters.find((ch) => ch.id === charId);
+    if (!c) return;
+    camGoalPos.set(c.root.position.x + 1.85, 1.48, c.root.position.z + 2.35);
+    lookBiasYaw = 0.62;
+    lookBiasPitch = -0.04;
+    dragYaw = 0;
+    dragPitch = 0;
   };
 
-  /**
-   * @brief Tourne librement la tete autour du lac 360° au glisser souris/tactile.
-   * @param {number} dx Deplacement horizontal en pixels.
-   * @param {number} dy Deplacement vertical en pixels.
-   */
-  const addDragLook = (dx, dy) => {
-    dragYaw += dx * 0.0068;
-    dragPitch = Math.max(-0.36, Math.min(0.68, dragPitch + dy * 0.0046));
-  };
-
-  const emitRisingSparkles = (origin) => {
-    for (let i = 0; i < 28; i += 1) {
-      if (sparks.length >= maxSparks) sparks.shift();
-      sparks.push({
-        x: origin.x + (Math.random() - 0.5) * 0.4,
-        y: origin.y + 0.15,
-        z: origin.z + (Math.random() - 0.5) * 0.4,
-        vx: (Math.random() - 0.5) * 1.1,
-        vy: 3.2 + Math.random() * 4.2,
-        vz: (Math.random() - 0.5) * 1.1,
-        r: 1.0, g: 0.84, b: 0.42,
-        life: 0, maxLife: 1.25 + Math.random() * 0.7,
-        antiGravity: true,
-      });
+  const sendWishLantern = (wishData) => {
+    sound?.playWaterPlop(1.05);
+    const lObj = lanterns[musicTrackCount % lanterns.length];
+    if (lObj) {
+      lObj.x = 2.4;
+      lObj.z = -2.3;
+      lObj.speed = 0.55;
+      lObj.wishData = wishData;
+      lObj.group.position.set(lObj.x, LAKE_Y, lObj.z);
+      addWake(lObj.x, lObj.z, 1.65);
     }
+    fw.launchShell(6.2, 11.4, -22, { type: 'willow', palette: 0, scale: 1.05 });
+    resetCamera();
   };
 
-  const releasePersonalWishLantern = (wishText) => {
-    const slot = waterLanterns[musicTrackCount + Math.floor(Math.random() * Math.max(1, lakeCount - musicTrackCount))];
-    if (slot) {
-      slot.progress = 0.02;
-      slot.rippleStrength = 1.9;
-      slot.holder.position.set(ritualSpot.x, -0.12, ritualSpot.z + 2.5);
-      emitRisingSparkles(slot.holder.position);
-    }
-    const clean = String(wishText || '').trim().slice(0, 56);
-    if (clean) {
-      launchCurvedFirework(6.2, 9.2, -16.0, '#FFD47A', 1.22, clean, ritualSpot.clone().add(new THREE.Vector3(0, 2.5, 0)));
-    }
-  };
-
-  const releasePetals = () => {
-    petalsActive = true;
-    for (let i = 0; i < petalCount; i += 1) {
-      petalPos[i * 3] = -10 + Math.random() * 24;
-      petalPos[i * 3 + 1] = 2.0 + Math.random() * 8.5;
-      petalPos[i * 3 + 2] = -8 + Math.random() * 14;
-      petalVel[i * 3] = (Math.random() - 0.5) * 0.8;
-      petalVel[i * 3 + 1] = -0.32 - Math.random() * 0.5;
-      petalVel[i * 3 + 2] = (Math.random() - 0.5) * 0.7;
-    }
-    petalGeo.attributes.position.needsUpdate = true;
-  };
-
-  const explodeAt = (origin, hex, power = 1.0, wishLabel = null) => {
-    const c = new THREE.Color(hex);
-    const gold = new THREE.Color('#FFE099');
-    burstColor.copy(c);
-    burstPower = Math.min(1.0, 0.78 * power);
-    burstLight.position.copy(origin);
-    burstLight.color.copy(c);
-    burstLight.intensity = 68 * power;
-    alpineLake.uniforms.uBurstPos.value.copy(origin);
-    alpineLake.uniforms.uBurstColor.value.copy(c);
-    alpineLake.uniforms.uBurstPower.value = burstPower;
-    sound?.playBurst(0.75 * power, power >= 1.25);
-
-    if (act === 'CELEBRATION') {
-      lookBiasYaw = Math.max(-0.32, Math.min(0.28, -(origin.x - 1.5) * 0.02));
-      lookBiasPitch = Math.max(0.08, Math.min(0.32, (origin.y - 4.2) * 0.025));
-    }
-
-    const count = Math.round((isMobileInit ? 52 : 104) * power);
-    for (let i = 0; i < count; i += 1) {
-      if (sparks.length >= maxSparks) sparks.shift();
-      const th = Math.random() * Math.PI * 2;
-      const ph = Math.acos(2 * Math.random() - 1);
-      const spd = (3.4 + Math.random() * 5.8) * power;
-      const mix = Math.random() < 0.28 ? gold : c;
-      sparks.push({
-        x: origin.x, y: origin.y, z: origin.z,
-        vx: Math.sin(ph) * Math.cos(th) * spd,
-        vy: Math.cos(ph) * spd,
-        vz: Math.sin(ph) * Math.sin(th) * spd,
-        r: mix.r, g: mix.g, b: mix.b,
-        life: 0, maxLife: 1.55 + Math.random() * 1.1,
-      });
-    }
-
-    if (wishLabel) {
-      const projected = origin.clone().project(camera);
-      options.onWishChange?.(
-        wishLabel,
-        hex,
-        Math.max(20, Math.min(80, (projected.x * 0.5 + 0.5) * 100)),
-        Math.max(16, Math.min(52, (-projected.y * 0.5 + 0.5) * 100)),
-      );
-    }
-  };
-
-  const launchCurvedFirework = (tx, ty, tz, hex, power = 1.0, wishLabel = null, customStart = null) => {
-    const color = hex || FIREWORK_PALETTE[Math.floor(Math.random() * FIREWORK_PALETTE.length)];
-    const mesh = new THREE.Mesh(rocketGeo, new THREE.MeshBasicMaterial({ color: '#FFF0C2' }));
-    const start = customStart || new THREE.Vector3(tx + (Math.random() - 0.5) * 5.0, 3.6 + Math.random() * 2.2, tz + 4.5);
-    const skim = new THREE.Vector3((start.x + tx) * 0.5, 0.18, (start.z + tz) * 0.5);
-    const end = new THREE.Vector3(tx, ty, tz);
-    mesh.position.copy(start);
-    scene.add(mesh);
-    rockets.push({
-      mesh, start, skim, end, skimmedWake: false,
-      t: 0, dur: 0.92 + Math.random() * 0.24, color, power, wishLabel,
-    });
-    sound?.playWhoosh();
+  const celebrateFriendWish = (friendName) => {
+    fw.launchShell(2.5, 11.5, -21, { type: 'chrysanthemum', palette: 1, scale: 1.25 });
+    window.setTimeout(() => fw.spawnSparkText(friendName, { x: 2.8, y: 10.6, z: -22, palette: 0, holdSec: 4.5 }), 850);
   };
 
   const startFinalThree = () => {
     sound?.unlock();
     if (act === 'FINAL_THREE' || act === 'CELEBRATION') return;
-    setTwilightProgress(1.0);
-    if (reducedMotion) {
-      startCelebration();
-      return;
-    }
+    resetCamera();
     act = 'FINAL_THREE';
     actTime = 0;
     lastFinalSec = 4;
-    dragYaw = 0;
-    dragPitch = 0;
     options.onActChange?.('FINAL_THREE');
   };
 
   const startCelebration = () => {
     sound?.unlock();
-    setTwilightProgress(1.0);
     act = 'CELEBRATION';
     actTime = 0;
     scheduled = [];
-    sanctuaryCore.visible = false;
-    removedStoneId = null;
     options.onActChange?.('CELEBRATION');
     sound?.playChime();
-    releasePetals();
-    options.onYearStroke?.('2026');
 
-    scheduled.push({ at: 0.15, fn: () => explodeAt(new THREE.Vector3(2.8, 8.6, -15.0), '#FFD06A', 1.32, null) });
+    // Ouverture -> montee en intensite -> bouquet final -> 2026 s'efface puis 2027 eclot nettement en etincelles !
+    scheduled.push({ at: 0.1, fn: () => fw.spawnSparkText('2026', { x: 4.2, y: 10.6, z: -22, palette: 1, holdSec: 1.35, maxPoints: 240 }) });
+    scheduled.push({ at: 0.4, fn: () => fw.launchShell(-3.0, 10.5, -20, { type: 'peony', palette: 0, scale: 1.0 }) });
+    scheduled.push({ at: 1.4, fn: () => fw.launchShell(10.8, 11.2, -23, { type: 'ring', palette: 2, scale: 1.15 }) });
+    scheduled.push({ at: 3.1, fn: () => fw.spawnSparkText('2027', { x: 4.2, y: 11.2, z: -21, palette: 0, holdSec: 5.5, maxPoints: 340 }) });
+    scheduled.push({ at: 3.4, fn: () => fw.launchShell(-1.2, 13.0, -24, { type: 'willow', palette: 0, scale: 1.38 }) });
+    scheduled.push({ at: 4.0, fn: () => fw.launchShell(10.2, 12.2, -22, { type: 'palm', palette: 5, scale: 1.25 }) });
+    scheduled.push({ at: 4.8, fn: () => fw.launchShell(-1.6, 12.4, -22, { type: 'double', palette: 1, scale: 1.28 }) });
+    scheduled.push({ at: 5.8, fn: () => fw.launchShell(6.8, 14.0, -23, { type: 'crackle', palette: 3, scale: 1.42 }) });
+    scheduled.push({ at: 7.0, fn: () => fw.launchShell(3.6, 13.0, -24, { type: 'chrysanthemum', palette: 2, scale: 1.45 }) });
     scheduled.push({
-      at: 2.05,
+      at: 9.8,
       fn: () => {
-        options.onYearStroke?.('2027');
-        explodeAt(new THREE.Vector3(2.8, 8.6, -15.0), '#66C4FF', 1.4, null);
-      },
-    });
-    scheduled.push({ at: 4.1, fn: () => options.onYearStroke?.(null) });
-    WISHES.slice(0, 5).forEach((wish, i) => {
-      const tx = 1.0 + (i % 2 === 0 ? -4.2 : 6.4) + (i % 3) * 1.4;
-      scheduled.push({
-        at: 4.4 + i * 2.0,
-        fn: () => launchCurvedFirework(tx, 9.0 + (i % 2) * 1.8, -15.5, wish.color, 1.1, wish.label),
-      });
-    });
-    scheduled.push({
-      at: 15.0,
-      fn: () => {
-        options.onYearStroke?.(null);
-        act = 'SANCTUARY';
+        act = 'AMBIENT';
         actTime = 0;
-        dragYaw = 0;
-        dragPitch = 0;
-        lookBiasYaw = 0.0;
-        lookBiasPitch = 0.02;
-        sanctuaryCore.visible = true;
-        options.onActChange?.('SANCTUARY');
-        sound?.playChime();
+        options.onActChange?.('AMBIENT');
       },
     });
-  };
-
-  const enterExplore = () => {
-    act = 'EXPLORE';
-    actTime = 0;
-    sanctuaryCore.visible = true;
-    exploreZoomZ = 7.4;
-    options.onActChange?.('EXPLORE');
-  };
-
-  const replay = () => {
-    scheduled = [];
-    petalsActive = false;
-    petalMat.opacity = 0;
-    sanctuaryCore.visible = false;
-    removedStoneId = null;
-    options.onYearStroke?.(null);
-    dragYaw = 0;
-    dragPitch = 0;
-    lookBiasYaw = 0.08;
-    lookBiasPitch = 0.05;
-    setTwilightProgress(0.28);
-    act = reducedMotion ? 'SANCTUARY' : 'COUNTDOWN';
-    actTime = 0;
-    if (act === 'SANCTUARY') sanctuaryCore.visible = true;
-    options.onActChange?.(act);
   };
 
   const resize = () => {
     width = Math.max(320, window.innerWidth);
     height = Math.max(320, window.innerHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isLite ? 1.25 : 2));
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
-    camera.fov = width < 560 ? 64 : 54;
+    camera.fov = width < 560 ? 60 : 50;
     camera.updateProjectionMatrix();
   };
-
-  const addWaterWakePoint = (wx, wz, strength = 1.0) => {
-    const slot = wakeSlots[wakeCursor % wakeSlots.length];
-    wakeCursor += 1;
-    slot.x = wx;
-    slot.z = wz;
-    slot.age = 0.01;
-    slot.strength = strength;
-  };
-
-  const setPointerLook = (normX, normY, clientX, clientY) => {
-    pointerYaw = -normX * 0.14;
-    pointerPitch = -normY * 0.07;
-    if (typeof clientX === 'number' && typeof clientY === 'number' && elapsed - lastWakeTime > 0.06) {
-      ndc.x = (clientX / width) * 2 - 1;
-      ndc.y = -(clientY / height) * 2 + 1;
-      raycaster.setFromCamera(ndc, camera);
-      const hit = new THREE.Vector3();
-      if (raycaster.ray.intersectPlane(lakeHitPlane, hit)) {
-        if (hit.x > -2.0 && hit.x < 34 && hit.z < 6 && hit.z > -48) {
-          lastWakeTime = elapsed;
-          addWaterWakePoint(hit.x, hit.z, 0.92);
-        }
-      }
-    }
-  };
-
-  const zoomBy = (deltaY) => {
-    exploreZoomZ = Math.max(0.4, Math.min(13.5, exploreZoomZ + deltaY * 0.0045));
-  };
-
-  const tapAt = (clientX, clientY, handlers = {}) => {
-    sound?.unlock();
-    const onStoneClick = typeof handlers === 'function' ? handlers : handlers.onStoneClick;
-    const onMusicLanternClick = typeof handlers === 'object' ? handlers.onMusicLanternClick : null;
-    const onShoreRitualClick = typeof handlers === 'object' ? handlers.onShoreRitualClick : null;
-
-    ndc.x = (clientX / width) * 2 - 1;
-    ndc.y = -(clientY / height) * 2 + 1;
-    raycaster.setFromCamera(ndc, camera);
-
-    if (sanctuaryCore.visible) {
-      const hits = raycaster.intersectObjects(sanctuaryCore.children, true);
-      const found = hits.find((h) => h.object.userData?.stoneId);
-      if (found) {
-        onStoneClick?.(found.object.userData.stoneId);
-        return;
-      }
-    }
-
-    const ritualHits = raycaster.intersectObjects(ritualGroup.children, true);
-    if (ritualHits.length > 0 && onShoreRitualClick) {
-      onShoreRitualClick();
-      return;
-    }
-
-    const wlHits = raycaster.intersectObjects(waterLanternGroup.children, true);
-    const wlFound = wlHits.find((h) => typeof h.object.userData?.lakeLanternIdx === 'number');
-    if (wlFound) {
-      const idx = wlFound.object.userData.lakeLanternIdx;
-      const wl = waterLanterns[idx];
-      wl.rippleStrength = 1.9;
-      addWaterWakePoint(wl.holder.position.x, wl.holder.position.z, 1.4);
-      emitRisingSparkles(wl.holder.position);
-      if (wl.isMusical && onMusicLanternClick) {
-        onMusicLanternClick(wl.musicTrackIdx);
-      } else {
-        const wish = WISHES[idx % WISHES.length];
-        launchCurvedFirework(wl.holder.position.x, 9.0 + Math.random() * 2.5, wl.holder.position.z - 3, '#FFD06A', 1.15, wish.label, wl.holder.position.clone().add(new THREE.Vector3(0, 0.25, 0)));
-      }
-      return;
-    }
-
-    const waterHit = new THREE.Vector3();
-    if (raycaster.ray.intersectPlane(lakeHitPlane, waterHit) && waterHit.x > -1.8 && waterHit.z > -46) {
-      addWaterWakePoint(waterHit.x, waterHit.z, 1.35);
-      launchCurvedFirework(waterHit.x, 8.8 + Math.random() * 3.0, Math.min(-10, waterHit.z - 4), undefined, 1.05, null);
-      return;
-    }
-
-    const dir = raycaster.ray.direction.clone();
-    const hitPt = raycaster.ray.origin.clone().addScaledVector(dir, 18);
-    launchCurvedFirework(hitPt.x, Math.max(6.5, hitPt.y), Math.min(-9, hitPt.z), undefined, 1.0, null);
-  };
-
-  const duskZenith = new THREE.Color('#132E5E');
-  const nightZenith = new THREE.Color('#06122B');
-  const duskHorizon = new THREE.Color('#D4774A');
-  const nightHorizon = new THREE.Color('#133B70');
-  const sunGold = new THREE.Color('#FF9E44');
-  const moonSilver = new THREE.Color('#B8D8FF');
 
   const tick = (ts) => {
     if (disposed) return;
@@ -1475,233 +1155,240 @@ export function createScene3D2027(canvas, options = {}) {
           item.fn();
         }
       }
-    } else if (act === 'SANCTUARY' && !reducedMotion) {
-      autoTimer += dt;
-      if (autoTimer >= 4.4) {
-        autoTimer = 0;
-        launchCurvedFirework(2.0 + (Math.random() - 0.5) * 14, 9.5 + Math.random() * 4.0, -15.5, undefined, 0.9, null);
+    } else if (act === 'AMBIENT' && !reducedMotion) {
+      ambientFwTimer += dt;
+      if (ambientFwTimer >= 5.2) {
+        ambientFwTimer = 0;
+        fw.launchShell(1.5 + Math.random() * 11, 10.5 + Math.random() * 3.5, -21 - Math.random() * 5);
       }
     }
 
-    twilightVal = THREE.MathUtils.lerp(twilightVal, twilightTarget, Math.min(1, dt * 1.4));
-    const sunY = THREE.MathUtils.lerp(9.5, -5.5, twilightVal);
-    const moonY = THREE.MathUtils.lerp(-4.0, 15.2, twilightVal);
-    sunSprite.position.set(16.0, sunY, -62.0);
-    sunSprite.material.opacity = Math.max(0, 1.0 - twilightVal * 1.15);
-    moonSprite.position.set(22.0, moonY, -60.0);
-    moonSprite.material.opacity = Math.max(0, (twilightVal - 0.25) * 1.25);
-    starMat.opacity = 0.24 + twilightVal * 0.72;
-
-    skyDomeUni.uZenith.value.copy(duskZenith).lerp(nightZenith, twilightVal);
-    skyDomeUni.uHorizon.value.copy(duskHorizon).lerp(nightHorizon, twilightVal);
-    skyDomeUni.uSunsetWeight.value = Math.max(0, 1.0 - twilightVal * 1.1);
-
-    const isDarkVoid = Boolean(removedStoneId);
-    const revealed = (act === 'SANCTUARY' || act === 'EXPLORE') ? 1 : (act === 'CELEBRATION' ? Math.min(0.65, actTime / 14) : 0.35);
-    scene.fog.color.copy(skyDomeUni.uHorizon.value).multiplyScalar(isDarkVoid ? 0.12 : 0.44);
-    sanctuaryWarm.intensity = THREE.MathUtils.lerp(sanctuaryWarm.intensity, isDarkVoid ? 1.2 : (8.5 + revealed * 26.0), dt * 2.4);
-    hemi.intensity = THREE.MathUtils.lerp(hemi.intensity, isDarkVoid ? 0.14 : (0.86 - twilightVal * 0.22), dt * 2.4);
-    celestialLight.color.copy(sunGold).lerp(moonSilver, twilightVal);
-    celestialLight.position.set(THREE.MathUtils.lerp(16, 22, twilightVal), Math.max(3.5, Math.max(sunY, moonY)), -55);
-
-    const goalPos = act === 'EXPLORE'
-      ? new THREE.Vector3(-0.6, 2.05, exploreZoomZ)
-      : (act === 'SANCTUARY' ? new THREE.Vector3(-3.8, 2.15, -0.2) : new THREE.Vector3(0.45, 2.25, 10.8));
-    camera.position.lerp(goalPos, Math.min(1, dt * 1.45));
-    camYaw = THREE.MathUtils.lerp(camYaw, lookBiasYaw + dragYaw + pointerYaw, Math.min(1, dt * 7.5));
-    camPitch = THREE.MathUtils.lerp(camPitch, lookBiasPitch + dragPitch + pointerPitch, Math.min(1, dt * 7.5));
+    // Smooth camera
+    camera.position.lerp(camGoalPos, Math.min(1, dt * 2.8));
+    camYaw = THREE.MathUtils.lerp(camYaw, lookBiasYaw + dragYaw, Math.min(1, dt * 6.5));
+    camPitch = THREE.MathUtils.lerp(camPitch, lookBiasPitch + dragPitch, Math.min(1, dt * 6.5));
     camera.rotation.set(camPitch, camYaw, 0);
 
-    // Eau FBM bleue
-    alpineLake.uniforms.uTime.value = elapsed;
-    alpineLake.uniforms.uCamPos.value.copy(camera.position);
-    alpineLake.uniforms.uTwilight.value = twilightVal;
-    alpineLake.uniforms.uSunDir.value.copy(celestialLight.position).normalize();
-    alpineLake.uniforms.uSunColor.value.copy(celestialLight.color);
-    alpineLake.uniforms.uSkyZenith.value.copy(skyDomeUni.uZenith.value);
-    alpineLake.uniforms.uSkyHorizon.value.copy(skyDomeUni.uHorizon.value);
-    alpineLake.uniforms.uBurstPower.value *= Math.pow(0.22, dt);
-    alpineLake.uniforms.uDarkVoid.value = THREE.MathUtils.lerp(alpineLake.uniforms.uDarkVoid.value, isDarkVoid ? 1.0 : 0.0, Math.min(1, dt * 3));
-
-    const uWakes = alpineLake.uniforms.uWake.value;
-    for (let i = 0; i < wakeSlots.length; i += 1) {
-      const wk = wakeSlots[i];
-      if (wk.strength > 0.002) {
-        wk.age += dt;
-        wk.strength *= Math.pow(0.28, dt);
-      } else {
-        wk.strength = 0;
+    // Animation complete des 3 personnages sur le ponton
+    characters.forEach((ch) => {
+      const cycle = ((elapsed + ch.cyclePhase) % 14.0) / 14.0;
+      const walkOff = cycle < 0.2 ? Math.sin(cycle / 0.2 * Math.PI * 0.5) * 0.22 : (cycle > 0.85 ? (1 - (cycle - 0.85) / 0.15) * 0.22 : 0.22);
+      const kneel = cycle > 0.22 && cycle < 0.72 ? Math.sin(((cycle - 0.22) / 0.5) * Math.PI) : 0;
+      ch.root.position.set(ch.baseX + walkOff, 0.28 - kneel * 0.26 * ch.scale, ch.baseZ);
+      ch.root.rotation.y = Math.PI * 0.42;
+      ch.torso.rotation.x = kneel * 0.52;
+      ch.armL.rotation.x = -0.55 - kneel * 0.78;
+      ch.armR.rotation.x = -0.55 - kneel * 0.78;
+      ch.heldLantern.group.visible = cycle < 0.5;
+      ch.faceGlow.intensity = ch.heldLantern.group.visible ? 3.2 : 0.9;
+      if (cycle >= 0.48 && !ch.releasedThisCycle) {
+        ch.releasedThisCycle = true;
+        addWake(ch.root.position.x + 0.55, ch.root.position.z, 1.15);
+      } else if (cycle < 0.1) {
+        ch.releasedThisCycle = false;
       }
-      uWakes[i].set(wk.x, wk.z, wk.age, wk.strength);
-    }
+      // Buee de respiration periodique
+      const br = (Math.sin(elapsed * 1.4 + ch.id * 2.1) * 0.5 + 0.5);
+      ch.breath.material.opacity = br * 0.34;
+      ch.breath.position.z = (0.24 + br * 0.26) * ch.scale;
+      ch.breath.position.y = (0.86 + br * 0.08) * ch.scale;
+    });
 
-    // Lanternes musicales (0..musicTrackCount-1) + lanternes derivantes depuis le rassemblement lointain
-    const uLanterns = alpineLake.uniforms.uLanterns.value;
-    for (let i = 0; i < waterLanterns.length; i += 1) {
-      const wl = waterLanterns[i];
-      if (act === 'FINAL_THREE') {
-        wl.holder.position.y += (0.85 + (i % 3) * 0.25) * dt;
-        wl.rippleStrength = 1.6;
-      } else if (wl.isMusical) {
-        const isCurrentTrack = musicPlaying && wl.musicTrackIdx === activeMusicIndex;
-        const bob = reducedMotion ? 0 : Math.sin(elapsed * 2.1 + wl.phase) * 0.02;
-        wl.holder.position.y = THREE.MathUtils.lerp(wl.holder.position.y, -0.12 + bob, Math.min(1, dt * 4));
-        wl.holder.position.x = wl.baseX + (reducedMotion ? 0 : Math.sin(elapsed * 0.5 + wl.phase) * 0.1);
-        const pulse = (isCurrentTrack && !reducedMotion) ? (1.32 + 0.30 * Math.sin(elapsed * 4.5)) : (isCurrentTrack ? 1.32 : 0.90);
-        wl.halo.scale.set(1.62 * pulse, 1.62 * pulse, 1);
-        wl.rippleStrength = isCurrentTrack ? 1.4 : Math.max(0.5, wl.rippleStrength * Math.pow(0.65, dt));
-      } else {
-        wl.progress += wl.speed * dt;
-        if (wl.progress >= 1.0) {
-          wl.progress = 0.0;
-          wl.targetX = 0.8 + Math.random() * 10.5;
+    // Lanternes en papier & 220 points lointains
+    const uLant = lake.uniforms.uLanterns.value;
+    lanterns.forEach((l, i) => {
+      if (!l.isMusical) {
+        l.z -= l.speed * dt;
+        l.x += Math.sin(elapsed * 0.45 + l.phase) * 0.08 * dt;
+        if (l.z < -42) {
+          l.z = -3.8 - Math.random() * 2.5;
+          l.x = 2.6 + Math.random() * 3.8;
         }
-        const px = THREE.MathUtils.lerp(ritualSpot.x, wl.targetX, wl.progress) + Math.sin(elapsed * 0.7 + wl.phase) * 0.25;
-        const pz = THREE.MathUtils.lerp(ritualSpot.z + 2.5, -5.8, wl.progress);
-        wl.holder.position.set(px, -0.12 + Math.sin(elapsed * 1.8 + wl.phase) * 0.02, pz);
-        wl.rippleStrength = Math.max(0.45, wl.rippleStrength * Math.pow(0.65, dt));
-      }
-      uLanterns[i].set(wl.holder.position.x, wl.holder.position.y, wl.holder.position.z, wl.rippleStrength);
-    }
-
-    for (const hl of hangingLanterns) {
-      hl.group.rotation.z = Math.sin(elapsed * 0.9 + hl.phase) * 0.036;
-    }
-
-    if (sanctuaryCore.visible) {
-      let splitAngle = null;
-      for (const s of stoneOrbs) {
-        s.currentAngle = s.baseAngle + (reducedMotion ? 0 : elapsed * 0.44);
-        const isRem = removedStoneId === s.id;
-        if (isRem) splitAngle = s.currentAngle;
-        const r = stoneCircle.radius;
-        const bobY = reducedMotion ? 0 : Math.sin(elapsed * 2.0 + s.index) * 0.05;
-        const targetPos = isRem
-          ? new THREE.Vector3(0, 0.52, 0.35)
-          : new THREE.Vector3(Math.cos(s.currentAngle) * r, bobY, Math.sin(s.currentAngle) * r);
-        s.holder.position.lerp(targetPos, Math.min(1, dt * 5.2));
-        s.crystal.rotation.set(0, elapsed * 1.2 + s.index, 0);
-        s.crystal.scale.setScalar(isRem ? 1.4 : 1.06);
-        s.skyRay.material.opacity = isDarkVoid ? (isRem ? 0.48 : 0.04) : (0.18 + 0.08 * Math.sin(elapsed * 3.1 + s.index));
-      }
-      stoneCircle.update(elapsed, dt, splitAngle);
-    }
-
-    burstPower *= Math.pow(0.20, dt);
-    burstLight.intensity *= Math.pow(0.18, dt);
-    for (const c of clouds) {
-      c.sp.position.x += c.vx * dt;
-      if (c.sp.position.x > 34) c.sp.position.x = -22;
-      c.mat.color.copy(cloudMatBase).lerp(burstColor, burstPower * 0.7);
-    }
-
-    snowPoints.visible = snowEnabled;
-    if (snowEnabled) {
-      const snowTimeScale = act === 'FINAL_THREE' ? 0.04 : 1.0;
-      const sArr = snowGeo.attributes.position.array;
-      for (let i = 0; i < snowCount; i += 1) {
-        sArr[i * 3 + 1] -= snowVel[i] * dt * snowTimeScale;
-        if (sArr[i * 3 + 1] < 0) sArr[i * 3 + 1] = 15.5;
-      }
-      snowGeo.attributes.position.needsUpdate = true;
-    }
-    if (petalsActive) {
-      petalMat.opacity = Math.min(0.88, petalMat.opacity + dt * 0.65);
-      const pArr = petalGeo.attributes.position.array;
-      for (let i = 0; i < petalCount; i += 1) {
-        pArr[i * 3] += (petalVel[i * 3] + Math.sin(elapsed * 1.3 + i) * 0.35) * dt;
-        pArr[i * 3 + 1] += petalVel[i * 3 + 1] * dt;
-        pArr[i * 3 + 2] += petalVel[i * 3 + 2] * dt;
-        if (pArr[i * 3 + 1] < 0.2) pArr[i * 3 + 1] = 10.5;
-      }
-      petalGeo.attributes.position.needsUpdate = true;
-    }
-
-    for (let i = rockets.length - 1; i >= 0; i -= 1) {
-      const rk = rockets[i];
-      rk.t += dt;
-      const u = Math.min(1, rk.t / rk.dur);
-      const inv = 1 - u;
-      const px = inv * inv * rk.start.x + 2 * inv * u * rk.skim.x + u * u * rk.end.x;
-      const py = inv * inv * rk.start.y + 2 * inv * u * rk.skim.y + u * u * rk.end.y;
-      const pz = inv * inv * rk.start.z + 2 * inv * u * rk.skim.z + u * u * rk.end.z;
-      rk.mesh.position.set(px, py, pz);
-
-      if (!rk.skimmedWake && u >= 0.36) {
-        rk.skimmedWake = true;
-        addWaterWakePoint(px, pz, 1.3);
-      }
-      if (sparks.length < maxSparks) {
-        sparks.push({
-          x: px, y: py, z: pz,
-          vx: (Math.random() - 0.5) * 0.4,
-          vy: (Math.random() - 0.5) * 0.4,
-          vz: (Math.random() - 0.5) * 0.4,
-          r: 1.0, g: 0.86, b: 0.52,
-          life: 0, maxLife: 0.32,
-        });
-      }
-      if (u >= 1) {
-        scene.remove(rk.mesh);
-        explodeAt(rk.end.clone(), rk.color, rk.power, rk.wishLabel);
-        rockets.splice(i, 1);
-      }
-    }
-
-    for (let i = sparks.length - 1; i >= 0; i -= 1) {
-      const sp = sparks[i];
-      sp.life += dt;
-      if (sp.life >= sp.maxLife) { sparks.splice(i, 1); continue; }
-      sp.vx *= Math.pow(0.28, dt);
-      sp.vy = sp.antiGravity ? (sp.vy * Math.pow(0.55, dt)) : (sp.vy * Math.pow(0.32, dt) - 3.6 * dt);
-      sp.vz *= Math.pow(0.28, dt);
-      sp.x += sp.vx * dt; sp.y += sp.vy * dt; sp.z += sp.vz * dt;
-    }
-    for (let i = 0; i < maxSparks; i += 1) {
-      const idx = i * 3;
-      if (i < sparks.length) {
-        const sp = sparks[i];
-        const fade = Math.max(0, 1 - sp.life / sp.maxLife);
-        spPos[idx] = sp.x; spPos[idx + 1] = sp.y; spPos[idx + 2] = sp.z;
-        spCol[idx] = sp.r * fade; spCol[idx + 1] = sp.g * fade; spCol[idx + 2] = sp.b * fade;
       } else {
-        spPos[idx] = 0; spPos[idx + 1] = -999; spPos[idx + 2] = 0;
+        l.z = l.z + Math.sin(elapsed * 0.5 + l.phase) * 0.02 * dt;
+      }
+      const flick = 0.86 + 0.14 * Math.sin(elapsed * 7.2 + l.phase) + (l.isMusical && musicPlaying && l.musicTrackIdx === activeMusicIdx ? 0.28 : 0);
+      l.paperMat.uniforms.uFlicker.value = flick;
+      l.flame.scale.setScalar(0.88 + 0.22 * Math.sin(elapsed * 11 + l.phase));
+      l.group.position.set(l.x, LAKE_Y + Math.sin(elapsed * 1.9 + l.phase) * 0.015, l.z);
+      l.group.rotation.z = Math.sin(elapsed * 1.2 + l.phase) * 0.035;
+      uLant[i].set(l.x, LAKE_Y, l.z, flick * (l.isMusical && musicPlaying && l.musicTrackIdx === activeMusicIdx ? 1.55 : 1.0));
+    });
+
+    const fArr = farGeo.attributes.position.array;
+    for (let i = 0; i < farCount; i += 1) {
+      fArr[i * 3 + 2] -= farSpeed[i] * dt;
+      if (fArr[i * 3 + 2] < -64) fArr[i * 3 + 2] = -14;
+    }
+    farGeo.attributes.position.needsUpdate = true;
+
+    // Brume derivante
+    for (const ms of mistSprites) {
+      ms.sp.position.x += ms.vx * dt;
+      if (ms.sp.position.x > 40) ms.sp.position.x = -8;
+    }
+
+    // Neige
+    const sArr = snowGeo.attributes.position.array;
+    for (let i = 0; i < snowCount; i += 1) {
+      sArr[i * 3 + 1] -= (0.45 + (i % 4) * 0.15) * dt;
+      if (sArr[i * 3 + 1] < 0) sArr[i * 3 + 1] = 14.5;
+    }
+    snowGeo.attributes.position.needsUpdate = true;
+
+    // Feux d'artifice physiques
+    fw.step(dt);
+    const fl = fw.getFlash();
+    flashLight.intensity = 105 * fl.strength;
+    lake.uniforms.uFlashColor.value.setRGB(fl.color[0], fl.color[1], fl.color[2]);
+    lake.uniforms.uFlashStrength.value = fl.strength;
+
+    for (let i = 0; i < maxFwStars; i += 1) {
+      const pi = i * 3;
+      const li = i * 6;
+      if (i < fw.stars.length) {
+        const s = fw.stars[i];
+        const [r, g, b, a] = fw.starColor(s);
+        fwStarPos[pi] = s.x; fwStarPos[pi + 1] = s.y; fwStarPos[pi + 2] = s.z;
+        fwStarCol[pi] = r * a; fwStarCol[pi + 1] = g * a; fwStarCol[pi + 2] = b * a;
+
+        fwLinePos[li] = s.px; fwLinePos[li + 1] = s.py; fwLinePos[li + 2] = s.pz;
+        fwLinePos[li + 3] = s.x; fwLinePos[li + 4] = s.y; fwLinePos[li + 5] = s.z;
+        fwLineCol[li] = r * a * 0.35; fwLineCol[li + 1] = g * a * 0.35; fwLineCol[li + 2] = b * a * 0.35;
+        fwLineCol[li + 3] = r * a; fwLineCol[li + 4] = g * a; fwLineCol[li + 5] = b * a;
+      } else {
+        fwStarPos[pi + 1] = -999;
+        fwLinePos[li + 1] = -999;
+        fwLinePos[li + 4] = -999;
       }
     }
-    sparkGeo.attributes.position.needsUpdate = true;
-    sparkGeo.attributes.color.needsUpdate = true;
+    fwPointsGeo.attributes.position.needsUpdate = true;
+    fwPointsGeo.attributes.color.needsUpdate = true;
+    fwLinesGeo.attributes.position.needsUpdate = true;
+    fwLinesGeo.attributes.color.needsUpdate = true;
 
+    for (let i = 0; i < smokePool.length; i += 1) {
+      const sp = smokePool[i];
+      if (i < fw.smoke.length) {
+        const m = fw.smoke[i];
+        sp.visible = true;
+        sp.position.set(m.x, m.y, m.z);
+        sp.scale.setScalar(m.size);
+        sp.material.color.setRGB(m.r * 0.55 + 0.3, m.g * 0.55 + 0.3, m.b * 0.55 + 0.35);
+        sp.material.opacity = Math.max(0, (1 - m.life / m.maxLife) * 0.32);
+      } else {
+        sp.visible = false;
+      }
+    }
+
+    // Wake uniforms
+    const uWk = lake.uniforms.uWake.value;
+    for (let i = 0; i < wakes.length; i += 1) {
+      const w = wakes[i];
+      if (w.strength > 0.002) {
+        w.age += dt;
+        w.strength *= Math.pow(0.28, dt);
+      } else {
+        w.strength = 0;
+      }
+      uWk[i].set(w.x, w.z, w.age, w.strength);
+    }
+
+    // PASSE 1 : REFLEXION PLANAIRE REELLE (montagnes, cabane, arbres, personnages, lanternes, etoiles, feux !)
+    lake.uniforms.uTime.value = elapsed;
+    lake.uniforms.uCamPos.value.copy(camera.position);
+    lake.mesh.visible = false;
+
+    mirrorCam.position.set(camera.position.x, 2 * LAKE_Y - camera.position.y, camera.position.z);
+    mirrorCam.rotation.set(-camera.rotation.x, camera.rotation.y, 0);
+    mirrorCam.fov = camera.fov;
+    mirrorCam.aspect = camera.aspect;
+    mirrorCam.updateProjectionMatrix();
+    mirrorCam.updateMatrixWorld();
+
+    texMat.copy(texBias).multiply(mirrorCam.projectionMatrix).multiply(mirrorCam.matrixWorldInverse);
+    lake.uniforms.uTexMatrix.value.copy(texMat);
+
+    renderer.setRenderTarget(reflectRT);
+    renderer.clear();
+    renderer.render(scene, mirrorCam);
+    renderer.setRenderTarget(null);
+
+    // PASSE 2 : SCENE PRINCIPALE AVEC LE VRAI REFLET
+    lake.mesh.visible = true;
     renderer.render(scene, camera);
     rafId = window.requestAnimationFrame(tick);
   };
 
   resize();
   window.addEventListener('resize', resize);
-  if (reducedMotion) sanctuaryCore.visible = true;
   rafId = window.requestAnimationFrame(tick);
 
   return {
+    mode: isLite ? 'lite' : '3d',
+    getRemovedObjects: () => [...removedObjectsLog],
     startFinalThree,
     startCelebration,
-    enterExplore,
-    replay,
-    tapAt,
-    zoomBy,
-    addDragLook,
-    setPointerLook,
-    setStoneRemoved,
-    setActiveMusicTrack,
-    setTwilightProgress,
-    releasePersonalWishLantern,
-    toggleSnow() {
-      snowEnabled = !snowEnabled;
-      return snowEnabled;
+    focusPier,
+    resetCamera,
+    focusCharacter,
+    sendWishLantern,
+    celebrateFriendWish,
+    setActiveMusicTrack(idx, playing) {
+      activeMusicIdx = idx;
+      musicPlaying = Boolean(playing);
+    },
+    addDragLook(dx, dy) {
+      dragYaw += dx * 0.0055;
+      dragPitch = Math.max(-0.28, Math.min(0.62, dragPitch + dy * 0.0042));
+    },
+    tapAt(cx, cy, handlers = {}) {
+      sound?.unlock();
+      ndc.x = (cx / width) * 2 - 1;
+      ndc.y = -(cy / height) * 2 + 1;
+      raycaster.setFromCamera(ndc, camera);
+
+      // 1) Appui sur un personnage -> rapproche la camera de son geste
+      const charHits = raycaster.intersectObjects(characters.map((c) => c.root), true);
+      if (charHits.length > 0 && typeof charHits[0].object.userData?.characterId === 'number') {
+        focusCharacter(charHits[0].object.userData.characterId);
+        return;
+      }
+
+      // 2) Appui sur une lanterne musicale ou de voeu
+      const lHits = raycaster.intersectObjects(lanternGroup.children, true);
+      const found = lHits.find((h) => typeof h.object.userData?.lanternIdx === 'number');
+      if (found) {
+        const lObj = lanterns[found.object.userData.lanternIdx];
+        addWake(lObj.x, lObj.z, 1.45);
+        sound?.playWaterPlop(0.9);
+        if (lObj.isMusical && handlers.onMusicLanternClick) {
+          handlers.onMusicLanternClick(lObj.musicTrackIdx);
+        } else {
+          fw.launchShell(lObj.x, 11.2, lObj.z - 5, { type: 'chrysanthemum', scale: 1.05 });
+        }
+        return;
+      }
+
+      // 3) Toucher l'eau -> onde + ploc
+      const hitW = new THREE.Vector3();
+      if (raycaster.ray.intersectPlane(lakeHitPlane, hitW) && hitW.x > shorelineXAtZ(hitW.z) - 0.2) {
+        addWake(hitW.x, hitW.z, 1.55);
+        sound?.playWaterPlop(0.95);
+        return;
+      }
+
+      // 4) Toucher le ciel -> lance une fusee realiste vers cet endroit exact !
+      const dir = raycaster.ray.direction.clone();
+      const pt = raycaster.ray.origin.clone().addScaledVector(dir, 26);
+      fw.launchShell(pt.x, Math.max(7.2, pt.y), Math.min(-14, pt.z), { scale: 1.1 });
     },
     getAct: () => act,
     dispose() {
       disposed = true;
       window.cancelAnimationFrame(rafId);
       window.removeEventListener('resize', resize);
+      reflectRT.dispose();
       renderer.dispose();
     },
   };
