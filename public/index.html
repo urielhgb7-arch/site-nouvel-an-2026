@@ -3,69 +3,79 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Minuit 2027 · L'Abri sous les Étoiles</title>
-  <meta name="description" content="Une nuit de fin d'année interactive : neige réactive, cierge magique, passage 2026 → 2027 en feux d'artifice et cartes de vœux." />
-  <meta name="theme-color" content="#060B18" />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23060B18'/%3E%3Ccircle cx='32' cy='32' r='16' fill='none' stroke='%23FFD06A' stroke-width='3'/%3E%3Ccircle cx='32' cy='32' r='4' fill='%23FFF4D6'/%3E%3C/svg%3E" />
+  <title>Minuit 2027 · Le Sanctuaire Caché</title>
+  <meta name="description" content="Expérience 3D de fin d'année : nuages illuminés, pétales de minuit, feux d'artifice qui écrivent des vœux et sanctuaire caché aux cadeaux flottants." />
+  <meta name="theme-color" content="#040814" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23040814'/%3E%3Crect x='14' y='14' width='36' height='36' fill='none' stroke='%23FFD06A' stroke-width='2'/%3E%3Ccircle cx='32' cy='32' r='3' fill='%23FFF4D6'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./css/style.css" />
 </head>
 <body>
-  <canvas id="sky-canvas" aria-label="Ciel nocturne interactif de la Saint-Sylvestre 2027"></canvas>
+  <canvas id="sky-canvas" aria-label="Scène 3D interactive de la Saint-Sylvestre 2027"></canvas>
+
+  <header class="brand-mark" aria-label="Minuit 2027">
+    <span class="brand-year">2027</span>
+    <span class="brand-sep"></span>
+    <span class="brand-name">Le Sanctuaire</span>
+  </header>
 
   <main class="hud-layer">
-    <!-- Acte 1 : Attente silencieuse avant minuit -->
-    <section id="hero-overlay" class="hero-overlay" aria-label="Introduction">
-      <p class="eyebrow">31 DÉCEMBRE · 23:59</p>
-      <h1 class="hero-title">Un instant avant <span>2027</span></h1>
-      <p class="hero-sub">Bouge sur le ciel pour tracer des étincelles et faire tourbillonner la neige. Clique n'importe où pour lancer une fusée.</p>
-      <button id="launch-btn" type="button" class="primary-cta">Lancer minuit</button>
+    <!-- Ecran d'arrivee minimaliste sur la clairiere 3D voilee de brume -->
+    <section id="arrival-overlay" class="arrival-overlay" aria-label="Accueil">
+      <p class="eyebrow">31.12.2026 &nbsp;·&nbsp; 23:59</p>
+      <h1 class="arrival-title">La nuit s'ouvre<br />sur <em>2027</em></h1>
+      <p class="arrival-sub">Suis les feux d'artifice dans les nuages et laisse les pétales te guider vers l'abri caché.</p>
+      <button id="launch-btn" type="button" class="btn-hairline btn-primary">
+        <span>Entrer dans la nuit</span>
+      </button>
     </section>
 
-    <!-- Compte a rebours sobre 3..2..1 -->
-    <div id="countdown-display" class="countdown-display" hidden aria-live="assertive">3</div>
+    <!-- Voeu projete a l'endroit exact de l'explosion 3D -->
+    <div id="wish-float" class="wish-float" aria-live="polite"></div>
 
-    <!-- Voeu courant en accessibilite / sous-titre discret -->
-    <div id="wish-live" class="wish-live" hidden aria-live="polite"></div>
-
-    <!-- Acte 3 : Epilogue & acces aux cartes -->
-    <div id="epilogue-bar" class="epilogue-bar" hidden>
-      <p class="epilogue-hint">Clique dans le ciel pour continuer le spectacle</p>
-      <button id="open-cards-btn" type="button" class="primary-cta">Ouvrir les cartes 2027</button>
+    <!-- Barre d'epilogue dans le sanctuaire revele -->
+    <div id="sanctuary-bar" class="sanctuary-bar" hidden>
+      <p class="sanctuary-note">Le sanctuaire est ouvert · clique sur les cadeaux flottants</p>
+      <button id="open-cards-btn" type="button" class="btn-hairline btn-primary">
+        <span>Ouvrir les vœux</span>
+      </button>
     </div>
 
-    <!-- Modale des 6 cartes de voeux -->
+    <!-- Modale des 6 cartes personnalisees -->
     <div id="cards-modal" class="cards-modal" hidden role="dialog" aria-modal="true" aria-labelledby="cards-heading">
       <div class="cards-sheet">
         <div class="cards-header">
           <div>
-            <p class="eyebrow">POUR MES PROCHES</p>
-            <h2 id="cards-heading" class="cards-heading">Cartes de vœux 2027</h2>
+            <p class="eyebrow">OFFRANDES DE 2027</p>
+            <h2 id="cards-heading" class="cards-heading">Pour mes proches</h2>
           </div>
-          <button id="cards-close-btn" type="button" class="icon-close" aria-label="Fermer les cartes">✕</button>
+          <button id="cards-close-btn" type="button" class="btn-hairline btn-square" aria-label="Fermer">✕</button>
         </div>
-
         <div id="cards-grid" class="cards-grid"></div>
-
         <article id="card-detail" class="card-detail" hidden>
           <p id="detail-recipient" class="eyebrow"></p>
           <h3 id="detail-title" class="detail-title"></h3>
           <p id="detail-message" class="detail-message"></p>
-          <button id="detail-back-btn" type="button" class="pill-btn">← Toutes les cartes</button>
+          <button id="detail-back-btn" type="button" class="btn-hairline">
+            <span>← Retour aux vœux</span>
+          </button>
         </article>
       </div>
     </div>
-
-    <!-- Barre de controles ultra-discrete en bas -->
-    <nav class="control-dock" aria-label="Contrôles de l'expérience">
-      <button id="snow-btn" type="button" class="pill-btn" aria-pressed="true">Neige : ON</button>
-      <button id="sound-btn" type="button" class="pill-btn" aria-pressed="true">Son : ON</button>
-      <button id="replay-btn" type="button" class="pill-btn">Rejouer</button>
-      <a class="pill-btn pill-link" href="https://minuit-a-labri.vercel.app/" target="_blank" rel="noopener noreferrer">Minuit à l'Abri</a>
-    </nav>
   </main>
+
+  <!-- Controles editoriaux discrets en bas a droite -->
+  <nav class="utility-rail" aria-label="Contrôles">
+    <button id="snow-btn" type="button" class="rail-link" aria-pressed="true">Neige</button>
+    <span class="rail-dot">·</span>
+    <button id="sound-btn" type="button" class="rail-link" aria-pressed="true">Son</button>
+    <span class="rail-dot">·</span>
+    <button id="replay-btn" type="button" class="rail-link">Rejouer</button>
+    <span class="rail-dot">·</span>
+    <a class="rail-link" href="https://minuit-a-labri.vercel.app/" target="_blank" rel="noopener noreferrer">L'Abri</a>
+  </nav>
 
   <script type="module" src="./js/app.js"></script>
 </body>

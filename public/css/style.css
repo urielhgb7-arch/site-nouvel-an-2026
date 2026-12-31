@@ -1,18 +1,17 @@
 /**
  * @file style.css
- * @brief Styles sobres et chaleureux pour « Minuit 2027 · L'Abri sous les Etoiles »
- *        (Palette 60/30/10 : bleu nuit profond, verre givre ardoise, or champagne).
+ * @brief Direction artistique horlogere / astronomique pour « Minuit 2027 · Le Sanctuaire Cache » :
+ *        boutons rectangulaires fins a filets d'or, typographie serif + sans sobre, zero pilule SaaS.
  */
 
 :root {
-  --bg-night: #060b18;
-  --surface-glass: rgba(10, 18, 36, 0.72);
-  --surface-card: rgba(15, 27, 51, 0.78);
-  --border-soft: rgba(255, 224, 158, 0.22);
-  --text-main: #f4f7ff;
-  --text-muted: #c2cfe8;
-  --accent-gold: #ffd06a;
-  --accent-warm: #fff1cc;
+  --bg-void: #040814;
+  --gold: #ffd47a;
+  --gold-line: rgba(255, 212, 122, 0.42);
+  --ink: #f4f7ff;
+  --ink-soft: rgba(220, 230, 248, 0.78);
+  --sheet-bg: rgba(7, 13, 28, 0.90);
+  --card-bg: rgba(14, 24, 46, 0.74);
   --font-display: 'Cormorant Garamond', Georgia, serif;
   --font-sans: 'DM Sans', system-ui, -apple-system, sans-serif;
 }
@@ -30,8 +29,8 @@ body {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: var(--bg-night);
-  color: var(--text-main);
+  background: var(--bg-void);
+  color: var(--ink);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
 }
@@ -46,6 +45,38 @@ body {
   cursor: crosshair;
 }
 
+.brand-mark {
+  position: fixed;
+  top: 22px;
+  left: 26px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.brand-year {
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  color: var(--gold);
+}
+
+.brand-sep {
+  width: 22px;
+  height: 1px;
+  background: var(--gold-line);
+}
+
+.brand-name {
+  font-size: 0.72rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
 .hud-layer {
   position: fixed;
   inset: 0;
@@ -54,171 +85,203 @@ body {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 20px;
-  z-index: 2;
+  padding: 24px;
+  z-index: 3;
 }
 
-.hero-overlay {
+.arrival-overlay {
   pointer-events: auto;
   text-align: center;
   max-width: 560px;
-  padding: 24px 20px 30px;
-  margin-bottom: 11vh;
+  margin-top: -6vh;
 }
 
 .eyebrow {
-  margin: 0 0 10px;
-  font-size: 0.75rem;
-  letter-spacing: 0.22em;
+  margin: 0 0 12px;
+  font-size: 0.72rem;
+  letter-spacing: 0.28em;
   text-transform: uppercase;
-  color: var(--accent-gold);
-  font-weight: 600;
+  color: var(--gold);
+  font-weight: 500;
 }
 
-.hero-title {
+.arrival-title {
   margin: 0;
   font-family: var(--font-display);
-  font-size: clamp(2.6rem, 7vw, 4.9rem);
-  font-weight: 600;
-  line-height: 1.02;
-  color: var(--text-main);
-  text-shadow: 0 6px 28px rgba(0, 0, 0, 0.55);
+  font-size: clamp(2.9rem, 7.6vw, 5.4rem);
+  font-weight: 500;
+  line-height: 0.98;
+  letter-spacing: 0.01em;
+  text-shadow: 0 12px 40px rgba(0, 0, 0, 0.7);
 }
 
-.hero-title span {
-  color: var(--accent-gold);
+.arrival-title em {
+  font-style: italic;
+  color: var(--gold);
 }
 
-.hero-sub {
-  margin: 16px auto 26px;
-  max-width: 44ch;
-  font-size: clamp(0.95rem, 2.2vw, 1.05rem);
-  line-height: 1.55;
-  color: var(--text-muted);
-  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.65);
+.arrival-sub {
+  margin: 18px auto 30px;
+  max-width: 40ch;
+  font-size: 0.96rem;
+  line-height: 1.6;
+  color: var(--ink-soft);
+  text-shadow: 0 4px 18px rgba(0, 0, 0, 0.85);
 }
 
-.primary-cta {
+/* Boutons horlogers fins a filets d'or et reperes d'angle */
+.btn-hairline {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 48px;
+  min-height: 46px;
   padding: 0 28px;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 224, 158, 0.55);
-  background: linear-gradient(135deg, rgba(255, 208, 106, 0.24), rgba(255, 168, 66, 0.16));
-  color: var(--accent-warm);
+  background: rgba(6, 12, 26, 0.45);
+  border: 1px solid var(--gold-line);
+  color: var(--ink);
   font-family: var(--font-sans);
-  font-size: 0.96rem;
-  font-weight: 600;
-  letter-spacing: 0.03em;
+  font-size: 0.76rem;
+  font-weight: 500;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
   cursor: pointer;
-  backdrop-filter: blur(12px);
-  box-shadow: 0 8px 30px rgba(255, 192, 82, 0.18);
-  transition: transform 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+  backdrop-filter: blur(10px);
+  transition: background 0.25s ease, border-color 0.25s ease, color 0.25s ease;
 }
 
-.primary-cta:hover,
-.primary-cta:focus-visible {
-  transform: translateY(-2px);
-  background: linear-gradient(135deg, rgba(255, 208, 106, 0.36), rgba(255, 168, 66, 0.24));
-  box-shadow: 0 10px 36px rgba(255, 192, 82, 0.3);
+.btn-hairline::before,
+.btn-hairline::after {
+  content: '';
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border-color: var(--gold);
+  border-style: solid;
+  pointer-events: none;
+}
+
+.btn-hairline::before {
+  top: -1px;
+  left: -1px;
+  border-width: 1px 0 0 1px;
+}
+
+.btn-hairline::after {
+  bottom: -1px;
+  right: -1px;
+  border-width: 0 1px 1px 0;
+}
+
+.btn-hairline:hover,
+.btn-hairline:focus-visible {
+  background: rgba(255, 212, 122, 0.14);
+  border-color: var(--gold);
+  color: #fff8e6;
   outline: none;
 }
 
-.countdown-display {
-  font-family: var(--font-display);
-  font-size: clamp(5.5rem, 18vw, 10rem);
-  font-weight: 600;
-  color: var(--accent-warm);
-  text-shadow: 0 0 42px rgba(255, 208, 106, 0.65);
-  margin-bottom: 14vh;
+.btn-primary {
+  padding: 0 34px;
+  color: #fff3d4;
 }
 
-.wish-live {
+.btn-square {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  font-size: 0.95rem;
+}
+
+.wish-float {
   position: fixed;
-  top: 12vh;
-  left: 50%;
-  transform: translateX(-50%);
-  font-family: var(--font-sans);
-  font-size: 0.85rem;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  opacity: 0.82;
-  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.8);
+  transform: translate(-50%, -50%) scale(0.92);
+  font-family: var(--font-display);
+  font-size: clamp(2.1rem, 5.2vw, 3.8rem);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.45s ease, transform 0.65s ease;
+  text-shadow: 0 0 28px rgba(255, 216, 138, 0.55), 0 4px 18px rgba(0, 0, 0, 0.8);
 }
 
-.epilogue-bar {
+.wish-float.is-visible {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+}
+
+.sanctuary-bar {
   pointer-events: auto;
   position: fixed;
-  bottom: 84px;
+  bottom: 66px;
   left: 50%;
   transform: translateX(-50%);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
+  gap: 14px;
   text-align: center;
-  width: min(92vw, 420px);
+  width: min(92vw, 440px);
 }
 
-.epilogue-hint {
+.sanctuary-note {
   margin: 0;
-  font-size: 0.86rem;
-  color: var(--text-muted);
-  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.75);
+  font-size: 0.78rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.9);
 }
 
-.control-dock {
-  pointer-events: auto;
+.utility-rail {
   position: fixed;
-  bottom: 18px;
-  left: 50%;
-  transform: translateX(-50%);
+  bottom: 20px;
+  right: 26px;
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px;
-  width: min(96vw, 520px);
+  align-items: center;
+  gap: 10px;
+  z-index: 4;
 }
 
-.pill-btn {
+.rail-link {
+  background: none;
+  border: 0;
+  padding: 6px 2px;
+  min-height: 44px;
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  padding: 0 14px;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: var(--surface-glass);
-  color: var(--text-main);
+  color: var(--ink-soft);
   font-family: var(--font-sans);
-  font-size: 0.82rem;
-  font-weight: 500;
+  font-size: 0.72rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
   text-decoration: none;
   cursor: pointer;
-  backdrop-filter: blur(12px);
-  transition: border-color 0.2s ease, background 0.2s ease;
+  transition: color 0.2s ease;
 }
 
-.pill-btn:hover,
-.pill-btn:focus-visible {
-  border-color: var(--border-soft);
-  background: rgba(18, 30, 58, 0.88);
+.rail-link:hover,
+.rail-link:focus-visible {
+  color: var(--gold);
   outline: none;
 }
 
-.pill-link {
-  border-color: rgba(255, 208, 106, 0.28);
-  color: var(--accent-warm);
+.rail-link[aria-pressed='false'] {
+  opacity: 0.45;
+}
+
+.rail-dot {
+  color: rgba(255, 212, 122, 0.35);
+  font-size: 0.85rem;
 }
 
 .cards-modal {
   pointer-events: auto;
   position: fixed;
   inset: 0;
-  background: rgba(4, 8, 18, 0.72);
-  backdrop-filter: blur(10px);
+  background: rgba(3, 6, 16, 0.76);
+  backdrop-filter: blur(12px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -230,11 +293,10 @@ body {
   width: min(100%, 760px);
   max-height: 86vh;
   overflow-y: auto;
-  border-radius: 22px;
-  border: 1px solid var(--border-soft);
-  background: rgba(9, 16, 33, 0.92);
-  padding: 24px;
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+  border: 1px solid var(--gold-line);
+  background: var(--sheet-bg);
+  padding: 28px;
+  box-shadow: 0 28px 72px rgba(0, 0, 0, 0.65);
 }
 
 .cards-header {
@@ -242,25 +304,16 @@ body {
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 20px;
+  margin-bottom: 22px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid rgba(255, 212, 122, 0.16);
 }
 
 .cards-heading {
   margin: 0;
   font-family: var(--font-display);
-  font-size: clamp(1.7rem, 4vw, 2.3rem);
-  font-weight: 600;
-}
-
-.icon-close {
-  width: 44px;
-  height: 44px;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: transparent;
-  color: var(--text-main);
-  font-size: 1rem;
-  cursor: pointer;
+  font-size: clamp(1.8rem, 4vw, 2.4rem);
+  font-weight: 500;
 }
 
 .cards-grid {
@@ -271,59 +324,58 @@ body {
 
 .wish-card {
   text-align: left;
-  min-height: 98px;
-  padding: 16px;
-  border-radius: 16px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: var(--surface-card);
-  color: var(--text-main);
+  min-height: 102px;
+  padding: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: var(--card-bg);
+  color: var(--ink);
   cursor: pointer;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 8px;
-  transition: transform 0.2s ease, border-color 0.2s ease;
+  gap: 10px;
+  transition: border-color 0.2s ease, background 0.2s ease;
 }
 
 .wish-card:hover,
 .wish-card:focus-visible {
-  transform: translateY(-2px);
-  border-color: var(--card-accent, var(--accent-gold));
+  border-color: var(--card-accent, var(--gold));
+  background: rgba(22, 36, 66, 0.85);
   outline: none;
 }
 
 .wish-card-tag {
-  font-size: 0.72rem;
-  letter-spacing: 0.12em;
+  font-size: 0.68rem;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: var(--card-accent, var(--accent-gold));
+  color: var(--card-accent, var(--gold));
   font-weight: 600;
 }
 
 .wish-card-title {
   font-family: var(--font-display);
-  font-size: 1.25rem;
+  font-size: 1.28rem;
   font-weight: 600;
   line-height: 1.2;
 }
 
 .card-detail {
-  padding: 8px 4px;
+  padding: 8px 2px;
 }
 
 .detail-title {
-  margin: 0 0 12px;
+  margin: 0 0 14px;
   font-family: var(--font-display);
-  font-size: clamp(1.8rem, 4vw, 2.4rem);
-  font-weight: 600;
-  color: var(--accent-warm);
+  font-size: clamp(1.9rem, 4vw, 2.6rem);
+  font-weight: 500;
+  color: var(--gold);
 }
 
 .detail-message {
-  margin: 0 0 24px;
-  font-size: 1.04rem;
-  line-height: 1.7;
-  color: var(--text-muted);
+  margin: 0 0 26px;
+  font-size: 1.05rem;
+  line-height: 1.75;
+  color: var(--ink-soft);
 }
 
 [hidden] {
@@ -335,8 +387,20 @@ body {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .epilogue-bar {
-    bottom: 112px;
+  .brand-mark {
+    top: 16px;
+    left: 16px;
+  }
+
+  .utility-rail {
+    right: 50%;
+    transform: translateX(50%);
+    bottom: 12px;
+    white-space: nowrap;
+  }
+
+  .sanctuary-bar {
+    bottom: 64px;
   }
 }
 
@@ -345,9 +409,8 @@ body {
     grid-template-columns: 1fr;
   }
 
-  .pill-btn {
-    padding: 0 12px;
-    font-size: 0.78rem;
+  .cards-sheet {
+    padding: 20px;
   }
 }
 

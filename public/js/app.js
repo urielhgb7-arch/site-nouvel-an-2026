@@ -1,13 +1,11 @@
 /**
  * @file app.js
- * @brief Controleur minimal de l'experience « Minuit 2027 · L'Abri sous les Etoiles » :
- *        orchestre les 3 actes (Attente -> Minuit & Voeux -> Epilogue & Cartes Amis),
- *        les controles discrets (Son, Neige, Rejouer) et le ciel 100% interactif.
+ * @brief Controleur de « Minuit 2027 · Le Sanctuaire Cache » (Three.js 3D + Web Audio + boutons hairline or).
  */
 
 import { FRIENDS_CARDS_2027 } from './events-2026.js';
 import { createSoundEngine } from './sound-engine.js';
-import { createSkyEngine } from './sky-engine.js';
+import { createScene3D2027 } from './scene-3d-2027.js';
 
 /**
  * @brief Cree un bouton de carte ami sans innerHTML (securite DOM stricte).
@@ -35,15 +33,14 @@ function buildFriendCard(card, onSelect) {
 }
 
 /**
- * @brief Initialise l'application apres le chargement du DOM.
+ * @brief Initialise l'experience 3D et les controles discrets.
  */
 function bootstrap() {
   const canvas = document.getElementById('sky-canvas');
-  const heroOverlay = document.getElementById('hero-overlay');
+  const arrivalOverlay = document.getElementById('arrival-overlay');
   const launchBtn = document.getElementById('launch-btn');
-  const countdownEl = document.getElementById('countdown-display');
-  const wishLiveEl = document.getElementById('wish-live');
-  const epilogueBar = document.getElementById('epilogue-bar');
+  const wishFloat = document.getElementById('wish-float');
+  const sanctuaryBar = document.getElementById('sanctuary-bar');
   const openCardsBtn = document.getElementById('open-cards-btn');
   const cardsModal = document.getElementById('cards-modal');
   const cardsGrid = document.getElementById('cards-grid');
@@ -59,11 +56,8 @@ function bootstrap() {
 
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const sound = createSoundEngine();
+  let wishTimer = 0;
 
-  /**
-   * @brief Ouvre une carte de voeux en grand dans la modale.
-   * @param {object} card Carte selectionnee.
-   */
   const openCardDetail = (card) => {
     sound.playCardTone();
     detailRecipient.textContent = card.recipient || 'Pour toi';
@@ -73,12 +67,16 @@ function bootstrap() {
     cardDetail.hidden = false;
   };
 
-  /**
-   * @brief Revient a la grille des 6 cartes.
-   */
   const showCardsGrid = () => {
     cardDetail.hidden = true;
     cardsGrid.hidden = false;
+  };
+
+  const openCardsModal = () => {
+    sound.unlock();
+    sound.playCardTone();
+    showCardsGrid();
+    cardsModal.hidden = false;
   };
 
   if (cardsGrid) {
@@ -87,88 +85,74 @@ function bootstrap() {
     }
   }
 
-  /**
-   * @brief Met a jour l'interface minimaliste selon l'acte actif.
-   * @param {string} act Acte courant ('WAITING' | 'COUNTDOWN' | 'MIDNIGHT' | 'EPILOGUE').
-   */
   const syncActUi = (act) => {
-    heroOverlay.hidden = act !== 'WAITING';
-    countdownEl.hidden = act !== 'COUNTDOWN';
-    wishLiveEl.hidden = act !== 'MIDNIGHT';
-    epilogueBar.hidden = act !== 'EPILOGUE';
-    if (act === 'WAITING') {
-      wishLiveEl.textContent = '';
+    arrivalOverlay.hidden = act !== 'ARRIVAL';
+    sanctuaryBar.hidden = act !== 'SANCTUARY';
+    if (act !== 'CELEBRATION') {
+      wishFloat.classList.remove('is-visible');
+    }
+    if (act === 'ARRIVAL') {
       cardsModal.hidden = true;
     }
   };
 
-  const sky = createSkyEngine(canvas, {
+  const scene3d = createScene3D2027(canvas, {
     sound,
     reducedMotion,
     onActChange: syncActUi,
-    onCountdown: (sec) => {
-      countdownEl.textContent = String(sec);
-    },
-    onWishChange: (label, color) => {
-      wishLiveEl.textContent = label;
-      wishLiveEl.style.color = color;
+    onWishChange: (label, color, xPct, yPct) => {
+      wishFloat.textContent = label;
+      wishFloat.style.color = color || '#FFE4A8';
+      wishFloat.style.left = `${xPct}%`;
+      wishFloat.style.top = `${yPct}%`;
+      wishFloat.classList.add('is-visible');
+      window.clearTimeout(wishTimer);
+      wishTimer = window.setTimeout(() => {
+        wishFloat.classList.remove('is-visible');
+      }, 1750);
     },
   });
 
-  syncActUi(reducedMotion ? 'EPILOGUE' : 'WAITING');
+  syncActUi(reducedMotion ? 'SANCTUARY' : 'ARRIVAL');
 
-  launchBtn?.addEventListener('click', () => {
-    sky?.startCountdown();
+  launchBtn?.addEventListener('click', () => scene3d?.startCelebration());
+  openCardsBtn?.addEventListener('click', openCardsModal);
+  cardsCloseBtn?.addEventListener('click', () => { cardsModal.hidden = true; });
+  detailBackBtn?.addEventListener('click', showCardsGrid);
+  cardsModal?.addEventListener('click', (ev) => {
+    if (ev.target === cardsModal) cardsModal.hidden = true;
   });
 
   snowBtn?.addEventListener('click', () => {
-    const active = sky?.toggleSnow();
+    const active = scene3d?.toggleSnow();
     snowBtn.setAttribute('aria-pressed', String(Boolean(active)));
-    snowBtn.textContent = active ? 'Neige : ON' : 'Neige : OFF';
+    snowBtn.textContent = active ? 'Neige' : 'Neige off';
   });
 
   soundBtn?.addEventListener('click', () => {
     const active = sound.toggle();
     soundBtn.setAttribute('aria-pressed', String(active));
-    soundBtn.textContent = active ? 'Son : ON' : 'Son : OFF';
+    soundBtn.textContent = active ? 'Son' : 'Muet';
   });
 
-  replayBtn?.addEventListener('click', () => {
-    sky?.replay();
-  });
-
-  openCardsBtn?.addEventListener('click', () => {
-    sound.unlock();
-    sound.playCardTone();
-    showCardsGrid();
-    cardsModal.hidden = false;
-  });
-
-  cardsCloseBtn?.addEventListener('click', () => {
-    cardsModal.hidden = true;
-  });
-
-  detailBackBtn?.addEventListener('click', showCardsGrid);
-
-  cardsModal?.addEventListener('click', (ev) => {
-    if (ev.target === cardsModal) cardsModal.hidden = true;
-  });
+  replayBtn?.addEventListener('click', () => scene3d?.replay());
 
   canvas?.addEventListener('pointermove', (ev) => {
-    sky?.movePointer(ev.clientX, ev.clientY);
+    const nx = (ev.clientX / Math.max(1, window.innerWidth)) * 2 - 1;
+    const ny = (ev.clientY / Math.max(1, window.innerHeight)) * 2 - 1;
+    scene3d?.setPointerLook(nx, ny);
   });
 
   canvas?.addEventListener('pointerdown', (ev) => {
-    sky?.movePointer(ev.clientX, ev.clientY);
-    sky?.tapSky(ev.clientX, ev.clientY);
+    scene3d?.tapAt(ev.clientX, ev.clientY, openCardsModal);
   });
 
   window.addEventListener('keydown', (ev) => {
     if (ev.key === 'Escape' && !cardsModal.hidden) {
       cardsModal.hidden = true;
-    } else if (ev.code === 'Space' && sky?.getAct() === 'WAITING') {
+    } else if (ev.code === 'Space' && scene3d?.getAct() === 'ARRIVAL') {
       ev.preventDefault();
-      sky.startCountdown();
+      scene3d.startCelebration();
     }
   });
 }
