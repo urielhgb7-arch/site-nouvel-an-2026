@@ -4,18 +4,15 @@ Site compagnon de **Minuit à l'Abri** (`https://minuit-a-labri.vercel.app/`), c
 
 ## Parcours Interactif en 4 Actes (Blender 5.3 + Three.js 0.174 HDR)
 
-1. **Acte 1 · L'Appel de Stormbreaker (`CHALET_AXE` -> `SUMMON_WALK`)** :
-   - **Clairière, 11 proches humains 3D anatomiques (MakeHuman / MPFB2 CC0) & observateur humain 3D** (`public/assets/scene-nouvel-an.glb` et `public/assets/human-observer.glb`, générés par `blender/human_mpfb.py`).
-   - **Sceau d'atterrissage Asgardien 1:1** (`public/assets/bifrost-seal.webp`, `1024x1024` entrelacs nordiques et runes Elder Futhark épousant la courbure 3D exacte de la neige avec gravure radiale incandescente, arcs électriques cyan et braises montantes).
-   - **Stormbreaker 2K HDR** (`public/assets/stormbreaker.glb`, reconstruit 1:1 en 3D volumétrique sous Blender 5.3 avec métal Uru, runes Bifröst émissives et manche Groot) est planté dans la neige.
-   - Cliquer sur Stormbreaker déclenche l'approche caméra, l'élévation de la hache et la chute verticale du faisceau prismatique du Bifröst.
-2. **Acte 2 · Pont Arc-en-Ciel & Galerie Cylindrique 360° de 2026 (`BIFROST_GALLERY` / `PORTAL_DIVE`)** :
-   - **Pont Arc-en-Ciel cristallin** horizontal sous la silhouette de l'observateur central.
-   - **Lignes de lumière parallèles du Bifröst** (style *Thor: Ragnarok* : émeraude, cyan électrique, blanc chaud, or ambré, magenta sur cosmos étoilé).
-   - **8 ouvertures dimensionnelles incurvées à 360°** retraçant les événements marquants de 2026 : rotation fluide à la souris, au doigt ou à la molette, et plongée interactive au clic sur chaque ouverture.
-3. **Acte 3 · Aurore Boréale, Sceau Asgardien & Gant de l'Infini 2K HDR (`AURORA_GAUNTLET`)** :
-   - Atterrissage sur le **sceau géométrique du Bifröst** gravé dans la neige sous une **Aurore Boréale GLSL** ondulante, avec Stormbreaker replanté à proximité.
-   - **Gant de l'Infini 2K HDR** (`public/assets/infinity-gauntlet.glb`, bronze ciselé + `RoomEnvironment` PMREM + **6 cabochons 3D facettés** alignés au millimètre sur les 6 Pierres d'Infini).
+1. **Acte 1 · L'Abri en Charpente PBR & Stormbreaker (Vue 1re Personne · `CHALET_AXE` -> `SUMMON_WALK`)** :
+   - **Hangar nordique en charpente bois massif PBR** (fermes King-Post, chevrons, bardeaux d'ardoise givrés, lanternes suspendues, socle Asgardien en pierre et or), **18 épicéas boréaux texturés PBR** et **11 humains 3D anatomiques MPFB2** habillés en parkas d'hiver 3D (`public/assets/scene-nouvel-an.glb`).
+   - **Main droite humaine 1re personne à 5 doigts** (`public/assets/fp-hand.glb`, extraite et lissée `Subsurf` depuis MPFB2) visible au premier plan avec rotation libre de la tête à `360°`.
+   - **Stormbreaker 2K HDR** (`public/assets/stormbreaker.glb`) planté dans la neige : cliquer dessus fait avancer la main et déclenche la chute du Bifröst.
+2. **Acte 2 · Pont Arc-en-Ciel en Vue Subjective 1re Personne & Cylindre 360° (`BIFROST_GALLERY` / `PORTAL_DIVE`)** :
+   - **Vue subjective 1re personne** (zéro mannequin bouchant la vue) : on voit sa propre main droite + Stormbreaker à gauche avec le **Pont Arc-en-Ciel cristallin** et les flux parallèles du Bifröst droit devant soi, et on tourne librement la tête à `360°` (souris, tactile ou flèches clavier) pour explorer et traverser les **8 ouvertures de 2026**.
+3. **Acte 3 · Le Bifröst Rentre dans le Sol & Le Gant sous le Hangar (`AURORA_GAUNTLET` -> `GAUNTLET_FPS`)** :
+   - Le faisceau prismatique du Bifröst retombe du ciel et **s'enfonce dans le sol** au cœur du **Sceau Asgardien 1:1** (`public/assets/bifrost-seal.webp`) entouré des proches humains.
+   - **Sous la charpente illuminée du Hangar**, le **Gant de l'Infini 2K HDR** flotte sur son socle en pierre et or, puis s'équipe directement sur **ta main 1re personne** (environnement HDR nocturne sur-mesure sans tache blanche + 6 vrais joyaux GLSL facettés) avant le **Snap**.
 4. **Acte 4 · Le Snap, la Faille Blanche 3D & les Cartes Cadeaux Amis (`SNAP_WHITE`)** :
    - Claquer des doigts déclenche l'onde énergétique des 6 Pierres, un flash blanc maîtrisé (désactivé sous `prefers-reduced-motion`), l'ouverture d'une **faille blanche 3D** dans le ciel et la grille de **6 cartes cadeaux pour les proches**.
    - Chaque carte active la **Pierre d'Infini** correspondante sur le Gant 3D pour amplifier et agrandir le vœu à l'écran, accompagnée d'effets sonores Web Audio procéduraux légers.

@@ -7,7 +7,7 @@ import random
 import bpy
 import bmesh
 from mathutils import Vector, Matrix, Euler
-from materials_and_env import terrain_height
+from materials_and_env import terrain_height, apply_box_uvs
 
 
 def _link_clean(obj, col):
@@ -41,162 +41,186 @@ def _join_objects(objs, name, col):
     return joined
 
 
-def _add_branch_frond(bm_foliage, bm_snow, origin, angle, length, width, droop, seed):
-    """@brief Ajoute une branche de sapin dense avec touffes laterales et coiffe de neige organique."""
+def _add_spruce_bough(bm_bark, bm_foliage, bm_snow, origin, angle, length, width, droop, seed):
+    """@brief Sculpt une vraie branche d'epicea nordique : rameau central boise, éventails d'aiguilles superposes et coussins de neige."""
     rng = random.Random(seed)
     dir_xy = Vector((math.cos(angle), math.sin(angle), 0.0))
     perp_xy = Vector((-math.sin(angle), math.cos(angle), 0.0))
 
-    def build_tuft(start_pt, d_vec, p_vec, t_len, t_w, t_droop, snow_ratio):
-        """@brief Genere une touffe de branche de sapin et sa coiffe de neige."""
+    # 1. Rameau boise fin central qui ploie sous le poids de la neige
+    spine_pts = []
+    steps = 5
+    for s in range(steps + 1):
+        t = s / float(steps)
+        z_c = origin.z - droop * (t ** 1.32) + (0.035 * length if s == steps else 0.0)
+        pt = Vector((origin.x, origin.y, z_c)) + dir_xy * (length * t) + perp_xy * (math.sin(t * 3.1) * 0.03 * length)
+        spine_pts.append(pt)
+
+    for s in range(steps):
+        p0, p1 = spine_pts[s], spine_pts[s + 1]
+        r0 = max(0.012, 0.038 * (1.0 - s / float(steps)) * min(1.3, length * 0.5))
+        r1 = max(0.008, r0 * 0.72)
+        seg_v0 = [
+            bm_bark.verts.new(p0 + perp_xy * (math.cos(a) * r0) + Vector((0.0, 0.0, math.sin(a) * r0)))
+            for a in (0.0, 1.57, 3.14, 4.71)
+        ]
+        seg_v1 = [
+            bm_bark.verts.new(p1 + perp_xy * (math.cos(a) * r1) + Vector((0.0, 0.0, math.sin(a) * r1)))
+            for a in (0.0, 1.57, 3.14, 4.71)
+        ]
+        for k in range(4):
+            kn = (k + 1) % 4
+            bm_bark.faces.new((seg_v0[k], seg_v0[kn], seg_v1[kn], seg_v1[k]))
+
+    def add_needle_cluster(anchor, c_dir, c_perp, c_len, c_w, c_droop, with_snow=True):
+        """@brief Ajoute une grappe d'aiguilles d'epicea effilee a profil en V inverse + neige sur l'arete superieure."""
+        n_seg = 4
         rings = []
-        snow_rings = []
-        steps = 3
-        for s in range(steps + 1):
-            t = s / steps
-            dist = t_len * t
-            z_curve = start_pt.z - t_droop * (t ** 1.38) + math.sin(t * math.pi) * 0.09 * t_len
-            if s == steps:
-                z_curve += 0.04 * t_len  # pointe legerement relevee
-            half_w = t_w * math.sin(max(0.10, 1.0 - t * 0.88) * math.pi * 0.56) * (1.0 - t * 0.28)
-            thick = (0.16 + 0.11 * (1.0 - t)) * max(0.30, t_len * 0.36)
-            twist = rng.uniform(-0.03, 0.03)
-            center = Vector((start_pt.x, start_pt.y, z_curve)) + d_vec * dist
+        s_rings = []
+        for i in range(n_seg + 1):
+            u = i / float(n_seg)
+            envelope = math.sin(max(0.08, (1.0 - u * 0.86)) * math.pi * 0.62) * (0.55 + 0.65 * math.sin(u * math.pi * 0.82 + 0.25))
+            hw = c_w * envelope
+            th = max(0.025, c_w * 0.26 * (1.0 - u * 0.55))
+            ctr = anchor + c_dir * (c_len * u) + Vector((0.0, 0.0, -c_droop * (u ** 1.25)))
+            # Profil en chevron (crete centrale haute + deux ailes d'aiguilles tombantes) -> silhouette tres realiste !
             rings.append([
-                bm_foliage.verts.new(center + p_vec * half_w + Vector((0.0, 0.0, -thick * 0.28 + twist))),
-                bm_foliage.verts.new(center + Vector((0.0, 0.0, thick * 0.62))),
-                bm_foliage.verts.new(center - p_vec * half_w + Vector((0.0, 0.0, -thick * 0.28 - twist))),
-                bm_foliage.verts.new(center + Vector((0.0, 0.0, -thick * 0.68))),
+                bm_foliage.verts.new(ctr + c_perp * hw + Vector((0.0, 0.0, -th * 0.95))),
+                bm_foliage.verts.new(ctr + c_perp * (hw * 0.45) + Vector((0.0, 0.0, th * 0.35))),
+                bm_foliage.verts.new(ctr + Vector((0.0, 0.0, th * 0.72))),
+                bm_foliage.verts.new(ctr - c_perp * (hw * 0.45) + Vector((0.0, 0.0, th * 0.35))),
+                bm_foliage.verts.new(ctr - c_perp * hw + Vector((0.0, 0.0, -th * 0.95))),
+                bm_foliage.verts.new(ctr + Vector((0.0, 0.0, -th * 0.32))),
             ])
-            if s < steps and snow_ratio > 0.0:
-                sw = half_w * snow_ratio
-                sh = thick * 0.42
-                snow_rings.append([
-                    bm_snow.verts.new(center + p_vec * sw + Vector((0.0, 0.0, thick * 0.30))),
-                    bm_snow.verts.new(center + Vector((0.0, 0.0, thick * 0.62 + sh * 0.48))),
-                    bm_snow.verts.new(center - p_vec * sw + Vector((0.0, 0.0, thick * 0.30))),
-                    bm_snow.verts.new(center + Vector((0.0, 0.0, thick * 0.20))),
+            if with_snow and 0 < i < n_seg and hw > 0.06:
+                sw = hw * rng.uniform(0.46, 0.64)
+                sh = th * 0.62
+                s_rings.append([
+                    bm_snow.verts.new(ctr + c_perp * sw + Vector((0.0, 0.0, th * 0.08))),
+                    bm_snow.verts.new(ctr + Vector((0.0, 0.0, th * 0.72 + sh))),
+                    bm_snow.verts.new(ctr - c_perp * sw + Vector((0.0, 0.0, th * 0.08))),
+                    bm_snow.verts.new(ctr + Vector((0.0, 0.0, th * 0.25))),
                 ])
-        for s in range(steps):
-            r0, r1 = rings[s], rings[s + 1]
-            for k in range(4):
-                kn = (k + 1) % 4
+
+        for i in range(n_seg):
+            r0, r1 = rings[i], rings[i + 1]
+            for k in range(6):
+                kn = (k + 1) % 6
                 bm_foliage.faces.new((r0[k], r0[kn], r1[kn], r1[k]))
         bm_foliage.faces.new(rings[0][::-1])
         bm_foliage.faces.new(rings[-1])
-        for s in range(len(snow_rings) - 1):
-            r0, r1 = snow_rings[s], snow_rings[s + 1]
-            for k in range(4):
-                kn = (k + 1) % 4
-                bm_snow.faces.new((r0[k], r0[kn], r1[kn], r1[k]))
-        if snow_rings:
-            bm_snow.faces.new(snow_rings[0][::-1])
-            bm_snow.faces.new(snow_rings[-1])
 
-    build_tuft(origin, dir_xy, perp_xy, length, width, droop, 0.56)
-    # Deux rameaux lateraux pour un feuillage riche et sculpte
-    if length > 0.75:
+        if len(s_rings) >= 2:
+            for i in range(len(s_rings) - 1):
+                r0, r1 = s_rings[i], s_rings[i + 1]
+                for k in range(4):
+                    kn = (k + 1) % 4
+                    bm_snow.faces.new((r0[k], r0[kn], r1[kn], r1[k]))
+            bm_snow.faces.new(s_rings[0][::-1])
+            bm_snow.faces.new(s_rings[-1])
+
+    # Grappe principale le long du rameau
+    add_needle_cluster(origin + dir_xy * (length * 0.12), dir_xy, perp_xy, length * 0.90, width * 0.75, droop * 0.92, with_snow=True)
+
+    # Sous-rameaux secondaires en chevrons lateraux (cassent completement l'aspect cone lisse !)
+    n_pairs = 3 if length > 1.15 else (2 if length > 0.65 else 1)
+    for ip in range(n_pairs):
+        u_anc = 0.24 + (ip / max(1, n_pairs)) * 0.52
+        anc = spine_pts[min(steps, int(round(u_anc * steps)))]
         for side in (-1, 1):
-            sub_ang = angle + side * rng.uniform(0.42, 0.62)
-            sub_dir = Vector((math.cos(sub_ang), math.sin(sub_ang), 0.0))
-            sub_perp = Vector((-math.sin(sub_ang), math.cos(sub_ang), 0.0))
-            anchor = origin + dir_xy * (length * rng.uniform(0.32, 0.48))
-            anchor.z -= droop * 0.28
-            build_tuft(anchor, sub_dir, sub_perp, length * 0.56, width * 0.64, droop * 0.48, 0.44)
+            sa = angle + side * rng.uniform(0.46, 0.74)
+            sd = Vector((math.cos(sa), math.sin(sa), 0.0))
+            sp = Vector((-math.sin(sa), math.cos(sa), 0.0))
+            sub_l = length * (0.56 - u_anc * 0.26) * rng.uniform(0.82, 1.14)
+            add_needle_cluster(anc, sd, sp, sub_l, width * 0.54, droop * 0.44, with_snow=(ip < 2 and rng.random() > 0.22))
 
 
 def create_pine_tree(name, location, scale_factor, mats, col, seed=1):
-    """@brief Sculpt un sapin realiste compose d'un tronc courbe et de couronnes de branches enneigees.
-    @param name Nom de l'objet final.
-    @param location Tuple (x, y) monde.
-    @param scale_factor Facteur d'echelle globale.
-    @param mats Dictionnaire materiaux.
-    @param col Collection cible.
-    @param seed Graine aleatoire pour unicite organique.
-    @return Objet sapin fusionne.
-    """
+    """@brief Sculpt un grand epicea boreale realiste PBR (14 couronnes asymetriques, aiguilles sombres texturees et neige)."""
     rng = random.Random(seed)
     tx, ty = location
-    tz = terrain_height(tx, ty) - 0.12
+    tz = terrain_height(tx, ty) - 0.10
     parts = []
-    height = 5.4 * scale_factor
+    height = 6.35 * scale_factor
 
-    # Tronc legerement courbe avec empatement racinaire
     bm_t = bmesh.new()
     trunk_rings = []
-    for s in range(7):
-        t = s / 6.0
-        z = t * height * 0.92
-        bend_x = math.sin(t * math.pi) * rng.uniform(-0.14, 0.14) * scale_factor
+    for s in range(9):
+        t = s / 8.0
+        z = t * height * 0.95
+        bend_x = math.sin(t * math.pi) * rng.uniform(-0.12, 0.12) * scale_factor
         bend_y = math.sin(t * math.pi * 0.9) * rng.uniform(-0.10, 0.10) * scale_factor
-        rad = (0.30 * (1.0 - t * 0.85) + (0.14 if s == 0 else 0.0)) * scale_factor
+        rad = (0.24 * (1.0 - t * 0.88) + (0.11 if s == 0 else 0.0)) * scale_factor
         ring = []
-        for k in range(8):
-            a = (math.pi * 2.0 * k) / 8.0
-            r_j = rad * (1.0 + (0.16 * math.sin(a * 3.0) if s == 0 else 0.0))
+        for k in range(10):
+            a = (math.pi * 2.0 * k) / 10.0
+            r_j = rad * (1.0 + (0.18 * math.sin(a * 3.0) if s == 0 else 0.03 * math.cos(a * 4.0 + s)))
             ring.append(bm_t.verts.new((bend_x + math.cos(a) * r_j, bend_y + math.sin(a) * r_j, z)))
         trunk_rings.append(ring)
-    for s in range(6):
-        for k in range(8):
-            kn = (k + 1) % 8
+    for s in range(8):
+        for k in range(10):
+            kn = (k + 1) % 10
             bm_t.faces.new((trunk_rings[s][k], trunk_rings[s][kn], trunk_rings[s + 1][kn], trunk_rings[s + 1][k]))
     bm_t.faces.new(trunk_rings[-1])
-    mesh_t = bpy.data.meshes.new(f"{name}_TrunkMesh")
-    bm_t.to_mesh(mesh_t)
-    bm_t.free()
-    trunk = bpy.data.objects.new(f"{name}_Trunk", mesh_t)
-    trunk.data.materials.append(mats["bark"])
-    _link_clean(trunk, col)
-    parts.append(trunk)
 
-    # 8 couronnes de branches individuelles tombantes + neige
     bm_f = bmesh.new()
     bm_s = bmesh.new()
-    tiers = 8
+    tiers = 14
     for tier in range(tiers):
-        frac = tier / (tiers - 1)
-        z_tier = (0.95 + frac * (height * 0.82 - 0.65)) * (1.0 if scale_factor >= 0.8 else 0.96)
-        tier_len = (2.15 * (1.0 - frac * 0.72) + 0.24) * scale_factor
-        tier_w = (0.64 * (1.0 - frac * 0.56) + 0.14) * scale_factor
-        droop = (0.68 * (1.0 - frac * 0.58) + 0.12) * scale_factor
-        count = 9 if tier < 3 else (7 if tier < 6 else 5)
-        offset_a = tier * 0.58 + rng.uniform(-0.18, 0.18)
+        frac = tier / float(tiers - 1)
+        z_tier = 0.55 + frac * (height * 0.93 - 0.55)
+        profile = ((1.0 - frac * 0.90) ** 0.85) * (0.92 + 0.12 * math.sin(tier * 2.1))
+        tier_len = (2.25 * profile + 0.16) * scale_factor
+        tier_w = (0.50 * profile + 0.10) * scale_factor
+        droop = (0.72 * profile + 0.08) * scale_factor
+        count = 8 if tier < 4 else (7 if tier < 9 else (5 if tier < 12 else 4))
+        offset_a = tier * 0.77 + rng.uniform(-0.22, 0.22)
         for b in range(count):
-            ang = offset_a + (math.pi * 2.0 * b) / count + rng.uniform(-0.14, 0.14)
-            blen = tier_len * rng.uniform(0.86, 1.12)
-            _add_branch_frond(
-                bm_f, bm_s,
-                Vector((0.0, 0.0, z_tier)), ang, blen, tier_w, droop,
-                seed * 100 + tier * 17 + b
+            if tier < 11 and rng.random() < 0.08:
+                continue
+            ang = offset_a + (math.pi * 2.0 * b) / count + rng.uniform(-0.18, 0.18)
+            blen = tier_len * rng.uniform(0.82, 1.16)
+            _add_spruce_bough(
+                bm_t, bm_f, bm_s,
+                Vector((0.0, 0.0, z_tier + rng.uniform(-0.04, 0.04) * scale_factor)),
+                ang, blen, tier_w, droop,
+                seed * 131 + tier * 19 + b,
             )
 
-    # Flèche terminale
-    bmesh.ops.create_cone(
-        bm_f, cap_ends=True, cap_tris=False, segments=7,
-        radius1=0.22 * scale_factor, radius2=0.02 * scale_factor,
-        depth=0.92 * scale_factor,
-        matrix=Matrix.Translation((0.0, 0.0, height * 0.92))
-    )
+    # Fleche sommitale dense sans aucun espace vide avec la derniere couronne !
+    for tip_z, tip_r in ((height * 0.89, 0.34), (height * 0.94, 0.22)):
+        bmesh.ops.create_cone(
+            bm_f, cap_ends=True, cap_tris=False, segments=7,
+            radius1=tip_r * scale_factor, radius2=0.02 * scale_factor,
+            depth=0.62 * scale_factor,
+            matrix=Matrix.Translation((0.0, 0.0, tip_z)),
+        )
 
-    mesh_f = bpy.data.meshes.new(f"{name}_FoliageMesh")
-    bm_f.to_mesh(mesh_f)
-    bm_f.free()
-    foliage = bpy.data.objects.new(f"{name}_Foliage", mesh_f)
-    foliage.data.materials.append(mats["pine_deep"] if seed % 2 == 0 else mats["pine_mid"])
-    _link_clean(foliage, col)
-    parts.append(foliage)
-
-    mesh_s = bpy.data.meshes.new(f"{name}_SnowMesh")
-    bm_s.to_mesh(mesh_s)
-    bm_s.free()
-    snow = bpy.data.objects.new(f"{name}_Snow", mesh_s)
-    snow.data.materials.append(mats["snow_cap"])
-    _link_clean(snow, col)
-    parts.append(snow)
+    for bm_cur, mat_cur, lbl, uv_sc in (
+        (bm_t, mats["bark"], "Trunk", 1.35),
+        (bm_f, mats["pine_deep"] if seed % 2 == 0 else mats["pine_mid"], "Foliage", 1.85),
+        (bm_s, mats["snow_cap"], "Snow", 0.75),
+    ):
+        bmesh.ops.remove_doubles(bm_cur, verts=bm_cur.verts, dist=0.004)
+        bmesh.ops.recalc_face_normals(bm_cur, faces=bm_cur.faces)
+        m = bpy.data.meshes.new(f"{name}_{lbl}Mesh")
+        bm_cur.to_mesh(m)
+        bm_cur.free()
+        o = bpy.data.objects.new(f"{name}_{lbl}", m)
+        o.data.materials.append(mat_cur)
+        apply_box_uvs(o, uv_sc)
+        _link_clean(o, col)
+        parts.append(o)
 
     tree = _join_objects(parts, name, col)
+    dec = tree.modifiers.new(name="DecimatePine", type="DECIMATE")
+    dec.ratio = 0.42
+    dec.delimit = {"MATERIAL"}
+    bpy.context.view_layer.objects.active = tree
+    bpy.ops.object.modifier_apply(modifier=dec.name)
+    tree.data.validate(clean_customdata=False)
     tree.location = (tx, ty, tz)
-    tree.rotation_euler = (0.0, 0.0, rng.uniform(0.0, math.pi * 2.0))
+    tree.rotation_euler = (rng.uniform(-0.02, 0.02), rng.uniform(-0.02, 0.02), rng.uniform(0.0, math.pi * 2.0))
     return tree
 
 

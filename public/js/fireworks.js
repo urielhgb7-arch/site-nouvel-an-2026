@@ -77,47 +77,56 @@ export function startNewYearShow() {
 
   const syncPhaseUi = (phase) => {
     for (const b of pillBtns) {
-      b.classList.toggle('is-active', b.dataset.phase === phase || (phase === 'SUMMON_WALK' && b.dataset.phase === 'CHALET_AXE'));
+      const match = b.dataset.phase === phase
+        || (phase === 'SUMMON_WALK' && b.dataset.phase === 'CHALET_AXE')
+        || (phase === 'GAUNTLET_FPS' && b.dataset.phase === 'AURORA_GAUNTLET');
+      b.classList.toggle('is-active', match);
     }
     if (sanctuary) sanctuary.hidden = phase !== 'SNAP_WHITE';
     if (promptBanner) promptBanner.hidden = phase === 'SNAP_WHITE' || phase === 'PORTAL_DIVE';
 
     const copy = {
       CHALET_AXE: [
-        '1 · Minuit Moins Une à l\'Abri',
-        'ACTE I · 31 DÉCEMBRE 2026 · 23:59',
-        'Autour du pavillon illuminé, tes proches guettent minuit. Dans la neige bleutée, Stormbreaker vibre d\'éclairs d\'Uru : saisis la hache pour appeler le Bifröst.',
-        'Appeler le Bifröst ⚡',
+        '1 · L\'Abri & Stormbreaker (Vue 1re Personne)',
+        'ACTE I · VUE SUBJECTIVE · TOURNE LA TÊTE À 360°',
+        'Glisse pour tourner la tête autour de la clairière et du hangar en charpente. Clique sur Stormbreaker devant ta main pour appeler le Bifröst.',
+        'Saisir Stormbreaker ⚡',
       ],
       SUMMON_WALK: [
         '1 · La Frappe du Bifröst',
-        'ASCENSION · LE CIEL SE DÉCHIRE',
-        'Ta main se referme sur le bois de Groot. Le faisceau arc-en-ciel frappe la neige, grave ses premières runes ardentes et t\'emporte à travers les étoiles...',
+        'ASCENSION · LE FAISCEAU PERCUTE LA NEIGE',
+        'Ta main saisit Stormbreaker : le Bifröst déchire le ciel, s\'enfonce dans la neige et t\'emporte sur le Pont Arc-en-Ciel...',
         'Traversée...',
       ],
       BIFROST_GALLERY: [
-        '2 · Pont Arc-en-Ciel & Mémoire 2026',
-        'ACTE II · ENTRE DEUX ANNÉES · CYLINDRE 360°',
-        'Debout sur le Pont Arc-en-Ciel au cœur des flux du Bifröst, tourne à 360° pour revisiter les 8 chapitres marquants de 2026 ou clique sur une ouverture.',
-        'Descendre vers 2027 →',
+        '2 · Pont Bifröst (Vue 1re Personne · 360°)',
+        'ACTE II · TA MAIN & LE BIFRÖST DEVANT TOI',
+        'Avance sur le Pont Arc-en-Ciel en vue 1re personne : tourne la tête à 360° pour explorer les 8 ouvertures de 2026 ou clique pour entrer dedans.',
+        'Atterrir en 2027 →',
       ],
       PORTAL_DIVE: [
         '2 · Chapitre Marquant de 2026',
         'MÉMOIRE VIVANTE · OUVERTURE DIMENSIONNELLE',
-        'Un moment clé de 2026 s\'ouvre devant toi avant le grand saut vers la nouvelle année.',
+        'Un événement marquant de 2026 s\'ouvre devant toi.',
         'Continuer',
       ],
       AURORA_GAUNTLET: [
-        '3 · Le Sceau Brûlé & L\'Éveil du Gant',
-        'ACTE III · ATTERRISSAGE SOUS L\'AURORE BORÉALE',
-        'Le Bifröst laisse son sceau runique incandescent fumant dans la neige. Face à tes proches, les six Pierres du Gant de l\'Infini s\'éveillent : à toi de claquer des doigts.',
+        '3 · Impact Bifröst & Gant sous le Hangar',
+        'ACTE III · LE BIFRÖST RENTRE DANS LE SOL',
+        'Le Bifröst plonge dans le sceau brûlé au milieu de tes proches. Au fond, sous la charpente illuminée du hangar, le Gant de l\'Infini t\'attend sur son socle.',
+        'Équiper le Gant sous le Hangar 🧤',
+      ],
+      GAUNTLET_FPS: [
+        '3 · Gant Équipé (Vue 1re Personne)',
+        'SOUS LE HANGAR · LES 6 PIERRES SUR TA MAIN',
+        'Le Gant de l\'Infini est sur ta main ! Tourne la tête à 360° sous la charpente du hangar puis claque des doigts pour ouvrir 2027.',
         'Claquer des doigts (SNAP) 🫰',
       ],
       SNAP_WHITE: [
         '4 · Faille 2027 & Sanctuaire des Proches',
         'ACTE IV · 1ER JANVIER 2027 · 00:00',
-        'La faille temporelle s\'est ouverte sur 2027. Choisis une carte pour projeter l\'énergie de sa Pierre d\'Infini.',
-        'Revoir le Sceau & le Gant',
+        'La faille temporelle s\'est ouverte sur 2027. Choisis une carte : ta main gantée projette l\'énergie de sa Pierre d\'Infini.',
+        'Revoir le Hangar & le Gant',
       ],
     };
     const [lbl, kick, txt, cta] = copy[phase] || copy.CHALET_AXE;
@@ -212,13 +221,25 @@ export function startNewYearShow() {
       playCosmicSfx('summon');
       world.setPhase('SUMMON_WALK');
     } else if (ph === 'BIFROST_GALLERY') {
+      playCosmicSfx('summon');
       world.setPhase('AURORA_GAUNTLET');
     } else if (ph === 'AURORA_GAUNTLET') {
+      playCosmicSfx('stone');
+      world.equipGauntlet();
+    } else if (ph === 'GAUNTLET_FPS') {
       playCosmicSfx('snap');
       world.triggerSnap();
     } else if (ph === 'SNAP_WHITE') {
       world.setPhase('AURORA_GAUNTLET');
     }
+  });
+
+  window.addEventListener('keydown', (ev) => {
+    if (!world) return;
+    if (ev.key === 'ArrowLeft' || ev.key === 'q' || ev.key === 'a') world.rotateView(-42, 0);
+    else if (ev.key === 'ArrowRight' || ev.key === 'd') world.rotateView(42, 0);
+    else if (ev.key === 'ArrowUp' || ev.key === 'z' || ev.key === 'w') world.advanceBridge(12);
+    else if (ev.key === 'ArrowDown' || ev.key === 's') world.advanceBridge(-12);
   });
 
   for (const b of pillBtns) {

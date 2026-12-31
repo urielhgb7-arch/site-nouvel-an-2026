@@ -1,20 +1,71 @@
 /**
  * @file bifrost-shaders.js
- * @brief Shaders Three.js GLSL haute fidelite :
- *        - Pont Arc-en-Ciel 3D cristallin biseaute a caustiques prismatiques,
- *        - Flux volumetriques multi-couches du Bifrost (Thor: Ragnarok),
- *        - Colonne verticale prismatique du Bifrost + Sceau Asgardien 1:1 brule dans la neige (bifrost-seal.webp),
- *        - Galerie cylindrique 360 degres d'ouvertures illustrees 2026 & rehaussement PBR/joyaux 3D du Gant.
+ * @brief Shaders Three.js GLSL photorealistes :
+ *        - Environnement HDR nocturne sur-mesure (zero tache blanche RoomEnvironment sur le bronze du Gant !),
+ *        - Pont Arc-en-Ciel 3D cristallin biseaute + Flux Bifrost Thor: Ragnarok + Colonne verticale qui rentre dans le sol,
+ *        - Sceau Asgardien 1:1 (bifrost-seal.webp) epousant le terrain enneige + Vapeur volumetrique,
+ *        - Joyaux 3D facettes a coeur incandescent & arcs electriques pour le Gant de l'Infini.
  */
 
 /**
- * @brief Cree le Pont Arc-en-Ciel 3D cristallin facette avec bordures biseautees sous l'observateur humain.
+ * @brief Construit une texture HDR PMREM nocturne sur-mesure (ciel bleu nuit, aurore emeraude/cyan, lueur chaude ambre du hangar)
+ *        pour donner au bronze du Gant et a l'acier Uru des reflets metalliques riches sans aucune tache blanche surexposee !
+ * @param {typeof import('../vendor/three/three.module.min.js')} THREE Instance Three.js.
+ * @param {import('../vendor/three/three.module.min.js').PMREMGenerator} pmrem Generateur PMREM.
+ * @return {import('../vendor/three/three.module.min.js').Texture} Texture HDR d'environnement.
+ */
+export function buildCinematicNightEnv(THREE, pmrem) {
+  const envScene = new THREE.Scene();
+  envScene.background = new THREE.Color('#060C1C');
+
+  const mkPanel = (color, intensity, pos, look, sx, sy) => {
+    const c = new THREE.Color(color).multiplyScalar(intensity);
+    const m = new THREE.Mesh(
+      new THREE.PlaneGeometry(sx, sy),
+      new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide }),
+    );
+    m.position.set(pos[0], pos[1], pos[2]);
+    m.lookAt(look[0], look[1], look[2]);
+    envScene.add(m);
+  };
+
+  // Voute d'aurore boreale douce + reflets chauds de charpente/lanterne + contre-jour cyan Bifrost
+  mkPanel('#26E6FF', 2.4, [-7, 7, 5], [0, 0, 0], 8, 5);
+  mkPanel('#2BFF98', 1.8, [0, 10, -4], [0, 0, 0], 12, 6);
+  mkPanel('#FFB048', 3.1, [6, 3.5, 6], [0, 0, 0], 7, 5);
+  mkPanel('#FFD88A', 2.2, [-4, -2, 7], [0, 0, 0], 6, 4);
+  mkPanel('#7A42FF', 1.5, [7, 6, -6], [0, 0, 0], 8, 5);
+
+  const tex = pmrem.fromScene(envScene, 0.055).texture;
+  return tex;
+}
+
+/**
+ * @brief Hauteur exacte du terrain enneige Blender en coordonnees glTF Three.js (x_gltf = x_b, z_gltf = -y_b).
+ * @param {number} wx Coordonnee X monde Three.js.
+ * @param {number} wz Coordonnee Z monde Three.js.
+ * @return {number} Hauteur Y exacte de la neige.
+ */
+export function sampleSnowHeightGltf(wx, wz) {
+  const yb = -wz;
+  const rSeal = Math.hypot(wx, yb - 0.5);
+  const rHangar = Math.hypot(wx * 0.8, yb - 6.2);
+  const flat = Math.max(Math.exp(-(rSeal * rSeal) / 42.0), Math.exp(-(rHangar * rHangar) / 36.0));
+  const hills = 0.52 * Math.sin(wx * 0.24 + 0.4) * Math.cos(yb * 0.19)
+    + 0.38 * Math.sin(wx * 0.14 - yb * 0.18)
+    + 0.018 * Math.pow(Math.max(0.0, rSeal - 6.5), 1.42);
+  const rear = Math.max(0.0, (yb - 10.5) * 0.08);
+  return (hills + rear) * (1.0 - 0.92 * flat);
+}
+
+/**
+ * @brief Cree le Pont Arc-en-Ciel 3D cristallin facette qui s'etend devant le joueur en vue 1re personne.
  * @param {typeof import('../vendor/three/three.module.min.js')} THREE Instance Three.js.
  * @return {{mesh: import('../vendor/three/three.module.min.js').Group, update: (t: number, speed: number) => void}} Pont 3D.
  */
 export function createRainbowBridgeMesh(THREE) {
   const group = new THREE.Group();
-  const geo = new THREE.BoxGeometry(3.6, 0.24, 116, 18, 1, 140);
+  const geo = new THREE.BoxGeometry(3.8, 0.24, 128, 20, 1, 150);
   const uniforms = { uTime: { value: 0 }, uSpeed: { value: 1.0 } };
 
   const mat = new THREE.ShaderMaterial({
@@ -40,10 +91,10 @@ export function createRainbowBridgeMesh(THREE) {
       varying vec3 vNormalW;
 
       vec3 bifrostPrism(float t) {
-        vec3 c0 = vec3(0.08, 0.96, 0.60);
-        vec3 c1 = vec3(0.14, 0.86, 1.00);
-        vec3 c2 = vec3(1.00, 0.78, 0.28);
-        vec3 c3 = vec3(1.00, 0.26, 0.62);
+        vec3 c0 = vec3(0.06, 0.96, 0.58);
+        vec3 c1 = vec3(0.14, 0.88, 1.00);
+        vec3 c2 = vec3(1.00, 0.78, 0.26);
+        vec3 c3 = vec3(1.00, 0.24, 0.62);
         vec3 c4 = vec3(0.56, 0.34, 1.00);
         float s = fract(t) * 5.0;
         if (s < 1.0) return mix(c0, c1, s);
@@ -54,45 +105,40 @@ export function createRainbowBridgeMesh(THREE) {
       }
 
       void main() {
-        float ux = vLocalPos.x / 1.8;
-        float zNorm = (vLocalPos.z + 58.0) / 116.0;
-        float flow = vLocalPos.z * 0.48 - uTime * (2.6 * uSpeed);
+        float ux = vLocalPos.x / 1.9;
+        float zNorm = (vLocalPos.z + 64.0) / 128.0;
+        float flow = vLocalPos.z * 0.52 - uTime * (2.8 * uSpeed);
 
-        // Facettes cristallines losanges/triangles refractives (comme le verre prismatique du concept art)
-        float fA = abs(fract(ux * 1.65 + flow * 0.35) - 0.5);
-        float fB = abs(fract(ux * 1.65 - flow * 0.35) - 0.5);
-        float fC = abs(fract(ux * 3.30 + 0.25) - 0.5);
-        float bevel = smoothstep(0.055, 0.005, min(min(fA, fB), fC * 0.85));
-        float cellId = floor(ux * 3.3 + flow * 0.7) * 0.17 + floor(ux * 1.65 - flow * 0.7) * 0.23;
+        float fA = abs(fract(ux * 1.7 + flow * 0.34) - 0.5);
+        float fB = abs(fract(ux * 1.7 - flow * 0.34) - 0.5);
+        float fC = abs(fract(ux * 3.4 + 0.25) - 0.5);
+        float bevel = smoothstep(0.052, 0.005, min(min(fA, fB), fC * 0.85));
+        float cellId = floor(ux * 3.4 + flow * 0.68) * 0.17 + floor(ux * 1.7 - flow * 0.68) * 0.23;
 
-        vec3 specA = bifrostPrism(ux * 0.72 + cellId * 0.18 - uTime * 0.22);
+        vec3 specA = bifrostPrism(ux * 0.75 + cellId * 0.18 - uTime * 0.24);
         vec3 specB = bifrostPrism(ux * 1.35 - flow * 0.08 + 0.35);
-        vec3 crystalBase = mix(vec3(0.05, 0.10, 0.20), specA, 0.62);
+        vec3 crystalBase = mix(vec3(0.04, 0.09, 0.19), specA, 0.64);
 
-        // Veines d'energie internes ultra-rapides sous la glace cristalline
-        float caustic = pow(0.5 + 0.5 * sin(ux * 14.0 + sin(flow * 1.3) * 2.2), 3.2);
-        float surge = 0.55 + 0.45 * sin(flow * 1.9 - uTime * 5.0);
-        vec3 col = crystalBase * (0.45 + 0.85 * caustic * surge) + specB * bevel * 0.95;
+        float caustic = pow(0.5 + 0.5 * sin(ux * 15.0 + sin(flow * 1.3) * 2.2), 3.0);
+        float surge = 0.55 + 0.45 * sin(flow * 2.0 - uTime * 5.2);
+        vec3 col = crystalBase * (0.48 + 0.88 * caustic * surge) + specB * bevel * 0.96;
 
-        // Reflet speculaire vitreux au centre et rives biseautees incandescentes
-        float centerSheen = exp(-ux * ux * 3.5) * 0.32;
         float rail = smoothstep(0.76, 0.98, abs(ux));
-        col += vec3(0.95, 0.98, 1.0) * (centerSheen + bevel * 0.38) + mix(vec3(0.35, 0.95, 1.0), vec3(1.0, 0.86, 0.55), rail) * rail * 1.15;
+        col += vec3(0.95, 0.99, 1.0) * (bevel * 0.35) + mix(vec3(0.32, 0.96, 1.0), vec3(1.0, 0.86, 0.52), rail) * rail * 1.25;
 
-        // Tranche laterale 3D du pont
         if (abs(vNormalW.y) < 0.4) {
-          col = bifrostPrism(flow * 0.15) * 1.25 + vec3(0.35, 0.85, 1.0) * 0.4;
+          col = bifrostPrism(flow * 0.15) * 1.3 + vec3(0.35, 0.85, 1.0) * 0.4;
         }
 
-        float distFade = smoothstep(0.0, 0.10, zNorm) * smoothstep(1.0, 0.93, zNorm);
-        float alpha = clamp((0.76 + 0.18 * bevel + 0.20 * rail) * distFade, 0.0, 0.97);
+        float distFade = smoothstep(0.0, 0.10, zNorm) * smoothstep(1.0, 0.95, zNorm);
+        float alpha = clamp((0.80 + 0.16 * bevel + 0.18 * rail) * distFade, 0.0, 0.98);
         gl_FragColor = vec4(col, alpha);
       }
     `,
   });
 
   const deck = new THREE.Mesh(geo, mat);
-  deck.position.set(0, -1.56, -44);
+  deck.position.set(0, -1.35, -48);
   group.add(deck);
 
   return {
@@ -105,15 +151,10 @@ export function createRainbowBridgeMesh(THREE) {
 }
 
 /**
- * @brief Cree une couche cylindrique GLSL de rubans plasma paralleles du Bifrost (style Thor: Ragnarok).
- * @param {typeof import('../vendor/three/three.module.min.js')} THREE Instance Three.js.
- * @param {number} radius Rayon du cylindre.
- * @param {number} freq Frequence angulaire des stries.
- * @param {number} opacityMul Gain d'opacite.
- * @return {{mesh: import('../vendor/three/three.module.min.js').Mesh, uni: {uTime: {value: number}, uSpeed: {value: number}}}} Couche.
+ * @brief Cree une couche cylindrique GLSL de flux plasma paralleles du Bifrost (Thor: Ragnarok).
  */
 function buildRagnarokStreamCylinder(THREE, radius, freq, opacityMul) {
-  const geo = new THREE.CylinderGeometry(radius, radius * 0.92, 128, 56, 1, true);
+  const geo = new THREE.CylinderGeometry(radius, radius * 0.92, 136, 56, 1, true);
   geo.rotateX(Math.PI * 0.5);
   const uni = { uTime: { value: 0 }, uSpeed: { value: 1.0 }, uFreq: { value: freq }, uGain: { value: opacityMul } };
   const mat = new THREE.ShaderMaterial({
@@ -169,33 +210,27 @@ function buildRagnarokStreamCylinder(THREE, radius, freq, opacityMul) {
 
       void main() {
         float ang = vUv.x * uFreq;
-        float zFlow = vUv.y * 2.8 - uTime * (2.15 * uSpeed);
-
+        float zFlow = vUv.y * 2.8 - uTime * (2.25 * uSpeed);
         float n1 = noise(vec2(ang * 1.35, zFlow));
         float n2 = noise(vec2(ang * 3.8, zFlow * 1.9));
-        float razor = pow(abs(sin(ang * 4.2 + n1 * 1.8)), 12.0);
-        float sheet = pow(max(0.0, n1 * 0.68 + n2 * 0.32 - 0.18), 2.3);
-
-        // Degage une voute celeste etoilee au zenith pour le contraste spatial
-        float angleRad = vUv.x * 6.28318;
-        float sideWeight = 0.42 + 0.58 * abs(cos(angleRad));
-
-        float intensity = (sheet * 1.25 + razor * 1.65) * sideWeight * uGain;
+        float razor = pow(abs(sin(ang * 4.2 + n1 * 1.8)), 11.0);
+        float sheet = pow(max(0.0, n1 * 0.68 + n2 * 0.32 - 0.16), 2.2);
+        float sideWeight = 0.48 + 0.52 * abs(cos(vUv.x * 6.28318));
+        float intensity = (sheet * 1.3 + razor * 1.7) * sideWeight * uGain;
         vec3 col = ragnarokSpectrum(vUv.x * 3.2 + n1 * 0.32);
-        col = mix(col, vec3(1.0, 0.99, 0.95), clamp(razor * 0.55, 0.0, 0.65));
-
-        float endFade = smoothstep(0.0, 0.15, vUv.y) * smoothstep(1.0, 0.14, vUv.y);
-        gl_FragColor = vec4(col * intensity * endFade, clamp(intensity * endFade * 0.78, 0.0, 0.92));
+        col = mix(col, vec3(1.0, 0.99, 0.95), clamp(razor * 0.55, 0.0, 0.68));
+        float endFade = smoothstep(0.0, 0.14, vUv.y) * smoothstep(1.0, 0.12, vUv.y);
+        gl_FragColor = vec4(col * intensity * endFade, clamp(intensity * endFade * 0.82, 0.0, 0.94));
       }
     `,
   });
   const mesh = new THREE.Mesh(geo, mat);
-  mesh.position.z = -40;
+  mesh.position.z = -42;
   return { mesh, uni };
 }
 
 /**
- * @brief Cree les flux volumetriques multi-couches du Bifrost (2 gaines plasma GLSL + faisceaux 3D + halo d'horizon).
+ * @brief Cree les flux volumetriques multi-couches du Bifrost entourant le joueur a 360 degres.
  * @param {typeof import('../vendor/three/three.module.min.js')} THREE Instance Three.js.
  * @param {boolean} isMobile Adapte la densite sur mobile.
  * @return {{group: import('../vendor/three/three.module.min.js').Group, update: (dt: number, t: number, speed: number) => void}} Flux Bifrost.
@@ -203,10 +238,10 @@ function buildRagnarokStreamCylinder(THREE, radius, freq, opacityMul) {
 export function createBifrostLightStreams(THREE, isMobile) {
   const group = new THREE.Group();
   const outerLayer = buildRagnarokStreamCylinder(THREE, 14.0, 34.0, 1.48);
-  const innerLayer = buildRagnarokStreamCylinder(THREE, 9.8, 48.0, 0.86);
+  const innerLayer = buildRagnarokStreamCylinder(THREE, 9.8, 48.0, 0.88);
   group.add(outerLayer.mesh, innerLayer.mesh);
 
-  const count = isMobile ? 84 : 170;
+  const count = isMobile ? 84 : 175;
   const beamGeo = new THREE.PlaneGeometry(0.13, 22.0);
   beamGeo.rotateX(Math.PI * 0.5);
   const palette = ['#2BFF98', '#26E6FF', '#FFF9EC', '#FFB340', '#FF4FA3', '#68B6FF'];
@@ -214,21 +249,21 @@ export function createBifrostLightStreams(THREE, isMobile) {
 
   for (let i = 0; i < count; i += 1) {
     const theta = Math.random() * Math.PI * 2;
-    const rad = 3.9 + Math.random() * 8.6;
-    if (Math.abs(Math.cos(theta) * rad) < 2.3 && Math.sin(theta) * rad < 0.7) continue;
+    const rad = 3.8 + Math.random() * 8.8;
+    if (Math.abs(Math.cos(theta) * rad) < 2.2 && Math.sin(theta) * rad < 0.8) continue;
     const mat = new THREE.MeshBasicMaterial({
       color: palette[i % palette.length],
       transparent: true,
-      opacity: 0.42 + Math.random() * 0.52,
+      opacity: 0.44 + Math.random() * 0.52,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       side: THREE.DoubleSide,
     });
     const m = new THREE.Mesh(beamGeo, mat);
-    m.position.set(Math.cos(theta) * rad, Math.sin(theta) * rad * 0.74 + 0.55, -Math.random() * 94);
+    m.position.set(Math.cos(theta) * rad, Math.sin(theta) * rad * 0.74 + 0.55, -Math.random() * 98);
     m.rotation.z = theta;
     group.add(m);
-    beams.push({ mesh: m, spd: 30 + Math.random() * 44 });
+    beams.push({ mesh: m, spd: 32 + Math.random() * 44 });
   }
 
   return {
@@ -241,7 +276,7 @@ export function createBifrostLightStreams(THREE, isMobile) {
       for (const b of beams) {
         b.mesh.position.z += b.spd * speed * dt;
         if (b.mesh.position.z > 14) {
-          b.mesh.position.z = -88 - Math.random() * 16;
+          b.mesh.position.z = -90 - Math.random() * 16;
         }
       }
     },
@@ -249,7 +284,8 @@ export function createBifrostLightStreams(THREE, isMobile) {
 }
 
 /**
- * @brief Cree la colonne verticale prismatique arc-en-ciel du Bifrost qui frappe la neige au decollage et a l'atterrissage.
+ * @brief Cree la colonne prismatique verticale du Bifrost qui tombe du ciel étoilé et RENTRE physiquement dans le sol
+ *        (y = -1.5 -> +34m) avec onde d'impact et couronne de plasma au point de contact avec le Sceau Asgardien !
  * @param {typeof import('../vendor/three/three.module.min.js')} THREE Instance Three.js.
  * @return {{group: import('../vendor/three/three.module.min.js').Group, update: (t: number, intensity: number) => void}} Colonne 3D.
  */
@@ -264,80 +300,89 @@ export function createVerticalBifrostColumn(THREE) {
     side: THREE.DoubleSide,
     vertexShader: `
       varying vec2 vUv;
+      varying vec3 vNormalV;
+      varying vec3 vViewDir;
       void main() {
         vUv = uv;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vNormalV = normalize(normalMatrix * normal);
+        vViewDir = normalize(-mv.xyz);
+        gl_Position = projectionMatrix * mv;
       }
     `,
     fragmentShader: `
       uniform float uTime;
       uniform float uIntensity;
       varying vec2 vUv;
+      varying vec3 vNormalV;
+      varying vec3 vViewDir;
 
       vec3 colSpectrum(float x) {
-        vec3 a = vec3(0.10, 0.95, 0.58);
-        vec3 b = vec3(0.16, 0.86, 1.00);
-        vec3 c = vec3(1.00, 0.78, 0.30);
-        vec3 d = vec3(0.95, 0.28, 0.68);
-        float s = fract(x) * 4.0;
-        if (s < 1.0) return mix(a, b, s);
-        if (s < 2.0) return mix(b, c, s - 1.0);
-        if (s < 3.0) return mix(c, d, s - 2.0);
-        return mix(d, a, s - 3.0);
+        vec3 c0 = vec3(0.08, 0.96, 0.58);
+        vec3 c1 = vec3(0.14, 0.88, 1.00);
+        vec3 c2 = vec3(1.00, 0.76, 0.26);
+        vec3 c3 = vec3(0.96, 0.24, 0.66);
+        vec3 c4 = vec3(0.55, 0.32, 1.00);
+        float s = fract(x) * 5.0;
+        if (s < 1.0) return mix(c0, c1, s);
+        if (s < 2.0) return mix(c1, c2, s - 1.0);
+        if (s < 3.0) return mix(c2, c3, s - 2.0);
+        if (s < 4.0) return mix(c3, c4, s - 3.0);
+        return mix(c4, c0, s - 4.0);
       }
 
       void main() {
-        float streaks = 0.55 + 0.45 * sin(vUv.x * 44.0 + uTime * 3.0);
-        float descend = 0.72 + 0.28 * sin(vUv.y * 22.0 + uTime * 16.0);
-        vec3 rainbow = colSpectrum(vUv.x * 2.0 + uTime * 0.25);
-        vec3 hotCore = mix(rainbow, vec3(1.0, 0.98, 0.92), 0.48 * streaks);
-        float vFade = smoothstep(0.0, 0.08, vUv.y) * smoothstep(1.0, 0.75, vUv.y);
-        float alpha = clamp(streaks * descend * vFade * uIntensity, 0.0, 0.96);
-        gl_FragColor = vec4(hotCore * (1.35 * uIntensity), alpha);
+        // Multiples entiers exacts de 2*PI + fondu Fresnel sur les bords -> ZERO couture UV et ZERO bord dur de cylindre !
+        float tau = 6.2831853;
+        float razor1 = pow(0.5 + 0.5 * sin(vUv.x * tau * 9.0 + sin(vUv.y * 7.0 + uTime * 5.5)), 4.5);
+        float razor2 = pow(0.5 + 0.5 * cos(vUv.x * tau * 5.0 - uTime * 3.2), 3.8);
+        float plunge = 0.58 + 0.42 * sin(vUv.y * 26.0 + uTime * 20.0);
+        float edgeSoft = pow(abs(dot(normalize(vNormalV), normalize(vViewDir))), 1.75);
+        vec3 rainbow = colSpectrum(vUv.x * 2.0 - uTime * 0.22);
+        float groundFlare = exp(-pow((vUv.y - 0.045) * 20.0, 2.0)) * 0.65;
+        float ribbons = razor1 * 0.68 + razor2 * 0.32;
+        vec3 col = rainbow * (0.38 + 0.95 * ribbons * plunge) + vec3(0.40, 0.94, 1.0) * groundFlare;
+        float topFade = smoothstep(1.0, 0.70, vUv.y);
+        float alpha = clamp((0.10 + 0.50 * ribbons * plunge + groundFlare * 0.5) * edgeSoft * topFade * uIntensity, 0.0, 0.65);
+        gl_FragColor = vec4(col * edgeSoft * uIntensity, alpha);
       }
     `,
   });
 
-  const outer = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 2.05, 34, 40, 1, true), mat);
-  const coreMat = new THREE.MeshBasicMaterial({
-    color: '#FFF9EA',
+  // Plonge sous y=0 (y=-1.5 -> +34.5) avec un rayon fin et translucide pour laisser admirer le Hangar et le Gant !
+  const outer = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 1.24, 36, 48, 1, true), mat);
+  outer.position.y = 16.5;
+
+  const innerMat = mat.clone();
+  innerMat.uniforms = { uTime: uni.uTime, uIntensity: uni.uIntensity };
+  const inner = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.48, 36, 32, 1, true), innerMat);
+  inner.position.y = 16.5;
+
+  const crownMat = new THREE.MeshBasicMaterial({
+    color: '#38E8FF',
     transparent: true,
     opacity: 0,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
     side: THREE.DoubleSide,
   });
-  const core = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.82, 34, 24, 1, true), coreMat);
-  outer.position.y = 17;
-  core.position.y = 17;
-  group.add(outer, core);
+  const crown = new THREE.Mesh(new THREE.RingGeometry(0.48, 1.85, 48), crownMat);
+  crown.rotation.x = -Math.PI * 0.5;
+  crown.position.y = 0.12;
+
+  group.add(outer, inner, crown);
 
   return {
     group,
     update(t, intensity) {
       uni.uTime.value = t;
       uni.uIntensity.value = intensity;
-      coreMat.opacity = Math.min(0.95, intensity * 0.92);
-      outer.rotation.y = t * 1.4;
+      outer.rotation.y = t * 0.85;
+      inner.rotation.y = -t * 1.45;
+      crownMat.opacity = Math.min(0.55, intensity * (0.36 + 0.16 * Math.sin(t * 9.0)));
+      crown.scale.setScalar(1.0 + 0.08 * Math.sin(t * 7.5));
     },
   };
-}
-
-/**
- * @brief Hauteur exacte du terrain enneige Blender en coordonnees glTF Three.js (x_gltf = x_b, z_gltf = -y_b).
- * @param {number} wx Coordonnee X monde Three.js.
- * @param {number} wz Coordonnee Z monde Three.js.
- * @return {number} Hauteur Y exacte de la neige.
- */
-function sampleSnowHeightGltf(wx, wz) {
-  const yb = -wz;
-  const r = Math.hypot(wx, yb - 1.5);
-  const flat = Math.exp(-(r * r) / 48.0);
-  const hills = 0.55 * Math.sin(wx * 0.24 + 0.4) * Math.cos(yb * 0.19)
-    + 0.42 * Math.sin(wx * 0.14 - yb * 0.18)
-    + 0.018 * Math.pow(Math.max(0.0, r - 6.0), 1.45);
-  const rear = Math.max(0.0, (yb - 9.0) * 0.08);
-  return (hills + rear) * (1.0 - 0.90 * flat);
 }
 
 /**
@@ -386,22 +431,24 @@ export function createAsgardianGroundSeal(THREE, maxAniso = 8) {
         float runeLum = max(sealRgb.r, max(sealRgb.g, sealRgb.b));
 
         float charDisk = smoothstep(0.98, 0.72, r) * burnMask;
-        vec3 scorched = vec3(0.035, 0.028, 0.024);
+        vec3 scorched = vec3(0.032, 0.024, 0.020);
 
-        float emberPulse = 0.88 + 0.22 * sin(uTime * 3.4 - r * 9.0);
+        float emberPulse = 0.88 + 0.24 * sin(uTime * 3.6 - r * 9.0);
         float ang = atan(c.y, c.x);
         float arcWave = pow(max(0.0, sin(ang * 8.0 + sin(r * 18.0 - uTime * 7.5) * 2.4)), 14.0);
-        vec3 cyanArc = vec3(0.18, 0.92, 1.0) * arcWave * smoothstep(0.96, 0.25, r) * 0.85;
+        vec3 cyanArc = vec3(0.18, 0.94, 1.0) * arcWave * smoothstep(0.96, 0.18, r) * 0.95;
 
-        vec3 emissiveRunes = sealRgb * (1.55 * emberPulse) + vec3(1.0, 0.82, 0.35) * frontRing * 1.9 + cyanArc;
-        vec3 finalCol = mix(scorched, emissiveRunes, clamp(runeLum * 1.35 + frontRing + arcWave * 0.6, 0.0, 1.0));
-        float alpha = clamp(charDisk * 0.78 + runeLum * burnMask * 0.95 + frontRing * 0.9, 0.0, 0.97);
+        // Cratere central incandescent ou le faisceau du Bifrost rentre dans la terre !
+        float centerWell = exp(-r * r * 14.0) * 0.95;
+        vec3 emissiveRunes = sealRgb * (1.62 * emberPulse) + vec3(1.0, 0.84, 0.38) * frontRing * 1.9 + cyanArc + vec3(0.55, 0.95, 1.0) * centerWell;
+        vec3 finalCol = mix(scorched, emissiveRunes, clamp(runeLum * 1.38 + frontRing + arcWave * 0.65 + centerWell, 0.0, 1.0));
+        float alpha = clamp(charDisk * 0.82 + runeLum * burnMask * 0.96 + frontRing * 0.9 + centerWell * 0.9, 0.0, 0.98);
         gl_FragColor = vec4(finalCol, alpha);
       }
     `,
   });
 
-  const baseSize = 7.2;
+  const baseSize = 6.9;
   const geo = new THREE.PlaneGeometry(baseSize, baseSize, 32, 32);
   geo.rotateX(-Math.PI * 0.5);
   const baseXZ = Float32Array.from(geo.attributes.position.array);
@@ -422,7 +469,7 @@ export function createAsgardianGroundSeal(THREE, maxAniso = 8) {
     geo.attributes.position.needsUpdate = true;
     geo.computeBoundingSphere();
   };
-  placeAt(0, 4.45, 1.0);
+  placeAt(0, -0.4, 1.0);
 
   return {
     mesh,
@@ -436,14 +483,9 @@ export function createAsgardianGroundSeal(THREE, maxAniso = 8) {
 
 /**
  * @brief Peint l'illustration scenique specifique a chacun des 8 chapitres de 2026 dans son ouverture incurvee.
- * @param {CanvasRenderingContext2D} ctx Contexte 2D 768x480.
- * @param {object} ev Donnees evenement.
- * @param {number} idx Index (0..7).
- * @return {void}
  */
 function paintPortalArtwork(ctx, ev, idx) {
   if (idx % 4 === 0) {
-    // Horizon planetaire / eclipse solaire / aube cosmique
     ctx.fillStyle = '#050914';
     ctx.beginPath();
     ctx.arc(520, 390, 220, 0, Math.PI * 2);
@@ -454,7 +496,6 @@ function paintPortalArtwork(ctx, ev, idx) {
     ctx.arc(520, 390, 222, Math.PI * 1.08, Math.PI * 1.92);
     ctx.stroke();
   } else if (idx % 4 === 1) {
-    // Fusee / ascension lumineuse percant les nuages (comme sur le concept art !)
     ctx.strokeStyle = '#FFF6DF';
     ctx.lineWidth = 6;
     ctx.beginPath();
@@ -468,7 +509,6 @@ function paintPortalArtwork(ctx, ev, idx) {
       ctx.fill();
     }
   } else if (idx % 4 === 2) {
-    // Grande scene / projecteurs convergents & silhouettes vibrantes (comme le portail gauche du concept art !)
     for (let b = 0; b < 7; b += 1) {
       ctx.strokeStyle = b % 2 === 0 ? `${ev.accent}AA` : 'rgba(255,255,255,0.45)';
       ctx.lineWidth = 14;
@@ -478,7 +518,6 @@ function paintPortalArtwork(ctx, ev, idx) {
       ctx.stroke();
     }
   } else {
-    // Skyline nocturne & bouquets de feux d'artifice (comme le portail droit du concept art !)
     ctx.fillStyle = 'rgba(5, 10, 24, 0.85)';
     for (let tw = 0; tw < 14; tw += 1) {
       const h = 55 + ((tw * 47 + idx * 19) % 115);
@@ -500,10 +539,6 @@ function paintPortalArtwork(ctx, ev, idx) {
 
 /**
  * @brief Dessine une texture Canvas 2D haute resolution pour une ouverture "Evenement Marquant 2026".
- * @param {typeof import('../vendor/three/three.module.min.js')} THREE Instance Three.js.
- * @param {object} ev Objet evenement.
- * @param {number} idx Index.
- * @return {import('../vendor/three/three.module.min.js').CanvasTexture} Texture portail.
  */
 function buildEventPortalTexture(THREE, ev, idx) {
   const cvs = document.createElement('canvas');
@@ -577,20 +612,20 @@ function buildEventPortalTexture(THREE, ev, idx) {
 }
 
 /**
- * @brief Cree la Galerie Cylindrique 360 degres d'ouvertures incurvees autour de l'observateur humain central.
+ * @brief Cree la Galerie Cylindrique 360 degres d'ouvertures incurvees autour du regard 1re personne.
  * @param {typeof import('../vendor/three/three.module.min.js')} THREE Instance Three.js.
  * @param {ReadonlyArray<object>} events Liste EVENTS_2026.
  * @return {{group: import('../vendor/three/three.module.min.js').Group, portals: Array<object>, update: (t: number, velocity: number, hoveredId: string|null) => void}} Anneau 3D.
  */
 export function createCurvedPortalRing(THREE, events) {
   const group = new THREE.Group();
-  const radius = 7.5;
+  const radius = 7.6;
   const portals = [];
 
   for (let i = 0; i < events.length; i += 1) {
     const ev = events[i];
-    const angle = (i / events.length) * Math.PI * 2 + 0.38;
-    const rowY = i % 2 === 0 ? 0.55 : 2.15;
+    const angle = (i / events.length) * Math.PI * 2 + 0.36;
+    const rowY = i % 2 === 0 ? 0.35 : 1.75;
 
     const geo = new THREE.PlaneGeometry(3.9, 2.44, 28, 18);
     const tex = buildEventPortalTexture(THREE, ev, i);
@@ -616,7 +651,7 @@ export function createCurvedPortalRing(THREE, events) {
           vec3 p = position;
           float bend = (p.x * p.x) / (2.0 * uRadius);
           p.z += bend;
-          p.y += sin(uv.x * 3.14159) * uVelocity * 0.45;
+          p.y += sin(uv.x * 3.14159) * uVelocity * 0.40;
           p.z += uHover * 0.46;
           gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
         }
@@ -639,7 +674,7 @@ export function createCurvedPortalRing(THREE, events) {
 
     const mesh = new THREE.Mesh(geo, mat);
     mesh.position.set(Math.sin(angle) * radius, rowY, -Math.cos(angle) * radius);
-    mesh.lookAt(0, rowY * 0.85, 0);
+    mesh.lookAt(0, 0.55, 0);
     mesh.userData = { portalEvent: ev, portalIndex: i, baseAngle: angle, baseY: rowY };
     group.add(mesh);
     portals.push({ mesh, uniforms, event: ev });
@@ -660,12 +695,63 @@ export function createCurvedPortalRing(THREE, events) {
 }
 
 /**
- * @brief Sublime en Three.js les textures 2K et ajoute les vrais joyaux 3D en relief sur le Gant + eclats Bifrost sur Stormbreaker.
+ * @brief Cree un shader GLSL de Joyau d'Infini facette (bord profond sature + coeur stellaire incandescent + facettes Fresnel)
+ *        pour que les 6 Pierres du Gant ressemblent a de vrais cristaux cosmiques Marvel et non a des pastilles plates !
+ */
+function createInfinityJewelMaterial(THREE, hexColor) {
+  const baseCol = new THREE.Color(hexColor);
+  const uni = {
+    uColor: { value: baseCol },
+    uGlow: { value: 1.0 },
+    uTime: { value: 0 },
+  };
+  const mat = new THREE.ShaderMaterial({
+    uniforms: uni,
+    vertexShader: `
+      varying vec3 vNormalV;
+      varying vec3 vViewDir;
+      varying vec3 vLocal;
+      void main() {
+        vLocal = position;
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vNormalV = normalize(normalMatrix * normal);
+        vViewDir = normalize(-mv.xyz);
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 uColor;
+      uniform float uGlow;
+      uniform float uTime;
+      varying vec3 vNormalV;
+      varying vec3 vViewDir;
+      varying vec3 vLocal;
+      void main() {
+        vec3 n = normalize(cross(dFdx(vLocal), dFdy(vLocal)));
+        float ndv = clamp(dot(normalize(vNormalV), normalize(vViewDir)), 0.0, 1.0);
+        // Facettes cristallines nettes + coeur incandescent concentre + bord profond sature
+        float facetSpark = pow(abs(sin(n.x * 9.0 + n.y * 7.0 + uTime * 1.4)), 6.0);
+        float hotCore = pow(ndv, 2.8);
+        float rim = pow(1.0 - ndv, 2.4);
+        vec3 deepGem = uColor * 0.52;
+        vec3 midGem = uColor * (1.25 + 0.35 * facetSpark);
+        vec3 coreWhite = mix(uColor * 1.8, vec3(1.0, 0.99, 0.94), 0.72);
+        vec3 col = mix(deepGem, midGem, ndv) + coreWhite * hotCore * (0.68 * uGlow) + uColor * rim * (0.9 * uGlow);
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `,
+  });
+  return { mat, uni };
+}
+
+/**
+ * @brief Sublime en Three.js le bronze antique 2K du Gant (zero tache blanche, normal map renforcee, 6 vrais cristaux GLSL facettes
+ *        + arcs d'energie du Snap) et l'acier Uru de Stormbreaker.
  * @param {typeof import('../vendor/three/three.module.min.js')} THREE Instance Three.js.
  * @param {import('../vendor/three/three.module.min.js').Object3D} root Modele GLB charge.
  * @param {'gauntlet'|'stormbreaker'} kind Type d'artefact.
  * @param {number} maxAnisotropy Anisotropie maximale GPU.
- * @return {Array<import('../vendor/three/three.module.min.js').Mesh>} Sous-elements dynamiques (pierres / eclats).
+ * @return {Array<import('../vendor/three/three.module.min.js').Mesh>} Sous-elements dynamiques (6 joyaux).
  */
 export function enhanceMarvelPropInThree(THREE, root, kind, maxAnisotropy = 8) {
   const extras = [];
@@ -679,39 +765,35 @@ export function enhanceMarvelPropInThree(THREE, root, kind, maxAnisotropy = 8) {
       }
     }
     if (kind === 'gauntlet') {
-      m.envMapIntensity = 1.8;
-      m.roughness = Math.min(m.roughness ?? 0.35, 0.35);
-      m.metalness = Math.max(m.metalness ?? 0.9, 0.89);
+      // Bronze antique profond et cisele : reflets HDR maitrises, relief normal-map net, zero brulure blanche !
+      m.envMapIntensity = 0.78;
+      m.roughness = 0.42;
+      m.metalness = 0.88;
+      m.emissiveIntensity = 0.45;
+      if (m.normalScale) m.normalScale.set(1.45, 1.45);
     } else {
-      m.envMapIntensity = 1.95;
-      m.emissiveIntensity = 2.3;
+      m.envMapIntensity = 1.15;
+      m.emissiveIntensity = 2.1;
+      if (m.normalScale) m.normalScale.set(1.3, 1.3);
     }
   });
 
   if (kind === 'gauntlet') {
     const stoneSpecs = [
-      { id: 'power', color: '#B43CFF', pos: [-0.612, 0.480, -0.188], scale: [0.052, 0.068, 0.038] },
-      { id: 'reality', color: '#FF2948', pos: [-0.339, 0.527, -0.272], scale: [0.058, 0.076, 0.042] },
-      { id: 'space', color: '#249EFF', pos: [-0.018, 0.551, -0.254], scale: [0.058, 0.076, 0.042] },
-      { id: 'soul', color: '#FF881C', pos: [0.256, 0.527, -0.188], scale: [0.056, 0.074, 0.040] },
-      { id: 'mind', color: '#FFD426', pos: [-0.172, 0.124, -0.378], scale: [0.102, 0.138, 0.056] },
-      { id: 'time', color: '#1CF56E', pos: [0.660, 0.006, -0.162], scale: [0.050, 0.066, 0.038] },
+      { id: 'power', color: '#B43CFF', pos: [-0.612, 0.480, -0.192], scale: [0.052, 0.068, 0.040] },
+      { id: 'reality', color: '#FF2442', pos: [-0.339, 0.527, -0.276], scale: [0.058, 0.076, 0.044] },
+      { id: 'space', color: '#1C9CFF', pos: [-0.018, 0.551, -0.258], scale: [0.058, 0.076, 0.044] },
+      { id: 'soul', color: '#FF8414', pos: [0.256, 0.527, -0.192], scale: [0.056, 0.074, 0.042] },
+      { id: 'mind', color: '#FFC818', pos: [-0.172, 0.124, -0.382], scale: [0.100, 0.135, 0.058] },
+      { id: 'time', color: '#14F068', pos: [0.660, 0.006, -0.166], scale: [0.050, 0.066, 0.040] },
     ];
-    const gemGeo = new THREE.OctahedronGeometry(1, 1);
+    const gemGeo = new THREE.IcosahedronGeometry(1, 1);
     for (const st of stoneSpecs) {
-      const gemMat = new THREE.MeshPhysicalMaterial({
-        color: st.color,
-        emissive: st.color,
-        emissiveIntensity: 1.38,
-        roughness: 0.08,
-        metalness: 0.04,
-        clearcoat: 1.0,
-        clearcoatRoughness: 0.04,
-      });
-      const gem = new THREE.Mesh(gemGeo, gemMat);
+      const { mat, uni } = createInfinityJewelMaterial(THREE, st.color);
+      const gem = new THREE.Mesh(gemGeo, mat);
       gem.position.set(st.pos[0], st.pos[1], st.pos[2]);
       gem.scale.set(st.scale[0], st.scale[1], st.scale[2]);
-      gem.userData = { stoneId: st.id, baseColor: st.color, baseScale: st.scale };
+      gem.userData = { stoneId: st.id, baseColor: st.color, baseScale: st.scale, jewelUni: uni };
       root.add(gem);
       extras.push(gem);
     }

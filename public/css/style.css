@@ -141,10 +141,15 @@ html, body {
   transition: border-color 160ms ease, color 160ms ease, background 160ms ease;
 }
 
-.pill-btn.is-active, .pill-btn:hover {
+.pill-btn.is-active {
   border-color: var(--cyan);
   color: #FFFFFF;
-  background: rgba(16, 42, 76, 0.88);
+  background: rgba(16, 42, 76, 0.92);
+}
+
+.pill-btn:hover {
+  border-color: rgba(38, 230, 255, 0.6);
+  color: #FFFFFF;
 }
 
 .prompt-banner {

@@ -1,18 +1,19 @@
 /**
  * @file bifrost-world.js
- * @brief Monde 3D Three.js complet a narration cinematographique :
- *        1) Clairiere au clair de lune, vrais humains 3D MakeHuman & Stormbreaker 2K HDR + Frappe verticale du Bifrost,
- *        2) Pont Arc-en-Ciel 3D cristallin + Observateur humain 3D + Flux Ragnarok + Cylindre 360 d'Ouvertures 2026,
- *        3) Sceau Asgardien 1:1 brule dans la neige + Vapeur/Braises + Aurore Boreale + Gant 2K HDR -> Snap & Faille 2027.
+ * @brief Monde 3D Three.js a la 1re personne (First-Person POV + Regard 360 libre) :
+ *        1) Vue subjective dans la clairiere PBR (Hangar en charpente bois, epiceas boreaux, humains MPFB2) + main droite visible,
+ *        2) Traversee du Pont Arc-en-Ciel en 1re personne : on voit sa main + Stormbreaker et le Bifrost devant soi en tournant la tete a 360 degres,
+ *        3) Le Bifrost retombe et RENTRE dans le sol au milieu des humains ; le Gant de l'Infini repose sur son socle SOUS le Hangar,
+ *        4) Equipement du Gant sur la main 1re personne (rendu HDR bronze cisele + 6 joyaux GLSL + eclairs 3D) -> SNAP & Cartes 2027.
  */
 
 import * as THREE from '../vendor/three/three.module.min.js';
 import { GLTFLoader } from '../vendor/three/loaders/GLTFLoader.js';
-import { RoomEnvironment } from '../vendor/three/environments/RoomEnvironment.js';
 import { PERF_LIMITS } from './config.js';
 import { clamp } from './timeline.js';
 import { EVENTS_2026 } from './events-2026.js';
 import {
+  buildCinematicNightEnv,
   createRainbowBridgeMesh,
   createBifrostLightStreams,
   createVerticalBifrostColumn,
@@ -22,11 +23,11 @@ import {
 } from './bifrost-shaders.js';
 
 /**
- * @brief Cree un double rideau d'Aurore Boreale ondulante GLSL (emeraude + violet astral) au-dessus de la clairiere.
+ * @brief Cree un double rideau d'Aurore Boreale ondulante GLSL (emeraude + violet astral) au-dessus du Hangar et de la foret.
  * @return {{mesh: THREE.Mesh, update: (t: number) => void}} Aurore 3D.
  */
 function createAuroraCurtain() {
-  const geo = new THREE.CylinderGeometry(24, 29, 14, 72, 1, true, Math.PI * 0.58, Math.PI * 0.84);
+  const geo = new THREE.CylinderGeometry(25, 30, 14, 72, 1, true, Math.PI * 0.56, Math.PI * 0.88);
   const uni = { uTime: { value: 0 } };
   const mat = new THREE.ShaderMaterial({
     uniforms: uni,
@@ -61,66 +62,69 @@ function createAuroraCurtain() {
     `,
   });
   const mesh = new THREE.Mesh(geo, mat);
-  mesh.position.set(0, 11.2, -3);
+  mesh.position.set(0, 11.4, -4);
   return { mesh, update: (t) => { uni.uTime.value = t; } };
 }
 
 /**
- * @brief Cree les braises et volutes de vapeur qui s'elevent du Sceau Asgardien brule dans la neige.
- * @param {boolean} isMobile Adapte le nombre de particules.
- * @return {{points: THREE.Points, update: (dt: number, active: boolean) => void}} Particules 3D.
+ * @brief Cree les volutes de vapeur et braises circulaires la ou le Bifrost rentre dans le sol enneige (0, -0.4).
+ * @param {boolean} isMobile Adapte la densite sur mobile.
+ * @return {{group: THREE.Group, update: (dt: number, cx: number, cz: number, active: boolean) => void}} Vapeur & braises.
  */
-function createSealEmbersAndMist(isMobile) {
-  const count = isMobile ? 55 : 110;
+function createImpactSteamAndEmbers(isMobile) {
+  const group = new THREE.Group();
+  const count = isMobile ? 64 : 130;
   const pos = new Float32Array(count * 3);
   const vel = new Float32Array(count);
+  const rads = new Float32Array(count);
+  const angs = new Float32Array(count);
+
   for (let i = 0; i < count; i += 1) {
-    const a = Math.random() * Math.PI * 2;
-    const r = 0.35 + Math.random() * 3.3;
-    pos[i * 3] = Math.cos(a) * r;
-    pos[i * 3 + 1] = 0.25 + Math.random() * 2.2;
-    pos[i * 3 + 2] = 4.65 + Math.sin(a) * r;
-    vel[i] = 0.42 + Math.random() * 0.72;
+    angs[i] = Math.random() * Math.PI * 2;
+    rads[i] = 0.4 + Math.random() * 3.1;
+    pos[i * 3] = Math.cos(angs[i]) * rads[i];
+    pos[i * 3 + 1] = 0.12 + Math.random() * 2.5;
+    pos[i * 3 + 2] = Math.sin(angs[i]) * rads[i];
+    vel[i] = 0.45 + Math.random() * 0.85;
   }
+
   const spr = document.createElement('canvas');
-  spr.width = 32;
-  spr.height = 32;
+  spr.width = 64;
+  spr.height = 64;
   const sctx = spr.getContext('2d');
-  const rg = sctx.createRadialGradient(16, 16, 1, 16, 16, 15);
-  rg.addColorStop(0, 'rgba(255, 244, 200, 1)');
-  rg.addColorStop(0.45, 'rgba(255, 176, 64, 0.65)');
-  rg.addColorStop(1, 'rgba(255, 120, 20, 0)');
+  const rg = sctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+  rg.addColorStop(0, 'rgba(255, 245, 215, 0.95)');
+  rg.addColorStop(0.4, 'rgba(130, 225, 255, 0.45)');
+  rg.addColorStop(1, 'rgba(120, 200, 255, 0)');
   sctx.fillStyle = rg;
-  sctx.fillRect(0, 0, 32, 32);
+  sctx.fillRect(0, 0, 64, 64);
 
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   const mat = new THREE.PointsMaterial({
     map: new THREE.CanvasTexture(spr),
-    color: '#FFE09E',
-    size: 0.16,
+    color: '#FFE6B8',
+    size: 0.28,
     transparent: true,
-    opacity: 0.85,
+    opacity: 0.72,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
   });
-  const points = new THREE.Points(geo, mat);
-  points.visible = false;
+  const pts = new THREE.Points(geo, mat);
+  group.add(pts);
+  group.visible = false;
 
   return {
-    points,
-    update(dt, active) {
-      points.visible = active;
+    group,
+    update(dt, cx, cz, active) {
+      group.visible = active;
       if (!active) return;
+      group.position.set(cx, 0, cz);
       const arr = geo.attributes.position.array;
       for (let i = 0; i < count; i += 1) {
         arr[i * 3 + 1] += vel[i] * dt;
-        if (arr[i * 3 + 1] > 2.8) {
-          const a = Math.random() * Math.PI * 2;
-          const r = 0.35 + Math.random() * 3.45;
-          arr[i * 3] = Math.cos(a) * r;
-          arr[i * 3 + 1] = 0.10;
-          arr[i * 3 + 2] = 3.65 + Math.sin(a) * r;
+        if (arr[i * 3 + 1] > 2.9) {
+          arr[i * 3 + 1] = 0.08;
         }
       }
       geo.attributes.position.needsUpdate = true;
@@ -129,7 +133,59 @@ function createSealEmbersAndMist(isMobile) {
 }
 
 /**
- * @brief Initialise le monde WebGL Three.js multi-actes (Stormbreaker -> Bifrost Cylindrique -> Sceau & Gant Snap -> Cartes).
+ * @brief Cree les arcs de foudre cosmique 3D qui crepitent entre les 6 Pierres d'Infini sur le Gant lors du Snap !
+ * @return {{lines: THREE.LineSegments, update: (t: number, power: number) => void}} Eclairs du Gant.
+ */
+function createGauntletLightningArcs() {
+  const segCount = 36;
+  const pos = new Float32Array(segCount * 2 * 3);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const mat = new THREE.LineBasicMaterial({
+    color: '#9CF6FF',
+    transparent: true,
+    opacity: 0,
+    blending: THREE.AdditiveBlending,
+  });
+  const lines = new THREE.LineSegments(geo, mat);
+  const anchors = [
+    [-0.61, 0.48, -0.21],
+    [-0.34, 0.53, -0.29],
+    [-0.02, 0.55, -0.27],
+    [0.26, 0.53, -0.21],
+    [-0.17, 0.12, -0.40],
+    [0.66, 0.01, -0.18],
+  ];
+
+  return {
+    lines,
+    update(t, power) {
+      mat.opacity = clamp(power, 0, 0.95);
+      lines.visible = power > 0.02;
+      if (!lines.visible) return;
+      const arr = geo.attributes.position.array;
+      for (let s = 0; s < segCount; s += 1) {
+        const a0 = anchors[s % anchors.length];
+        const a1 = anchors[(s + 1 + (s % 3)) % anchors.length];
+        const u0 = (s % 6) / 6.0;
+        const u1 = u0 + 0.16;
+        const j0 = Math.sin(t * 42.0 + s * 3.7) * 0.035 * power;
+        const j1 = Math.cos(t * 39.0 + s * 5.1) * 0.035 * power;
+        const idx = s * 6;
+        arr[idx] = a0[0] + (a1[0] - a0[0]) * u0 + j0;
+        arr[idx + 1] = a0[1] + (a1[1] - a0[1]) * u0 + j1;
+        arr[idx + 2] = a0[2] + (a1[2] - a0[2]) * u0 - 0.03;
+        arr[idx + 3] = a0[0] + (a1[0] - a0[0]) * u1 - j1;
+        arr[idx + 4] = a0[1] + (a1[1] - a0[1]) * u1 + j0;
+        arr[idx + 5] = a0[2] + (a1[2] - a0[2]) * u1 - 0.03;
+      }
+      geo.attributes.position.needsUpdate = true;
+    },
+  };
+}
+
+/**
+ * @brief Initialise le monde WebGL Three.js 1re personne (Stormbreaker -> Pont Bifrost Subjectif -> Impact & Hangar -> Snap).
  * @param {HTMLCanvasElement|null} canvas Canvas WebGL.
  * @param {{onReady?: () => void, onError?: (e: unknown) => void, onOpenEvent?: (ev: object) => void, onPhaseChange?: (phase: string) => void}} callbacks Hooks UI.
  * @return {object|null} API de controle du monde 3D.
@@ -146,17 +202,31 @@ export function createBifrostWorld(canvas, callbacks = {}) {
 
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.12;
+  renderer.toneMappingExposure = 1.08;
   const maxAniso = renderer.capabilities.getMaxAnisotropy();
 
+  // Environnement HDR nocturne sur-mesure : bronze riche et acier Uru sans aucune tache blanche surexposee !
   const pmrem = new THREE.PMREMGenerator(renderer);
-  const envTex = pmrem.fromScene(new RoomEnvironment(), 0.035).texture;
+  const envTex = buildCinematicNightEnv(THREE, pmrem);
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#030610');
+  scene.background = new THREE.Color('#030712');
   scene.environment = envTex;
+  scene.fog = new THREE.FogExp2('#040918', 0.014);
 
-  const camera = new THREE.PerspectiveCamera(48, 1, 0.15, 220);
+  const camera = new THREE.PerspectiveCamera(54, 1, 0.08, 220);
+  camera.rotation.order = 'YXZ';
+  scene.add(camera);
+
+  // Rig 1re personne attache directement a la camera (main humaine + Stormbreaker + Gant equipe !)
+  const fpRig = new THREE.Group();
+  camera.add(fpRig);
+  const fpWarmLight = new THREE.PointLight('#FFE2B0', 1.65, 3.2, 1.4);
+  fpWarmLight.position.set(0.18, 0.25, -0.25);
+  const fpRimLight = new THREE.PointLight('#38E8FF', 1.25, 3.0, 1.5);
+  fpRimLight.position.set(-0.35, 0.12, -0.45);
+  fpRig.add(fpWarmLight, fpRimLight);
+
   const isMobileInit = window.innerWidth < PERF_LIMITS.mobileBreakpoint;
 
   const worldClearing = new THREE.Group();
@@ -164,93 +234,106 @@ export function createBifrostWorld(canvas, callbacks = {}) {
   worldBifrost.visible = false;
   scene.add(worldClearing, worldBifrost);
 
-  // Eclairage nocturne contraste (clair de lune bleute + chaleur ambre du pavillon + lueur Bifrost)
-  const hemi = new THREE.HemisphereLight('#5884D8', '#080F22', 0.48);
-  const keyLight = new THREE.DirectionalLight('#B8D0FF', 0.82);
-  keyLight.position.set(5, 11, 9);
-  const pavilionWarm = new THREE.PointLight('#FFA648', 28, 18, 1.4);
-  pavilionWarm.position.set(0, 2.3, -4.4);
-  const rimCyan = new THREE.PointLight('#26E6FF', 26, 26, 1.4);
-  rimCyan.position.set(1.55, 2.5, 5.4);
-  const sealGoldLight = new THREE.PointLight('#FFA834', 0, 14, 1.4);
-  sealGoldLight.position.set(0, 1.2, 3.65);
-  scene.add(hemi, keyLight, pavilionWarm, rimCyan, sealGoldLight);
+  // Eclairage nocturne photorealiste : clair de lune, chaleur ambre sous la charpente du Hangar, et impact Bifrost
+  const hemi = new THREE.HemisphereLight('#5E8CE0', '#091122', 0.52);
+  const moonLight = new THREE.DirectionalLight('#BDD4FF', 0.92);
+  moonLight.position.set(6, 13, 8);
+  const hangarWarmLight = new THREE.PointLight('#FFA43E', 38, 16, 1.35);
+  hangarWarmLight.position.set(0, 2.85, -5.85);
+  const altarSpotGlow = new THREE.PointLight('#FFBE55', 9.5, 6.5, 1.6);
+  altarSpotGlow.position.set(0, 2.35, -5.55);
+  const bifrostImpactLight = new THREE.PointLight('#38F2FF', 26, 22, 1.35);
+  bifrostImpactLight.position.set(1.35, 2.2, 2.4);
+  scene.add(hemi, moonLight, hangarWarmLight, altarSpotGlow, bifrostImpactLight);
 
-  // Etoiles profondes
-  const starCount = isMobileInit ? 520 : 1150;
+  // Ciel etoile profond
+  const starCount = isMobileInit ? 550 : 1200;
   const starPos = new Float32Array(starCount * 3);
   for (let i = 0; i < starCount; i += 1) {
-    const r = 45 + Math.random() * 52;
+    const r = 46 + Math.random() * 54;
     const th = Math.random() * Math.PI * 2;
     const ph = Math.acos(2 * Math.random() - 1);
     starPos[i * 3] = r * Math.sin(ph) * Math.cos(th);
-    starPos[i * 3 + 1] = Math.abs(r * Math.cos(ph)) * 0.82 + 1;
+    starPos[i * 3 + 1] = Math.abs(r * Math.cos(ph)) * 0.84 + 1;
     starPos[i * 3 + 2] = r * Math.sin(ph) * Math.sin(th);
   }
   const starGeo = new THREE.BufferGeometry();
   starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
   scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ color: '#E8F2FF', size: 0.28, transparent: true, opacity: 0.9 })));
 
-  // --- MONDE 1 & 3 : CLAIRIERE, SCEAU ASGARDIEN 1:1, COLONNE BIFROST, AURORE, STORMBREAKER & GANT ---
+  // --- MONDE 1 & 3 : CLAIRIERE PBR, HANGAR BOIS, SCEAU ASGARDIEN, FAISCEAU BIFROST QUI RENTRE DANS LE SOL ---
   const aurora = createAuroraCurtain();
   aurora.mesh.visible = false;
   const groundSeal = createAsgardianGroundSeal(THREE, maxAniso);
   groundSeal.mesh.visible = false;
-  const sealEmbers = createSealEmbersAndMist(isMobileInit);
+  const impactSteam = createImpactSteamAndEmbers(isMobileInit);
   const verticalBifrost = createVerticalBifrostColumn(THREE);
   verticalBifrost.group.visible = false;
-  worldClearing.add(aurora.mesh, groundSeal.mesh, sealEmbers.points, verticalBifrost.group);
+  worldClearing.add(aurora.mesh, groundSeal.mesh, impactSteam.group, verticalBifrost.group);
 
-  // Halo runique discret sous Stormbreaker en Acte 1
+  // Anneau d'appel au pied de Stormbreaker en Acte 1
   const axeBeacon = new THREE.Mesh(
-    new THREE.RingGeometry(0.52, 0.72, 40),
+    new THREE.RingGeometry(0.48, 0.68, 40),
     new THREE.MeshBasicMaterial({ color: '#26E6FF', transparent: true, opacity: 0.85, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }),
   );
   axeBeacon.rotation.x = -Math.PI * 0.5;
-  axeBeacon.position.set(1.55, 0.10, 5.1);
+  axeBeacon.position.set(1.35, 0.08, 2.4);
   worldClearing.add(axeBeacon);
+
+  // Halo doré autour du Gant de l'Infini sous le Hangar
+  const altarHalo = new THREE.Mesh(
+    new THREE.RingGeometry(0.38, 0.56, 36),
+    new THREE.MeshBasicMaterial({ color: '#FFCA58', transparent: true, opacity: 0.82, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }),
+  );
+  altarHalo.rotation.x = -Math.PI * 0.5;
+  altarHalo.position.set(0, 1.48, -5.85);
+  altarHalo.visible = false;
+  worldClearing.add(altarHalo);
 
   // Faille blanche 3D ouverte dans le ciel apres le Snap !
   const snapRift = new THREE.Mesh(
-    new THREE.OctahedronGeometry(1.4, 1),
+    new THREE.OctahedronGeometry(1.45, 1),
     new THREE.MeshBasicMaterial({ color: '#FFFDF6', transparent: true, opacity: 0.94 }),
   );
-  snapRift.scale.set(2.6, 0.54, 0.25);
-  snapRift.position.set(0, 3.85, 3.0);
+  snapRift.scale.set(2.7, 0.56, 0.25);
+  snapRift.position.set(0, 4.35, -1.5);
   snapRift.visible = false;
   worldClearing.add(snapRift);
 
-  // --- MONDE 2 : PONT ARC-EN-CIEL 3D + FLUX RAGNAROK + OBSERVATEUR HUMAIN + CYLINDRE 360 ---
+  // --- MONDE 2 : PONT ARC-EN-CIEL 1RE PERSONNE + FLUX RAGNAROK + CYLINDRE 360 D'OUVERTURES 2026 ---
   const rainbowBridge = createRainbowBridgeMesh(THREE);
   const lightStreams = createBifrostLightStreams(THREE, isMobileInit);
   const portalRing = createCurvedPortalRing(THREE, EVENTS_2026);
-  const observerAnchor = new THREE.Group();
-  observerAnchor.position.set(0, -1.43, -0.35);
-  const observerRimLight = new THREE.PointLight('#38F2FF', 3.2, 4.5, 1.6);
-  observerRimLight.position.set(0, 1.25, -0.95);
-  observerAnchor.add(observerRimLight);
-  worldBifrost.add(rainbowBridge.mesh, lightStreams.group, portalRing.group, observerAnchor);
+  worldBifrost.add(rainbowBridge.mesh, lightStreams.group, portalRing.group);
+
+  const gauntletArcs = createGauntletLightningArcs();
 
   const state = {
     disposed: false,
+    // Phases : 'CHALET_AXE' | 'SUMMON_WALK' | 'BIFROST_GALLERY' | 'PORTAL_DIVE' | 'AURORA_GAUNTLET' | 'GAUNTLET_FPS' | 'SNAP_WHITE'
     phase: 'CHALET_AXE',
     phaseTime: 0,
-    yaw: 0,
+    headYaw: 0,
     targetYaw: 0,
     yawVelocity: 0,
-    pitch: 0.04,
-    targetPitch: 0.04,
+    headPitch: -0.04,
+    targetPitch: -0.04,
+    swayX: 0,
+    swayY: 0,
     forwardOffset: 0,
     hoveredPortalId: null,
     divingPortal: null,
     stormbreaker: null,
-    gauntlet: null,
-    gauntletGems: [],
-    humanObserver: null,
+    fpStormbreaker: null,
+    fpHumanHand: null,
+    hangarGauntlet: null,
+    hangarGems: [],
+    fpGauntlet: null,
+    fpGems: [],
     activeStoneId: null,
     snapAnim: 0,
     snapping: false,
-    showcaseAngle: Math.PI + 0.26,
+    equipTransition: 0,
     width: window.innerWidth,
     height: window.innerHeight,
   };
@@ -264,58 +347,106 @@ export function createBifrostWorld(canvas, callbacks = {}) {
     }
   };
 
+  // 1. Clairiere PBR + Hangar en charpente bois + 18 epiceas + 11 humains MPFB2 en parkas 3D
+  const pathStones = [];
   loader.load('/assets/scene-nouvel-an.glb', (gltf) => {
     if (state.disposed) return;
     gltf.scene.traverse((o) => {
       if (o.name.startsWith('Num_')) o.visible = false;
+      if (o.name.includes('Path_Stone')) pathStones.push(o);
       if (o.isMesh && o.material) {
-        // Garde la neige bleutee au clair de lune (sans surexposition IBL blanche !)
-        o.material.envMapIntensity = 0.18;
+        o.material.envMapIntensity = 0.22;
+        for (const k of ['map', 'normalMap', 'roughnessMap']) {
+          if (o.material[k]) {
+            o.material[k].anisotropy = maxAniso;
+            o.material[k].needsUpdate = true;
+          }
+        }
       }
     });
     worldClearing.add(gltf.scene);
     markReady();
   }, undefined, (e) => callbacks.onError?.(e));
 
-  loader.load('/assets/human-observer.glb', (gltf) => {
+  // 2. Main droite humaine MPFB2 1re personne (5 doigts + manche d'hiver bien visibles devant soi face au Bifrost !)
+  loader.load('/assets/fp-hand.glb', (gltf) => {
     if (state.disposed) return;
-    const obs = gltf.scene;
-    // Oriente le vrai humain 3D de dos face a l'horizon du Pont Arc-en-Ciel (-Z) !
-    obs.rotation.y = Math.PI;
-    obs.scale.setScalar(0.92);
-    obs.traverse((o) => {
+    const hand = gltf.scene;
+    hand.traverse((o) => {
       if (o.isMesh && o.material) {
-        o.material.envMapIntensity = 0.20;
+        o.material.envMapIntensity = 0.30;
       }
     });
-    state.humanObserver = obs;
-    observerAnchor.add(obs);
+    hand.scale.setScalar(1.25);
+    // En glTF (Z_gltf = -Y_blender), rotation.y = Math.PI + 0.24 oriente les 5 doigts lisses vers l'avant (-Z) et la manche vers le coin bas-droit (+Z) !
+    hand.position.set(0.28, -0.22, -0.48);
+    hand.rotation.set(0.22, Math.PI + 0.24, -0.14);
+    state.fpHumanHand = hand;
+    fpRig.add(hand);
   });
 
+  // 3. Stormbreaker 2K HDR (dans la neige + tenu en main gauche 1re personne sur le Pont du Bifrost !)
   loader.load('/assets/stormbreaker.glb', (gltf) => {
     if (state.disposed) return;
     const sb = gltf.scene;
     enhanceMarvelPropInThree(THREE, sb, 'stormbreaker', maxAniso);
-    sb.scale.setScalar(0.72);
-    sb.position.set(1.55, 1.18, 5.1);
-    sb.rotation.set(0.14, -0.45, 0.24);
+    sb.scale.setScalar(0.68);
+    sb.position.set(1.35, 1.10, 2.4);
+    sb.rotation.set(0.14, -0.45, 0.22);
     state.stormbreaker = sb;
     worldClearing.add(sb);
+
+    const fpSb = sb.clone(true);
+    fpSb.scale.setScalar(0.165);
+    fpSb.position.set(-0.42, -0.35, -0.76);
+    fpSb.rotation.set(0.18, 0.38, -0.16);
+    fpSb.visible = false;
+    state.fpStormbreaker = fpSb;
+    fpRig.add(fpSb);
   });
 
+  // 4. Gant de l'Infini 2K HDR : Instance A sur le Socle SOUS le Hangar + Instance B equipee sur TA MAIN 1re personne !
   loader.load('/assets/infinity-gauntlet.glb', (gltf) => {
     if (state.disposed) return;
-    const gt = gltf.scene;
-    state.gauntletGems = enhanceMarvelPropInThree(THREE, gt, 'gauntlet', maxAniso);
-    gt.scale.setScalar(0.62);
-    gt.position.set(0.22, 2.12, 5.95);
-    gt.visible = false;
-    state.gauntlet = gt;
-    worldClearing.add(gt);
+    const hangarGt = gltf.scene;
+    state.hangarGems = enhanceMarvelPropInThree(THREE, hangarGt, 'gauntlet', maxAniso);
+    hangarGt.scale.setScalar(0.44);
+    hangarGt.position.set(0, 2.08, -5.85);
+    hangarGt.rotation.set(0, Math.PI, 0);
+    hangarGt.visible = false;
+    state.hangarGauntlet = hangarGt;
+    worldClearing.add(hangarGt);
+
+    const fpGt = hangarGt.clone(true);
+    state.fpGems = enhanceMarvelPropInThree(THREE, fpGt, 'gauntlet', maxAniso);
+    fpGt.add(gauntletArcs.lines);
+    fpGt.scale.setScalar(0.195);
+    fpGt.position.set(0.30, -0.19, -0.74);
+    fpGt.rotation.set(0.10, Math.PI + 0.28, -0.06);
+    fpGt.visible = false;
+    state.fpGauntlet = fpGt;
+    fpRig.add(fpGt);
   });
 
   const raycaster = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
+
+  const syncHandsVisibility = (ph) => {
+    const hasGauntletOnHand = ph === 'GAUNTLET_FPS' || ph === 'SNAP_WHITE';
+    if (state.fpHumanHand) {
+      state.fpHumanHand.visible = !hasGauntletOnHand && ph !== 'PORTAL_DIVE';
+    }
+    if (state.fpStormbreaker) {
+      state.fpStormbreaker.visible = ph === 'BIFROST_GALLERY';
+    }
+    if (state.fpGauntlet) {
+      state.fpGauntlet.visible = hasGauntletOnHand;
+    }
+    if (state.hangarGauntlet) {
+      state.hangarGauntlet.visible = ph === 'AURORA_GAUNTLET';
+    }
+    altarHalo.visible = ph === 'AURORA_GAUNTLET';
+  };
 
   const setPhase = (nextPhase) => {
     state.phase = nextPhase;
@@ -325,36 +456,58 @@ export function createBifrostWorld(canvas, callbacks = {}) {
     const inBifrost = nextPhase === 'BIFROST_GALLERY' || nextPhase === 'PORTAL_DIVE';
     worldBifrost.visible = inBifrost;
     worldClearing.visible = !inBifrost;
+    scene.fog.density = inBifrost ? 0.004 : 0.013;
 
-    const postLanding = nextPhase === 'AURORA_GAUNTLET' || nextPhase === 'SNAP_WHITE';
+    const postLanding = nextPhase === 'AURORA_GAUNTLET' || nextPhase === 'GAUNTLET_FPS' || nextPhase === 'SNAP_WHITE';
     aurora.mesh.visible = postLanding;
     groundSeal.mesh.visible = postLanding || nextPhase === 'SUMMON_WALK';
     snapRift.visible = nextPhase === 'SNAP_WHITE';
     axeBeacon.visible = nextPhase === 'CHALET_AXE';
-    verticalBifrost.group.visible = nextPhase === 'SUMMON_WALK' || nextPhase === 'AURORA_GAUNTLET';
+    // En Acte 3, le Bifrost retombe du ciel et RENTRE en continu dans le sol au milieu des humains !
+    verticalBifrost.group.visible = nextPhase === 'SUMMON_WALK' || postLanding;
+
+    for (const stObj of pathStones) {
+      if (/[0123]$/.test(stObj.name)) {
+        stObj.visible = !postLanding;
+      }
+    }
+
+    if (nextPhase === 'CHALET_AXE') {
+      state.headYaw = state.targetYaw = -0.14;
+      state.headPitch = state.targetPitch = -0.04;
+    } else if (nextPhase === 'BIFROST_GALLERY') {
+      state.headYaw = state.targetYaw = 0;
+      state.headPitch = state.targetPitch = 0.03;
+      state.forwardOffset = 0;
+    } else if (nextPhase === 'AURORA_GAUNTLET') {
+      // Cadrage diagonal cinematographique : on voit a la fois le Bifrost qui rentre dans le Sceau a gauche ET le Gant sous le Hangar au fond !
+      state.headYaw = state.targetYaw = 0.16;
+      state.headPitch = state.targetPitch = -0.05;
+    } else if (nextPhase === 'GAUNTLET_FPS') {
+      state.equipTransition = 0;
+      state.headYaw = state.targetYaw = 0;
+      state.headPitch = state.targetPitch = -0.02;
+    }
 
     if (nextPhase === 'SUMMON_WALK') {
-      groundSeal.placeAt(1.55, 5.1, 0.54);
-      verticalBifrost.group.position.set(1.55, 0, 5.1);
+      groundSeal.placeAt(1.35, 2.4, 0.52);
+      verticalBifrost.group.position.set(1.35, 0, 2.4);
     } else if (postLanding) {
-      groundSeal.placeAt(0, 4.45, 1.0);
-      verticalBifrost.group.position.set(0, 0, 4.45);
+      groundSeal.placeAt(-0.85, -0.25, 0.96);
+      verticalBifrost.group.position.set(-0.85, 0, -0.25);
     }
 
     if (state.stormbreaker) {
       if (postLanding) {
-        // Stormbreaker plante au bord du Sceau Asgardien brule (exactement comme sur le concept art !)
-        state.stormbreaker.position.set(-2.05, 1.15, 4.15);
-        state.stormbreaker.rotation.set(0.12, 0.48, -0.26);
+        state.stormbreaker.position.set(-2.05, 1.08, 0.45);
+        state.stormbreaker.rotation.set(0.12, 0.48, -0.24);
       } else {
-        state.stormbreaker.position.set(1.55, 1.18, 5.1);
-        state.stormbreaker.rotation.set(0.14, -0.45, 0.24);
+        state.stormbreaker.position.set(1.35, 1.10, 2.4);
+        state.stormbreaker.rotation.set(0.14, -0.45, 0.22);
       }
     }
-    if (state.gauntlet) {
-      state.gauntlet.visible = postLanding;
-    }
-    sealGoldLight.intensity = postLanding ? 24 : 0;
+
+    syncHandsVisibility(nextPhase);
     callbacks.onPhaseChange?.(nextPhase);
   };
 
@@ -364,21 +517,19 @@ export function createBifrostWorld(canvas, callbacks = {}) {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, PERF_LIMITS.maxDpr));
     renderer.setSize(state.width, state.height, false);
     camera.aspect = state.width / state.height;
-    camera.fov = state.width < 560 ? 60 : 48;
+    camera.fov = state.width < 560 ? 64 : 54;
     camera.updateProjectionMatrix();
   };
 
   const rotateView = (dx, dy) => {
-    state.targetYaw += dx * 0.0045;
-    state.yawVelocity = clamp(dx * 0.012, -0.65, 0.65);
-    state.targetPitch = clamp(state.targetPitch + dy * 0.0025, -0.22, 0.34);
-    if (state.phase === 'AURORA_GAUNTLET') {
-      state.showcaseAngle += dx * 0.008;
-    }
+    // Rotation subjective 1re personne ("tourner la tete" a 360 degres horizontalement + haut/bas !)
+    state.targetYaw -= dx * 0.0042;
+    state.yawVelocity = clamp(-dx * 0.012, -0.65, 0.65);
+    state.targetPitch = clamp(state.targetPitch - dy * 0.0028, -0.42, 0.48);
   };
 
   const advanceBridge = (delta) => {
-    state.forwardOffset = clamp(state.forwardOffset + delta * 0.015, -3.5, 4.5);
+    state.forwardOffset = clamp(state.forwardOffset + delta * 0.02, -4.0, 6.0);
   };
 
   const pickAt = (clientX, clientY, isClick = false) => {
@@ -388,7 +539,7 @@ export function createBifrostWorld(canvas, callbacks = {}) {
 
     if (state.phase === 'CHALET_AXE' && state.stormbreaker) {
       const hits = raycaster.intersectObject(state.stormbreaker, true);
-      if (isClick && (hits.length > 0 || Math.hypot(ndc.x - 0.25, ndc.y + 0.15) < 0.38)) {
+      if (isClick && hits.length > 0) {
         setPhase('SUMMON_WALK');
         return true;
       }
@@ -404,14 +555,24 @@ export function createBifrostWorld(canvas, callbacks = {}) {
         state.divingPortal = hits[0].object;
         state.phase = 'PORTAL_DIVE';
         state.phaseTime = 0;
+        syncHandsVisibility('PORTAL_DIVE');
         callbacks.onOpenEvent?.(hitEv);
         return true;
       }
       return Boolean(hitEv);
     }
 
-    if (state.phase === 'AURORA_GAUNTLET' && state.gauntlet && isClick) {
-      const hits = raycaster.intersectObject(state.gauntlet, true);
+    if (state.phase === 'AURORA_GAUNTLET' && state.hangarGauntlet) {
+      const hits = raycaster.intersectObject(state.hangarGauntlet, true);
+      if (isClick && (hits.length > 0 || (Math.abs(ndc.x) < 0.28 && Math.abs(ndc.y) < 0.35))) {
+        setPhase('GAUNTLET_FPS');
+        return true;
+      }
+      return hits.length > 0;
+    }
+
+    if (state.phase === 'GAUNTLET_FPS' && state.fpGauntlet && isClick) {
+      const hits = raycaster.intersectObject(state.fpGauntlet, true);
       if (hits.length > 0) {
         triggerSnap();
         return true;
@@ -420,11 +581,17 @@ export function createBifrostWorld(canvas, callbacks = {}) {
     return false;
   };
 
+  const equipGauntlet = () => {
+    setPhase('GAUNTLET_FPS');
+  };
+
   const triggerSnap = () => {
     if (state.snapping) return;
+    if (state.phase !== 'GAUNTLET_FPS') {
+      setPhase('GAUNTLET_FPS');
+    }
     state.snapping = true;
     state.snapAnim = 0;
-    if (state.phase !== 'AURORA_GAUNTLET') setPhase('AURORA_GAUNTLET');
   };
 
   const highlightStone = (stoneId) => {
@@ -435,6 +602,21 @@ export function createBifrostWorld(canvas, callbacks = {}) {
     if (state.phase === 'PORTAL_DIVE') {
       state.phase = 'BIFROST_GALLERY';
       state.divingPortal = null;
+      syncHandsVisibility('BIFROST_GALLERY');
+    }
+  };
+
+  const updateJewels = (gems, clockSec, boost = 1.0) => {
+    for (const gem of gems) {
+      const isAct = state.activeStoneId === gem.userData.stoneId;
+      const u = gem.userData.jewelUni;
+      if (u) {
+        u.uTime.value = clockSec;
+        u.uGlow.value = isAct ? 2.6 : (1.05 + 0.25 * Math.sin(clockSec * 3.8)) * boost;
+      }
+      const sc = isAct ? 1.42 : 1.0;
+      const bs = gem.userData.baseScale || [0.056, 0.072, 0.042];
+      gem.scale.set(bs[0] * sc, bs[1] * sc, bs[2] * sc);
     }
   };
 
@@ -442,125 +624,174 @@ export function createBifrostWorld(canvas, callbacks = {}) {
     if (state.disposed) return;
     state.phaseTime += dt;
 
-    // 1. Acte I : Minuit moins une a l'Abri — Stormbreaker vibre dans la neige au clair de lune
+    // Lissage fluide du regard 1re personne (tourner la tete) + inertie naturelle des mains subjectives !
+    const prevYaw = state.headYaw;
+    const prevPitch = state.headPitch;
+    state.headYaw += (state.targetYaw - state.headYaw) * Math.min(1, dt * 8.0);
+    state.headPitch += (state.targetPitch - state.headPitch) * Math.min(1, dt * 8.0);
+    state.yawVelocity *= Math.pow(0.06, dt);
+
+    const dYaw = state.headYaw - prevYaw;
+    const dPitch = state.headPitch - prevPitch;
+    state.swayX = THREE.MathUtils.lerp(state.swayX, clamp(-dYaw * 0.45, -0.06, 0.06), Math.min(1, dt * 10.0));
+    state.swayY = THREE.MathUtils.lerp(state.swayY, clamp(dPitch * 0.45, -0.05, 0.05), Math.min(1, dt * 10.0));
+    fpRig.position.set(
+      state.swayX + Math.sin(clockSec * 1.6) * 0.006,
+      state.swayY + Math.cos(clockSec * 2.2) * 0.008,
+      0,
+    );
+
+    // 1. ACTE I : Clairiere PBR en vue 1re personne (Stormbreaker devant soi, Hangar bois au fond, tete libre 360)
     if (state.phase === 'CHALET_AXE') {
-      camera.position.set(Math.sin(clockSec * 0.32) * 0.32, 2.08, 10.9);
-      camera.lookAt(0.65, 1.42, 2.4);
+      camera.position.set(0, 1.72, 5.8);
+      camera.rotation.set(state.headPitch, state.headYaw, 0);
       axeBeacon.scale.setScalar(1 + 0.14 * Math.sin(clockSec * 3.8));
-      rimCyan.position.set(1.55, 2.1, 5.3);
-      rimCyan.intensity = 22 + 9 * Math.sin(clockSec * 5.0);
-      sealEmbers.update(dt, false);
+      bifrostImpactLight.position.set(1.35, 2.0, 2.4);
+      bifrostImpactLight.intensity = 22 + 8 * Math.sin(clockSec * 4.8);
+      impactSteam.update(dt, 1.35, 2.4, false);
+      if (state.fpHumanHand) {
+        state.fpHumanHand.position.set(0.28, -0.22, -0.48);
+        state.fpHumanHand.rotation.set(0.22, Math.PI + 0.24, -0.14);
+      }
     }
 
-    // 2. Appel & Frappe verticale du Bifrost : gravure radiale du Sceau dans la neige !
+    // 2. Marche 1re personne vers Stormbreaker + Ma main saisit la hache + Frappe du Bifrost qui rentre dans la neige !
     if (state.phase === 'SUMMON_WALK') {
-      const walkU = clamp(state.phaseTime / 1.4, 0, 1);
-      const beamU = clamp((state.phaseTime - 0.38) / 1.85, 0, 1);
-      const stepBob = walkU < 1 ? Math.sin(state.phaseTime * 11.0) * 0.06 : 0;
+      const walkU = clamp(state.phaseTime / 1.35, 0, 1);
+      const beamU = clamp((state.phaseTime - 0.35) / 1.85, 0, 1);
+      const bob = walkU < 1 ? Math.sin(state.phaseTime * 11.5) * 0.055 : 0;
 
       camera.position.set(
-        THREE.MathUtils.lerp(0, 1.28, walkU),
-        THREE.MathUtils.lerp(2.08, 1.82, walkU) + stepBob,
-        THREE.MathUtils.lerp(10.9, 7.1, walkU),
+        THREE.MathUtils.lerp(0, 1.05, walkU),
+        1.72 + bob,
+        THREE.MathUtils.lerp(5.8, 3.85, walkU),
       );
-      camera.lookAt(1.55, 1.45 + beamU * 2.3, 5.1);
+      camera.lookAt(1.35, 1.25 + beamU * 1.8, 2.4);
 
-      verticalBifrost.update(clockSec, Math.sin(beamU * Math.PI * 0.5) * 1.15);
-      groundSeal.update(clockSec, clamp((state.phaseTime - 0.55) / 1.5, 0, 1));
-      sealEmbers.update(dt, beamU > 0.25);
-      rimCyan.intensity = 26 + beamU * 115;
-      sealGoldLight.intensity = beamU * 28;
-
-      if (state.stormbreaker && walkU > 0.68) {
-        const lift = clamp((state.phaseTime - 1.05) / 1.45, 0, 1);
-        state.stormbreaker.position.y = 1.18 + lift * 1.15;
-        state.stormbreaker.rotation.z = 0.24 - lift * 0.24;
+      if (state.fpHumanHand) {
+        // Ta main s'avance pour saisir le manche en bois de Groot !
+        state.fpHumanHand.position.set(0.24 - walkU * 0.08, -0.26 + walkU * 0.07, -0.52 - walkU * 0.10);
       }
-      if (state.phaseTime >= 2.75) {
+      verticalBifrost.update(clockSec, Math.sin(beamU * Math.PI * 0.5) * 1.2);
+      groundSeal.update(clockSec, clamp((state.phaseTime - 0.45) / 1.4, 0, 1));
+      impactSteam.update(dt, 1.35, 2.4, beamU > 0.2);
+      bifrostImpactLight.intensity = 28 + beamU * 120;
+
+      if (state.stormbreaker && walkU > 0.65) {
+        const lift = clamp((state.phaseTime - 1.0) / 1.4, 0, 1);
+        state.stormbreaker.position.y = 1.10 + lift * 1.05;
+      }
+      if (state.phaseTime >= 2.65) {
         setPhase('BIFROST_GALLERY');
       }
     }
 
-    // 3. Acte II : Pont Arc-en-Ciel 3D + Observateur Humain MakeHuman + Flux Ragnarok + Cylindre 360
+    // 3. ACTE II : Vue 1re Personne sur le Pont Arc-en-Ciel — Main & Stormbreaker visibles devant le Bifrost + Regard 360° !
     if (state.phase === 'BIFROST_GALLERY' || state.phase === 'PORTAL_DIVE') {
-      state.yaw += (state.targetYaw - state.yaw) * Math.min(1, dt * 6.5);
-      state.pitch += (state.targetPitch - state.pitch) * Math.min(1, dt * 6.5);
-      state.yawVelocity *= Math.pow(0.06, dt);
-
       const speedBoost = state.phase === 'PORTAL_DIVE' ? 2.6 : 1.0;
       rainbowBridge.update(clockSec, speedBoost);
       lightStreams.update(dt, clockSec, speedBoost);
       portalRing.update(clockSec, state.yawVelocity, state.hoveredPortalId);
-      portalRing.group.rotation.y = state.yaw;
 
-      // Respiration humaine subtile & orientation naturelle de l'observateur vers la rotation 360
-      observerAnchor.rotation.y = clamp(-state.yawVelocity * 0.35, -0.26, 0.26);
-      observerAnchor.position.y = -1.43 + Math.sin(clockSec * 2.1) * 0.012;
+      if (state.fpHumanHand) {
+        state.fpHumanHand.position.set(0.28, -0.21 + Math.sin(clockSec * 2.4) * 0.012, -0.47);
+        state.fpHumanHand.rotation.set(0.26, Math.PI + 0.26, -0.12);
+      }
 
       if (state.phase === 'PORTAL_DIVE' && state.divingPortal) {
         const wp = new THREE.Vector3();
         state.divingPortal.getWorldPosition(wp);
-        const u = clamp(state.phaseTime / 0.85, 0, 1);
+        const u = clamp(state.phaseTime / 0.82, 0, 1);
         const ease = u * u * (3 - 2 * u);
-        camera.position.lerpVectors(new THREE.Vector3(0, 0.48, 5.1), wp.clone().multiplyScalar(0.52), ease);
+        camera.position.lerpVectors(new THREE.Vector3(0, 0.36, 0), wp.clone().multiplyScalar(0.56), ease);
         camera.lookAt(wp);
       } else {
-        camera.position.set(0, 0.48 + state.pitch * 0.85, 5.1 - state.forwardOffset * 0.45);
-        camera.lookAt(0, 0.38 + state.pitch * 2.1, -12);
+        // Position subjective au centre du cylindre : tourner la tete (camera.rotation.y) fait balayer les 360° autour du pont !
+        const walkStride = Math.sin(clockSec * 3.2) * 0.018;
+        camera.position.set(0, 0.36 + walkStride, -state.forwardOffset * 0.65);
+        camera.rotation.set(state.headPitch, state.headYaw, 0);
       }
     }
 
-    // 4. Acte III & IV : Atterrissage Bifrost, Sceau Asgardien 1:1 brule, Aurore, Gant 2K HDR & SNAP
-    if (state.phase === 'AURORA_GAUNTLET' || state.phase === 'SNAP_WHITE') {
+    // 4. ACTE III & IV : Le Bifrost rentre dans le sol au milieu des humains + Le Gant sous le Hangar -> Equipement FPS & SNAP !
+    if (state.phase === 'AURORA_GAUNTLET' || state.phase === 'GAUNTLET_FPS' || state.phase === 'SNAP_WHITE') {
       aurora.update(clockSec);
 
-      // A l'atterrissage (0..1.7s), le faisceau arc-en-ciel du Bifrost acheve de graver le Sceau Asgardien puis se dissipe vers le ciel !
-      const landReveal = state.phase === 'SNAP_WHITE' ? 1.0 : clamp(0.28 + state.phaseTime / 1.15, 0, 1);
-      const landBeamFade = state.phase === 'AURORA_GAUNTLET' ? clamp(1.0 - state.phaseTime / 1.65, 0, 1) : 0;
-      verticalBifrost.group.visible = landBeamFade > 0.01;
-      if (landBeamFade > 0.01) verticalBifrost.update(clockSec, landBeamFade * 0.95);
+      const beamStrength = state.phase === 'AURORA_GAUNTLET' ? 0.85 : (state.phase === 'GAUNTLET_FPS' ? 0.55 : 0.30);
+      verticalBifrost.update(clockSec, beamStrength);
+      const sealReveal = state.phase === 'AURORA_GAUNTLET' ? clamp(0.32 + state.phaseTime / 1.1, 0, 1) : 1.0;
+      groundSeal.update(clockSec, sealReveal);
+      impactSteam.update(dt, -0.85, -0.25, true);
+      bifrostImpactLight.position.set(-0.85, 2.1, -0.25);
+      bifrostImpactLight.intensity = 22 * beamStrength;
 
-      groundSeal.update(clockSec, landReveal);
-      sealEmbers.update(dt, true);
+      if (state.phase === 'AURORA_GAUNTLET') {
+        camera.position.set(1.25, 1.84, 4.35);
+        camera.rotation.set(state.headPitch, state.headYaw, 0);
 
-      if (snapRift.visible) {
-        snapRift.rotation.z = Math.sin(clockSec * 1.4) * 0.06;
-        snapRift.scale.set(2.6 + 0.25 * Math.sin(clockSec * 3.0), 0.54 + 0.08 * Math.cos(clockSec * 2.5), 0.25);
+        if (state.hangarGauntlet) {
+          state.hangarGauntlet.position.y = 2.02 + Math.sin(clockSec * 2.2) * 0.06;
+          state.hangarGauntlet.rotation.y = Math.PI + Math.sin(clockSec * 1.1) * 0.35;
+          updateJewels(state.hangarGems, clockSec, 1.15);
+        }
+        altarHalo.scale.setScalar(1.0 + 0.12 * Math.sin(clockSec * 3.5));
       }
 
-      // Angle camera legerement plongeant pour admirer tout le Sceau Asgardien brule au sol + Gant + Stormbreaker + Amis !
-      camera.position.set(Math.sin(clockSec * 0.24) * 0.24, 2.48, 9.55);
-      camera.lookAt(0, 1.58, 4.1);
+      if (state.phase === 'GAUNTLET_FPS' || state.phase === 'SNAP_WHITE') {
+        state.equipTransition = clamp(state.equipTransition + dt * 1.6, 0, 1);
+        const eqEase = state.equipTransition * state.equipTransition * (3 - 2 * state.equipTransition);
+        // Tu t'es avance juste devant/sous le Hangar : tu peux tourner la tete a 360° avec le Gant sur ta main devant toi !
+        camera.position.set(
+          THREE.MathUtils.lerp(1.25, 0, eqEase),
+          THREE.MathUtils.lerp(1.84, 2.02, eqEase),
+          THREE.MathUtils.lerp(4.35, -3.35, eqEase),
+        );
+        camera.rotation.set(state.headPitch, state.headYaw, 0);
 
-      if (state.gauntlet) {
-        const targetGx = state.phase === 'SNAP_WHITE' ? (state.width < 680 ? 0 : -2.35) : 0.35;
-        const targetGz = state.phase === 'SNAP_WHITE' ? 4.8 : 5.95;
-        state.gauntlet.position.x += (targetGx - state.gauntlet.position.x) * Math.min(1, dt * 5.0);
-        state.gauntlet.position.z += (targetGz - state.gauntlet.position.z) * Math.min(1, dt * 5.0);
-        state.gauntlet.position.y = 2.08 + Math.sin(clockSec * 1.9) * 0.06;
-        state.gauntlet.rotation.y = state.showcaseAngle + Math.sin(clockSec * 0.65) * 0.20;
-
-        for (const gem of state.gauntletGems) {
-          const isAct = state.activeStoneId === gem.userData.stoneId;
-          gem.material.emissiveIntensity = isAct ? 6.8 : 1.38 + 0.45 * Math.sin(clockSec * 4.0);
-          const sc = isAct ? 1.44 : 1.0;
-          const bs = gem.userData.baseScale || [0.06, 0.075, 0.042];
-          gem.scale.set(bs[0] * sc, bs[1] * sc, bs[2] * sc);
+        if (snapRift.visible) {
+          snapRift.rotation.z = Math.sin(clockSec * 1.4) * 0.06;
+          snapRift.scale.set(2.7 + 0.25 * Math.sin(clockSec * 3.0), 0.56 + 0.08 * Math.cos(clockSec * 2.5), 0.25);
         }
 
-        if (state.snapping) {
-          state.snapAnim += dt;
-          const u = clamp(state.snapAnim / 0.85, 0, 1);
-          state.gauntlet.rotation.z = Math.sin(u * Math.PI * 2.0) * 0.38;
-          state.gauntlet.scale.setScalar(0.62 * (1 + Math.sin(u * Math.PI) * 0.18));
-          for (const gem of state.gauntletGems) {
-            gem.material.emissiveIntensity = 2.0 + u * 12.0;
-          }
-          if (state.snapAnim >= 0.85) {
-            state.snapping = false;
-            state.gauntlet.rotation.z = 0;
-            state.gauntlet.scale.setScalar(0.62);
-            setPhase('SNAP_WHITE');
+        if (state.fpGauntlet) {
+          const baseX = state.phase === 'SNAP_WHITE' ? -0.52 : 0.30;
+          const baseY = state.phase === 'SNAP_WHITE' ? -0.26 : -0.19;
+          const baseZ = state.phase === 'SNAP_WHITE' ? -0.86 : -0.74;
+          const baseRotY = state.phase === 'SNAP_WHITE' ? Math.PI + 0.44 : Math.PI + 0.28;
+
+          if (!state.snapping) {
+            state.fpGauntlet.position.x = THREE.MathUtils.lerp(state.fpGauntlet.position.x, baseX, Math.min(1, dt * 8.0));
+            state.fpGauntlet.position.y = THREE.MathUtils.lerp(state.fpGauntlet.position.y, baseY, Math.min(1, dt * 8.0));
+            state.fpGauntlet.position.z = THREE.MathUtils.lerp(state.fpGauntlet.position.z, baseZ, Math.min(1, dt * 8.0));
+            state.fpGauntlet.rotation.set(0.10, baseRotY + Math.sin(clockSec * 0.9) * 0.06, -0.06);
+            state.fpGauntlet.scale.setScalar(0.195);
+            updateJewels(state.fpGems, clockSec, state.activeStoneId ? 1.45 : 1.0);
+            gauntletArcs.update(clockSec, state.activeStoneId ? 0.75 : 0.38);
+          } else {
+            // CINEMATIQUE DU SNAP 1RE PERSONNE : le Gant monte au centre, les 6 Pierres crépitent d'éclairs, claquement sec !
+            state.snapAnim += dt;
+            const u = clamp(state.snapAnim / 0.92, 0, 1);
+            const raise = Math.sin(Math.min(1, u * 1.6) * Math.PI * 0.5);
+            const snapKick = u > 0.62 ? Math.sin(((u - 0.62) / 0.38) * Math.PI) : 0;
+
+            state.fpGauntlet.position.set(
+              THREE.MathUtils.lerp(baseX, 0.04, raise),
+              THREE.MathUtils.lerp(baseY, -0.18, raise) - snapKick * 0.07,
+              THREE.MathUtils.lerp(baseZ, -0.62, raise) + snapKick * 0.05,
+            );
+            state.fpGauntlet.rotation.set(
+              0.18 + snapKick * 0.42,
+              Math.PI + 0.24 - snapKick * 0.28,
+              -0.06 - snapKick * 0.36,
+            );
+            state.fpGauntlet.scale.setScalar(0.23 * (1 + snapKick * 0.12));
+            updateJewels(state.fpGems, clockSec, 1.4 + u * 2.8);
+            gauntletArcs.update(clockSec, 0.45 + u * 0.85);
+
+            if (state.snapAnim >= 0.92) {
+              state.snapping = false;
+              setPhase('SNAP_WHITE');
+            }
           }
         }
       }
@@ -585,6 +816,7 @@ export function createBifrostWorld(canvas, callbacks = {}) {
     rotateView,
     advanceBridge,
     pickAt,
+    equipGauntlet,
     triggerSnap,
     highlightStone,
     exitPortalDive,

@@ -8,6 +8,7 @@ blender/*.blend
 blender/*.blend1
 blender/renders/
 blender/textures/
+blender/textures_env/
 blender/generated_1to1/
 __pycache__/
 *.pyc
