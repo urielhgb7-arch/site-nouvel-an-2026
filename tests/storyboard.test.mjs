@@ -112,13 +112,11 @@ describe('timeline.js & text-sampler.js - Fonctions pures deterministes', () => 
   });
 });
 
-describe('Conformite v17 - Assets 3D Blender, Pierres 1:1, Audio CSP, Chargement et Securite DOM', () => {
-  it('tous les GLB v17 (lac, sapins PBR, rituel rive opposee, lanternes, 6 pierres 1:1) et Three.js MIT sont presents', () => {
+describe('Conformite v18 - Assets 3D Blender, Pierres 1:1, Audio CSP, Chargement 2 temps et Securite DOM', () => {
+  it('tous les GLB actifs v18 (sanctuaire, montagnes, lanternes, 6 pierres 1:1) et Three.js MIT sont presents', () => {
     for (const glb of [
       'scene-nouvel-an.glb',
-      'nordic-spruce-hq.glb',
       'alpine-mountains.glb',
-      'shore-lantern-ritual.glb',
       'lantern-3d.glb',
       'lake-lantern.glb',
       'infinity-stones.glb',
@@ -149,15 +147,20 @@ describe('Conformite v17 - Assets 3D Blender, Pierres 1:1, Audio CSP, Chargement
     assert.match(vercelCfg, /connect-src 'self' blob:/);
   });
 
-  it('index.html expose l ecran de chargement #ny-loader, le bouton #sound-btn, le menu playlist accessible et la liaison Minuit a l Abri', () => {
+  it('index.html expose le chargement SVG 12 lanternes, la modale de choix musical et un header epure sans liens parasites', () => {
     const html = fs.readFileSync(path.join(PUBLIC_DIR, 'index.html'), 'utf8');
     assert.match(html, /id="ny-loader"/);
+    assert.match(html, /id="ny-lake-svg"/);
+    assert.match(html, /id="music-choice-modal"/);
+    assert.match(html, /id="loader-track-list"/);
     assert.match(html, /id="ny-enter-sound"/);
     assert.match(html, /id="sound-btn"[^>]*aria-pressed=/);
     assert.match(html, /id="playlist-menu-btn"[^>]*aria-haspopup="menu"/);
     assert.match(html, /id="playlist-popover"[^>]*role="menu"/);
     assert.match(html, /id="track-toast"/);
-    assert.match(html, /https:\/\/minuit-a-labri\.vercel\.app\//);
+    assert.doesNotMatch(html, /Atelier Boutons/);
+    assert.doesNotMatch(html, /Les 6 Cartes/);
+    assert.doesNotMatch(html, /Minuit à l'Abri/);
   });
 
   it('securite DOM stricte (zero innerHTML/eval), masquage scrollbar grise et prefers-reduced-motion dans CSS et JS', () => {

@@ -12,6 +12,7 @@
 | **US-12** | Générer le Concept Art du Sceau d'atterrissage Bifröst, sculpter de vrais humains 3D anatomiques MakeHuman (CC0) et rehausser le Pont Bifröst + le storytelling émotionnel en 4 actes. | 5 | `Done (DoD)` | `bifrost-seal.webp` 360° épousant le relief neigeux, `human-observer.glb` + 11 humains MakeHuman posés, narration cinématique validée. |
 | **US-13** | Concevoir l'identité visuelle personnelle modulaire `VOUH` (favicon + logo) en 3 propositions (`[S1]`, `[S2]`, `[S3]`) déclinées chacune en Base 2D, Extrusion 2.5D filaire type e-freeshop et Variante Hiver (bonnet/écharpe) sur une planche HTML interactive conforme CSP avant intégration finale. | 3 | `HTML_PREVIEW` | Lisibilité `16x16` à `256x256`, Clair/Sombre, 5 états UI, `scrollWidth <= clientWidth` dès `320px`, `0` violation CSP/console, zéro tiret cadratin. |
 | **US-14** | Livrer la v17 « Le Lac & Le Sanctuaire » : écran de chargement `0% -> 100%` + opt-in musical lazy-load, playlist M4A AAC-LC 48 kbps `+faststart` liée aux 5 lanternes musicales (fondu croisé, ducking 3s, bascule festive 2027), lac bleu optique GLSL + sillage souris, cycle Soleil couchant -> Lune montante, chiffres glissants, cercle horizontal des 6 Pierres 1:1, sapins PBR mats et téléchargement PNG `1080x1440` des cartes. | 5 | `Done (DoD)` | `16/16` tests unitaires PASS, `vouh-surgeon --security` OK, `0` erreur console/HTTP et `scrollWidth <= clientWidth` sur `1366px`, `390px` et `320px`. |
+| **US-15** | Finaliser la v18 : intégration des 7 vraies musiques compressées depuis `D:\Musique` en M4A `48 kbps` `+faststart`, chargement 2 temps (12 lanternes SVG + modale de choix musical direct), épuration complète du header, décompte `lining-nums tabular-nums` dans le ciel dégagé, sapins alpha-cutout ultra-mats (zéro plastique), eau FBM multi-octave sans rayures, rassemblement humain lointain, rotation libre 360° (`YXZ`) et pastilles sombres lisibles sur la neige. | 5 | `Done (DoD)` | `16/16` tests PASS, `0` erreur console/page/HTTP, `0` débordement sur `1366px`/`390px`/`320px`, lazy-audio confirmé (`0` `.m4a` avant clic). |
 
 ## Tableau de Flux (WIP `1 / 2`)
 
@@ -19,4 +20,4 @@
 - **Ready (DoR)** : *Vide*
 - **In Progress (WIP <= 2)** : `US-13` (`HTML_PREVIEW`)
 - **Review / Red-Team / QA** : *Vide*
-- **Done (DoD)** : `US-09`, `US-10`, `US-11`, `US-12`, `US-14`
+- **Done (DoD)** : `US-09`, `US-10`, `US-11`, `US-12`, `US-14`, `US-15`

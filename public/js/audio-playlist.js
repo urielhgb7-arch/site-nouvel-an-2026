@@ -1,7 +1,7 @@
 /**
  * @file audio-playlist.js
  * @brief Validation stricte du manifeste audio, lecteur double-platine (fondu croise + ducking 3s + bascule festive 2027)
- *        et menu compact accessible (clavier + mobile >= 44px, DOM pur) lie aux lanternes musicales du lac.
+ *        et menu compact accessible (clavier + mobile >= 44px, DOM pur) lie aux 7 vraies pistes M4A et aux lanternes du lac.
  */
 
 export const SAFE_AUDIO_FILE_RE = /^[a-zA-Z0-9._ -]+\.(mp3|m4a|ogg)$/i;
@@ -11,12 +11,24 @@ const LOWER_TITLE_WORDS = new Set([
   'de', 'du', 'des', 'la', 'le', 'les', 'et', 'en', 'au', 'aux',
 ]);
 
+export const CURATED_TRACK_META = Object.freeze({
+  'all-the-stars': Object.freeze({ title: 'All the Stars', artist: 'Kendrick Lamar & SZA', mood: 'stars' }),
+  runaway: Object.freeze({ title: 'Runaway', artist: 'AURORA', mood: 'calm' }),
+  'counting-stars': Object.freeze({ title: 'Counting Stars', artist: 'OneRepublic', mood: 'stars' }),
+  'what-a-wonderful-world': Object.freeze({ title: 'What a Wonderful World', artist: 'Louis Armstrong', mood: 'midnight' }),
+  sante: Object.freeze({ title: 'Santé', artist: 'Stromae', mood: 'festive' }),
+  'adventure-of-a-lifetime': Object.freeze({ title: 'Adventure of a Lifetime', artist: 'Coldplay', mood: 'festive' }),
+  'blinding-lights': Object.freeze({ title: 'Blinding Lights', artist: 'The Weeknd', mood: 'festive' }),
+});
+
 export const DEFAULT_NEW_YEAR_TRACKS = Object.freeze([
-  Object.freeze({ id: 'la-nocturne', file: 'la-nocturne.m4a', title: 'La Nocturne', mood: 'calm' }),
-  Object.freeze({ id: 'a-sky-full-of-stars', file: 'a-sky-full-of-stars.m4a', title: 'A Sky Full of Stars', mood: 'stars' }),
-  Object.freeze({ id: 'happy-new-year', file: 'happy-new-year.m4a', title: 'Happy New Year', mood: 'festive' }),
-  Object.freeze({ id: 'celebration', file: 'celebration.m4a', title: 'Celebration', mood: 'festive' }),
-  Object.freeze({ id: 'auld-lang-syne', file: 'auld-lang-syne.m4a', title: 'Auld Lang Syne', mood: 'midnight' }),
+  Object.freeze({ id: 'all-the-stars', file: 'all-the-stars.m4a', title: 'All the Stars', artist: 'Kendrick Lamar & SZA', mood: 'stars' }),
+  Object.freeze({ id: 'runaway', file: 'runaway.m4a', title: 'Runaway', artist: 'AURORA', mood: 'calm' }),
+  Object.freeze({ id: 'counting-stars', file: 'counting-stars.m4a', title: 'Counting Stars', artist: 'OneRepublic', mood: 'stars' }),
+  Object.freeze({ id: 'what-a-wonderful-world', file: 'what-a-wonderful-world.m4a', title: 'What a Wonderful World', artist: 'Louis Armstrong', mood: 'midnight' }),
+  Object.freeze({ id: 'sante', file: 'sante.m4a', title: 'Santé', artist: 'Stromae', mood: 'festive' }),
+  Object.freeze({ id: 'adventure-of-a-lifetime', file: 'adventure-of-a-lifetime.m4a', title: 'Adventure of a Lifetime', artist: 'Coldplay', mood: 'festive' }),
+  Object.freeze({ id: 'blinding-lights', file: 'blinding-lights.m4a', title: 'Blinding Lights', artist: 'The Weeknd', mood: 'festive' }),
 ]);
 
 /**
@@ -30,29 +42,6 @@ export function isSafeAudioFile(name) {
     return false;
   }
   return SAFE_AUDIO_FILE_RE.test(name);
-}
-
-/**
- * @brief Formate un nom de fichier audio en titre lisible.
- * @param {string} fileName Nom du fichier (ex. a-sky-full-of-stars.m4a).
- * @return {string} Titre formate.
- */
-export function formatTrackTitle(fileName) {
-  const base = String(fileName || '')
-    .replace(/\.(mp3|m4a|ogg)$/i, '')
-    .replace(/^\d{1,3}\s*[-_.]\s+/, '')
-    .replace(/[-_]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-  if (!base) return 'Mélodie de Minuit';
-  const words = base.split(' ');
-  return words
-    .map((word, idx) => {
-      const lower = word.toLowerCase();
-      if (idx > 0 && idx < words.length - 1 && LOWER_TITLE_WORDS.has(lower)) return lower;
-      return lower.charAt(0).toUpperCase() + lower.slice(1);
-    })
-    .join(' ');
 }
 
 /**
@@ -71,9 +60,36 @@ export function normalizeTrackStem(fileOrId) {
 }
 
 /**
+ * @brief Formate un nom de fichier audio en titre lisible (avec metadonnees curateurs si connues).
+ * @param {string} fileName Nom du fichier (ex. all-the-stars.m4a).
+ * @return {string} Titre formate.
+ */
+export function formatTrackTitle(fileName) {
+  const stem = normalizeTrackStem(fileName);
+  if (stem && CURATED_TRACK_META[stem]) {
+    return CURATED_TRACK_META[stem].title;
+  }
+  const base = String(fileName || '')
+    .replace(/\.(mp3|m4a|ogg)$/i, '')
+    .replace(/^\d{1,3}\s*[-_.]\s+/, '')
+    .replace(/[-_]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!base) return 'Mélodie de Minuit';
+  const words = base.split(' ');
+  return words
+    .map((word, idx) => {
+      const lower = word.toLowerCase();
+      if (idx > 0 && idx < words.length - 1 && LOWER_TITLE_WORDS.has(lower)) return lower;
+      return lower.charAt(0).toUpperCase() + lower.slice(1);
+    })
+    .join(' ');
+}
+
+/**
  * @brief Valide et assainit les donnees brutes de public/audio/manifest.json.
  * @param {unknown} data Objet JSON brut.
- * @return {{ files: Set<string>, playlist: Array<{ id: string, file: string, title: string }> }} Manifeste assaini.
+ * @return {{ files: Set<string>, playlist: Array<{ id: string, file: string, title: string, artist: string }> }} Manifeste assaini.
  */
 export function parseAudioManifest(data) {
   const raw = /** @type {any} */ (data);
@@ -90,11 +106,14 @@ export function parseAudioManifest(data) {
     if (!stem || seenStems.has(stem)) continue;
     seenStems.add(stem);
     files.add(file);
+    const meta = CURATED_TRACK_META[stem];
     const title = typeof entry.title === 'string' ? entry.title.trim().slice(0, 80) : '';
+    const artist = typeof entry.artist === 'string' ? entry.artist.trim().slice(0, 80) : (meta?.artist || '');
     playlist.push({
       id: stem,
       file,
-      title: title || formatTrackTitle(file),
+      title: title || meta?.title || formatTrackTitle(file),
+      artist,
     });
   }
   return { files, playlist };
@@ -105,12 +124,12 @@ export function parseAudioManifest(data) {
  * @param {{
  *   baseVolume?: number,
  *   duckVolume?: number,
- *   onTrackChange?: (info: { index: number, track: { id: string, file: string, title: string }, playing: boolean }) => void
+ *   onTrackChange?: (info: { index: number, track: { id: string, file: string, title: string, artist?: string }, playing: boolean }) => void
  * }} [options] Options du lecteur.
  * @return {object} API de controle de la playlist.
  */
 export function createNewYearPlaylistController(options = {}) {
-  const baseVol = typeof options.baseVolume === 'number' ? options.baseVolume : 0.36;
+  const baseVol = typeof options.baseVolume === 'number' ? options.baseVolume : 0.42;
   const duckVol = typeof options.duckVolume === 'number' ? options.duckVolume : 0.09;
 
   let manifestLoaded = false;
@@ -129,7 +148,7 @@ export function createNewYearPlaylistController(options = {}) {
 
   /**
    * @brief Charge manifest.json uniquement a la demande (au premier geste utilisateur).
-   * @return {Promise<Array<{ id: string, file: string, title: string }>>} Liste des pistes.
+   * @return {Promise<Array<{ id: string, file: string, title: string, artist: string }>>} Liste des pistes.
    */
   async function ensureManifest() {
     if (manifestLoaded) return playlist;
@@ -291,7 +310,7 @@ export function createNewYearPlaylistController(options = {}) {
       rampVolumes(240);
       const track = playlist[currentIndex] || null;
       if (track) options.onTrackChange?.({ index: currentIndex, track, playing: false });
-    } else {
+    } else if (started) {
       unlockAndStart().catch(() => {
         // Reprise differee au prochain clic.
       });
@@ -318,7 +337,12 @@ export function createNewYearPlaylistController(options = {}) {
     if (muted) return false;
     const list = await ensureManifest();
     if (list.length === 0) return false;
-    const festiveIdx = list.findIndex((t) => t.id.includes('happy-new-year') || t.id.includes('celebration'));
+    const festiveIdx = list.findIndex((t) =>
+      t.id.includes('adventure-of-a-lifetime')
+      || t.id.includes('sante')
+      || t.id.includes('happy-new-year')
+      || t.id.includes('celebration'),
+    );
     const targetIdx = festiveIdx >= 0 ? festiveIdx : ((currentIndex + 1) % list.length);
     if (started && activeAudio && !activeAudio.paused && targetIdx === currentIndex) {
       rampVolumes(750);
@@ -367,7 +391,7 @@ export function createNewYearPlaylistController(options = {}) {
  *   onSelectTrack: (idx: number) => void,
  *   onNextTrack: () => void
  * }} dom Elements DOM du menu musical.
- * @return {{ renderTracks: (tracks: Array<{ title: string }>, activeIdx: number) => void, showToast: (title: string) => void, setActiveIndex: (idx: number) => void, closeMenu: () => void }}
+ * @return {{ renderTracks: (tracks: Array<{ title: string, artist?: string }>, activeIdx: number) => void, showToast: (title: string, artist?: string) => void, setActiveIndex: (idx: number) => void, closeMenu: () => void }}
  */
 export function createPlaylistMenuUi(dom) {
   let toastTimer = 0;
@@ -404,11 +428,22 @@ export function createPlaylistMenuUi(dom) {
       dot.className = 'playlist-lantern-dot';
       dot.setAttribute('aria-hidden', 'true');
 
+      const metaBox = document.createElement('span');
+      metaBox.className = 'playlist-track-meta';
+
       const lbl = document.createElement('span');
       lbl.className = 'playlist-track-label';
       lbl.textContent = track.title;
+      metaBox.appendChild(lbl);
 
-      btn.append(dot, lbl);
+      if (track.artist) {
+        const art = document.createElement('span');
+        art.className = 'playlist-track-artist';
+        art.textContent = track.artist;
+        metaBox.appendChild(art);
+      }
+
+      btn.append(dot, metaBox);
       btn.addEventListener('click', () => {
         dom.onSelectTrack(idx);
         closeMenu();
@@ -417,9 +452,9 @@ export function createPlaylistMenuUi(dom) {
     });
   }
 
-  function showToast(title) {
+  function showToast(title, artist = '') {
     if (!dom.toastEl || !title) return;
-    dom.toastEl.textContent = `♪ ${title}`;
+    dom.toastEl.textContent = artist ? `♪ ${title} · ${artist}` : `♪ ${title}`;
     dom.toastEl.hidden = false;
     dom.toastEl.classList.add('is-visible');
     globalThis.clearTimeout(toastTimer);

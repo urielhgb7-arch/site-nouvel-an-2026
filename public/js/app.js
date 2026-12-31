@@ -1,10 +1,10 @@
 /**
  * @file app.js
- * @brief Controleur principal v17 de « Minuit 2027 · Le Lac & Le Sanctuaire » :
- *        - Ecran de chargement 0% -> 100% connecte au LoadingManager 3D + opt-in musical lazy-load,
- *        - Playlist M4A (fondu croise, ducking auto 3s, bascule festive 2027) liee aux 5 lanternes musicales,
- *        - Cycle Soleil couchant -> Lune montante & chiffres glissants de cote et vers le bas,
- *        - Voeu personnel depose depuis le ponton des 2 silhouettes sur le lac bleu optique.
+ * @brief Controleur principal v18 de « Minuit 2027 · Le Lac & Le Sanctuaire » :
+ *        - Chargement en 2 temps (12 lanternes SVG + modale de choix musical direct),
+ *        - Playlist M4A des 7 vraies pistes liee aux lanternes du lac (fondu croise, ducking 3s, bascule festive 2027),
+ *        - Rotation libre de la tete 360° au glisser + parallaxe douce + sillages sur l'eau,
+ *        - Decompte Haute-Horlogerie aligne & cycle Soleil couchant -> Lune montante.
  */
 
 import { FRIENDS_CARDS_2027 } from './events-2026.js';
@@ -46,7 +46,7 @@ function bindMagneticButtons() {
 }
 
 /**
- * @brief Met a jour un compteur numerique (HH, MM, SS) avec animation par chiffre (arrivee de cote + descente).
+ * @brief Met a jour un compteur numerique (HH, MM, SS) avec animation par chiffre dans sa fenetre optique.
  * @param {HTMLElement|null} el Conteneur du nombre.
  * @param {string} nextVal Nouvelle chaine a 2 chiffres.
  * @param {boolean} reducedMotion True si prefers-reduced-motion est actif.
@@ -79,7 +79,7 @@ function updateSlidingNumber(el, nextVal, reducedMotion) {
     if (oldGlyph) {
       oldGlyph.classList.remove('is-entering');
       oldGlyph.classList.add('is-leaving');
-      window.setTimeout(() => oldGlyph.remove(), 460);
+      window.setTimeout(() => oldGlyph.remove(), 440);
     }
     const incoming = document.createElement('span');
     incoming.className = 'digit-glyph is-entering';
@@ -123,8 +123,6 @@ function bootstrap() {
   const cdHours = document.getElementById('cd-hours');
   const cdMins = document.getElementById('cd-mins');
   const cdSecs = document.getElementById('cd-secs');
-  const dialArc = document.getElementById('dial-arc-progress');
-  const celestialIcon = document.getElementById('celestial-icon');
   const celestialLabel = document.getElementById('celestial-label');
   const launchBtn = document.getElementById('launch-btn');
   const openWishBtn = document.getElementById('open-wish-btn');
@@ -188,13 +186,13 @@ function bootstrap() {
   };
 
   const playlist = createNewYearPlaylistController({
-    baseVolume: 0.36,
+    baseVolume: 0.44,
     duckVolume: 0.08,
     onTrackChange: ({ index, track, playing }) => {
       playlistUi.setActiveIndex(index);
       scene3d?.setActiveMusicTrack(index, playing);
       if (playing) {
-        playlistUi.showToast(track.title);
+        playlistUi.showToast(track.title, track.artist || '');
       }
     },
   });
@@ -208,19 +206,18 @@ function bootstrap() {
     onSelectTrack: (idx) => {
       applyGlobalSoundState(true);
       playlist.playIndex(idx).catch(() => {
-        // Lecture differee si navigateur bloque encore l'audio.
+        // Lecture differee si le navigateur bloque encore l'audio.
       });
     },
     onNextTrack: () => {
       applyGlobalSoundState(true);
       playlist.nextTrack().catch(() => {
-        // Lecture differee si navigateur bloque encore l'audio.
+        // Lecture differee si le navigateur bloque encore l'audio.
       });
     },
   });
   playlistUi.renderTracks(DEFAULT_NEW_YEAR_TRACKS, 0);
 
-  // Lazy-load du manifeste reel uniquement lors de l'ouverture du menu playlist
   playlistMenuBtn?.addEventListener('click', () => {
     playlist.ensureManifest().then((list) => {
       if (list.length > 0) {
@@ -229,15 +226,21 @@ function bootstrap() {
     });
   }, { once: true });
 
-  // Ecran de chargement 0% -> 100% avec invitation audio lazy-load
+  // Chargement en 2 temps (12 lanternes SVG -> Modale de choix direct de la musique !)
   const loader = initLoader2027({
-    onEnableAudio: () => {
+    tracks: DEFAULT_NEW_YEAR_TRACKS,
+    onEnterWithTrack: (chosenTrackIdx) => {
       applyGlobalSoundState(true);
-      playlist.ensureManifest().then((list) => {
-        if (list.length > 0) playlistUi.renderTracks(list, playlist.getCurrentIndex());
+      playlist.playIndex(chosenTrackIdx, { crossfadeMs: 650 }).then(() => {
+        const list = playlist.getPlaylist();
+        if (list.length > 0) {
+          playlistUi.renderTracks(list, playlist.getCurrentIndex());
+        }
+      }).catch(() => {
+        // Lecture differee si flux interrompu.
       });
     },
-    onMuteAudio: () => {
+    onEnterSilent: () => {
       applyGlobalSoundState(false);
     },
   });
@@ -320,16 +323,15 @@ function bootstrap() {
 
     if (phaseIndicator) {
       const labels = {
-        COUNTDOWN: 'Crépuscule au Lac',
+        COUNTDOWN: 'Veillée au Lac',
         FINAL_THREE: 'Les 3 Dernières Secondes',
-        CELEBRATION: 'Passage en 2027',
-        SANCTUARY: 'An I · Cercle des 6 Pierres',
-        EXPLORE: 'Exploration du Lac',
+        CELEBRATION: 'Minuit · 2027',
+        SANCTUARY: 'An I · Les 6 Pierres',
+        EXPLORE: 'Exploration Libre',
       };
       phaseIndicator.textContent = labels[act] || 'Minuit 2027';
     }
 
-    // Mixage automatique avec la playlist M4A : ducking sur 03->01, puis retour festif en 2027
     if (act === 'FINAL_THREE') {
       playlist.setDucking(true);
     } else if (act === 'CELEBRATION') {
@@ -351,6 +353,7 @@ function bootstrap() {
   scene3d = createScene3D2027(canvas, {
     sound,
     reducedMotion,
+    musicTrackCount: DEFAULT_NEW_YEAR_TRACKS.length,
     onLoadProgress: (ratio) => loader.setProgress(ratio),
     onReady: () => loader.markSceneReady(),
     onActChange: syncActUi,
@@ -379,7 +382,7 @@ function bootstrap() {
     },
   });
 
-  // Mise a jour temps reel du cadran (chiffres glissants + cycle Soleil couchant -> Lune montante)
+  // Mise a jour temps reel du decompte aligne & cycle Soleil couchant -> Lune montante
   const targetMidnight = new Date('2027-01-01T00:00:00').getTime();
   const updateClocks = () => {
     const now = Date.now();
@@ -394,29 +397,20 @@ function bootstrap() {
       updateSlidingNumber(cdMins, mm, reducedMotion);
       updateSlidingNumber(cdSecs, ss, reducedMotion);
 
-      if (dialArc) {
-        const arcLen = 534;
-        dialArc.style.strokeDashoffset = String((arcLen * (1 - Number(ss) / 60)).toFixed(1));
-      }
-
-      // Progression Soleil -> Nuit -> Lune : combine l'approche de minuit et une derive douce visible en direct
       const realProgress = 1 - Math.min(1, diffSec / (8 * 3600));
       const sessionDrift = Math.min(0.65, (now - bootEpoch) / 95000);
       const twilightU = manualTwilightOverride !== null
         ? manualTwilightOverride
-        : Math.min(1, Math.max(0.16, realProgress * 0.65 + sessionDrift));
+        : Math.min(1, Math.max(0.22, realProgress * 0.65 + sessionDrift));
       scene3d?.setTwilightProgress(twilightU);
 
-      if (celestialIcon && celestialLabel) {
+      if (celestialLabel) {
         if (twilightU < 0.45) {
-          celestialIcon.textContent = '☀';
-          celestialLabel.textContent = 'Soleil couchant sur les cimes';
+          celestialLabel.textContent = 'CRÉPUSCULE ALPIN · PASSAGE EN 2027';
         } else if (twilightU < 0.78) {
-          celestialIcon.textContent = '◐';
-          celestialLabel.textContent = 'Crépuscule bleu → Lune montante';
+          celestialLabel.textContent = 'NUIT ÉTOILÉE · PASSAGE EN 2027';
         } else {
-          celestialIcon.textContent = '☾';
-          celestialLabel.textContent = 'Clair de lune alpin';
+          celestialLabel.textContent = 'CLAIR DE LUNE · PASSAGE EN 2027';
         }
       }
 
@@ -446,9 +440,9 @@ function bootstrap() {
 
   twilightBtn?.addEventListener('click', () => {
     if (manualTwilightOverride === null || manualTwilightOverride > 0.6) {
-      manualTwilightOverride = 0.14;
+      manualTwilightOverride = 0.16;
     } else if (manualTwilightOverride < 0.4) {
-      manualTwilightOverride = 0.56;
+      manualTwilightOverride = 0.58;
     } else {
       manualTwilightOverride = 0.96;
     }
@@ -501,6 +495,11 @@ function bootstrap() {
   soundBtn?.addEventListener('click', () => {
     const nextActive = !sound.isEnabled();
     applyGlobalSoundState(nextActive);
+    if (nextActive) {
+      playlist.unlockAndStart().catch(() => {
+        // Reprise au prochain geste utilisateur.
+      });
+    }
   });
 
   replayBtn?.addEventListener('click', () => {
@@ -508,30 +507,74 @@ function bootstrap() {
     scene3d?.replay();
   });
 
+  // Rotation naturelle de la tete (glisser souris/doigt = tourner librement autour du lac ; tap court = interaction)
+  let isDraggingLook = false;
+  let downX = 0;
+  let downY = 0;
+  let lastDragX = 0;
+  let lastDragY = 0;
+  let movedDist = 0;
+
+  canvas?.addEventListener('pointerdown', (ev) => {
+    isDraggingLook = true;
+    downX = ev.clientX;
+    downY = ev.clientY;
+    lastDragX = ev.clientX;
+    lastDragY = ev.clientY;
+    movedDist = 0;
+    try {
+      canvas.setPointerCapture(ev.pointerId);
+    } catch {
+      // Capture pointeur optionnelle selon peripherique.
+    }
+  });
+
   canvas?.addEventListener('pointermove', (ev) => {
     const nx = (ev.clientX / Math.max(1, window.innerWidth)) * 2 - 1;
     const ny = (ev.clientY / Math.max(1, window.innerHeight)) * 2 - 1;
+    if (isDraggingLook) {
+      const dx = ev.clientX - lastDragX;
+      const dy = ev.clientY - lastDragY;
+      lastDragX = ev.clientX;
+      lastDragY = ev.clientY;
+      movedDist += Math.hypot(dx, dy);
+      scene3d?.addDragLook(dx, dy);
+    }
     scene3d?.setPointerLook(nx, ny, ev.clientX, ev.clientY);
   });
 
-  canvas?.addEventListener('pointerdown', (ev) => {
-    if (!playlist.isMuted()) {
-      playlist.unlockAndStart().catch(() => {
-        // Lecture differee au prochain geste valide.
+  const endPointer = (ev) => {
+    if (!isDraggingLook) return;
+    isDraggingLook = false;
+    try {
+      canvas?.releasePointerCapture(ev.pointerId);
+    } catch {
+      // Relachement optionnel.
+    }
+    if (movedDist < 7 && Math.hypot(ev.clientX - downX, ev.clientY - downY) < 7) {
+      if (!playlist.isMuted()) {
+        playlist.unlockAndStart().catch(() => {
+          // Lecture differee au prochain geste valide.
+        });
+      }
+      scene3d?.tapAt(ev.clientX, ev.clientY, {
+        onStoneClick: openStoneById,
+        onShoreRitualClick: openWishModal,
+        onMusicLanternClick: (trackIdx) => {
+          if (playlist.isMuted()) {
+            applyGlobalSoundState(true);
+          }
+          playlist.playIndex(trackIdx, { crossfadeMs: 650 }).catch(() => {
+            // Transition ignoree si flux audio interrompu.
+          });
+        },
       });
     }
-    scene3d?.tapAt(ev.clientX, ev.clientY, {
-      onStoneClick: openStoneById,
-      onShoreRitualClick: openWishModal,
-      onMusicLanternClick: (trackIdx) => {
-        if (playlist.isMuted()) {
-          applyGlobalSoundState(true);
-        }
-        playlist.playIndex(trackIdx, { crossfadeMs: 650 }).catch(() => {
-          // Transition ignoree si flux audio interrompu.
-        });
-      },
-    });
+  };
+
+  canvas?.addEventListener('pointerup', endPointer);
+  canvas?.addEventListener('pointercancel', () => {
+    isDraggingLook = false;
   });
 
   canvas?.addEventListener('wheel', (ev) => {

@@ -1,36 +1,55 @@
 {
   "files": [
-    "a-sky-full-of-stars.m4a",
-    "auld-lang-syne.m4a",
-    "celebration.m4a",
-    "happy-new-year.m4a",
-    "la-nocturne.m4a"
+    "adventure-of-a-lifetime.m4a",
+    "all-the-stars.m4a",
+    "blinding-lights.m4a",
+    "counting-stars.m4a",
+    "runaway.m4a",
+    "sante.m4a",
+    "what-a-wonderful-world.m4a"
   ],
   "playlist": [
     {
-      "id": "la-nocturne",
-      "file": "la-nocturne.m4a",
-      "title": "La Nocturne"
+      "id": "all-the-stars",
+      "file": "all-the-stars.m4a",
+      "title": "All the Stars",
+      "artist": "Kendrick Lamar & SZA"
     },
     {
-      "id": "a-sky-full-of-stars",
-      "file": "a-sky-full-of-stars.m4a",
-      "title": "A Sky Full of Stars"
+      "id": "runaway",
+      "file": "runaway.m4a",
+      "title": "Runaway",
+      "artist": "AURORA"
     },
     {
-      "id": "happy-new-year",
-      "file": "happy-new-year.m4a",
-      "title": "Happy New Year"
+      "id": "counting-stars",
+      "file": "counting-stars.m4a",
+      "title": "Counting Stars",
+      "artist": "OneRepublic"
     },
     {
-      "id": "celebration",
-      "file": "celebration.m4a",
-      "title": "Celebration"
+      "id": "what-a-wonderful-world",
+      "file": "what-a-wonderful-world.m4a",
+      "title": "What a Wonderful World",
+      "artist": "Louis Armstrong"
     },
     {
-      "id": "auld-lang-syne",
-      "file": "auld-lang-syne.m4a",
-      "title": "Auld Lang Syne"
+      "id": "sante",
+      "file": "sante.m4a",
+      "title": "Santé",
+      "artist": "Stromae"
+    },
+    {
+      "id": "adventure-of-a-lifetime",
+      "file": "adventure-of-a-lifetime.m4a",
+      "title": "Adventure of a Lifetime",
+      "artist": "Coldplay"
+    },
+    {
+      "id": "blinding-lights",
+      "file": "blinding-lights.m4a",
+      "title": "Blinding Lights",
+      "artist": "The Weeknd"
     }
   ]
 }

@@ -61,19 +61,19 @@ describe('audio-playlist.js - Validation stricte & assainissement du manifeste',
   });
 });
 
-describe('public/audio/manifest.json & pistes M4A AAC-LC 48 kbps faststart', () => {
-  it('manifest.json reference 5 pistes M4A legeres (< 150 Ko chacune) presentes sur disque', () => {
+describe('public/audio/manifest.json & 7 vraies pistes M4A AAC-LC 48 kbps faststart', () => {
+  it('manifest.json reference 7 vraies pistes M4A compressees (+faststart) presentes sur disque', () => {
     const manifestPath = path.join(AUDIO_DIR, 'manifest.json');
     assert.ok(fs.existsSync(manifestPath), 'public/audio/manifest.json doit exister');
     const raw = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
     const parsed = parseAudioManifest(raw);
-    assert.ok(parsed.playlist.length >= 5, 'Au moins 5 pistes attendues dans la playlist');
+    assert.ok(parsed.playlist.length >= 7, 'Les 7 vraies pistes sont attendues dans la playlist');
 
     for (const track of parsed.playlist) {
       assert.match(track.file, /\.m4a$/i);
       const fp = path.join(AUDIO_DIR, track.file);
       const st = fs.statSync(fp);
-      assert.ok(st.size > 8000 && st.size < 200 * 1024, `Piste M4A hors budget (${track.file}: ${st.size} o)`);
+      assert.ok(st.size > 100 * 1024 && st.size < 2.5 * 1024 * 1024, `Piste M4A hors budget (${track.file}: ${st.size} o)`);
       // Verification de l atome ftyp/moov en debut de fichier (-movflags +faststart)
       const head = fs.readFileSync(fp).subarray(0, 64).toString('latin1');
       assert.ok(head.includes('ftyp'), `${track.file} doit etre un conteneur M4A valide`);
@@ -83,7 +83,7 @@ describe('public/audio/manifest.json & pistes M4A AAC-LC 48 kbps faststart', () 
 
   it('syncAudioManifest est idempotent sans re-encodage inutile', () => {
     const report = syncAudioManifest(AUDIO_DIR, { compress: false });
-    assert.ok(report.playlist.length >= 5);
+    assert.ok(report.playlist.length >= 7);
   });
 });
 

@@ -12,6 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  CURATED_TRACK_META,
   formatTrackTitle,
   isSafeAudioFile,
   normalizeTrackStem,
@@ -22,6 +23,13 @@ const DEFAULT_AUDIO_DIR = path.join(ROOT_DIR, 'public', 'audio');
 const AUDIO_EXT_RE = /\.(mp3|m4a|ogg)$/i;
 
 const PREFERRED_ORDER = [
+  'all-the-stars',
+  'runaway',
+  'counting-stars',
+  'what-a-wonderful-world',
+  'sante',
+  'adventure-of-a-lifetime',
+  'blinding-lights',
   'la-nocturne',
   'a-sky-full-of-stars',
   'happy-new-year',
@@ -242,10 +250,12 @@ export function syncAudioManifest(audioDir = DEFAULT_AUDIO_DIR, opts = {}) {
 
   const playlist = stems.map((stem) => {
     const file = chosenByStem.get(stem);
+    const meta = CURATED_TRACK_META[stem];
     return {
       id: stem,
       file,
-      title: formatTrackTitle(file),
+      title: meta?.title || formatTrackTitle(file),
+      artist: meta?.artist || '',
     };
   });
 
