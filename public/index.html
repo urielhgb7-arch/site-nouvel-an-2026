@@ -1,96 +1,72 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="fr">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Bonne Année 2027 · L'Odyssée du Bifröst & Snap</title>
-    <meta name="description" content="Expérience 3D interactive Nouvel An 2027 : Stormbreaker, Pont Arc-en-Ciel du Bifröst, cylindre 360 des événements marquants de 2026, Gant de l'Infini et Snap vers 2027." />
-    <meta name="theme-color" content="#040711" />
-    <meta name="referrer" content="no-referrer" />
-    <link rel="icon" href="data:," />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=DM+Sans:wght@400;500;700&display=swap" />
-    <link rel="stylesheet" href="/css/style.css" />
-  </head>
-  <body>
-    <img class="poster-bg" src="/assets/poster-nouvel-an.png" alt="" aria-hidden="true" />
-    <canvas id="scene-3d" aria-hidden="true"></canvas>
-    <canvas id="vfx-canvas" role="img" aria-label="Expérience 3D Nouvel An 2027 : Stormbreaker, Pont Arc-en-Ciel du Bifröst, galerie cylindrique 360 des événements marquants de 2026, Gant de l'Infini et Snap."></canvas>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Minuit 2027 · L'Abri sous les Étoiles</title>
+  <meta name="description" content="Une nuit de fin d'année interactive : neige réactive, cierge magique, passage 2026 → 2027 en feux d'artifice et cartes de vœux." />
+  <meta name="theme-color" content="#060B18" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23060B18'/%3E%3Ccircle cx='32' cy='32' r='16' fill='none' stroke='%23FFD06A' stroke-width='3'/%3E%3Ccircle cx='32' cy='32' r='4' fill='%23FFF4D6'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body>
+  <canvas id="sky-canvas" aria-label="Ciel nocturne interactif de la Saint-Sylvestre 2027"></canvas>
 
-    <div id="snap-flash" class="snap-flash" aria-hidden="true"></div>
-    <div id="live-announcer" class="sr" aria-live="polite"></div>
+  <main class="hud-layer">
+    <!-- Acte 1 : Attente silencieuse avant minuit -->
+    <section id="hero-overlay" class="hero-overlay" aria-label="Introduction">
+      <p class="eyebrow">31 DÉCEMBRE · 23:59</p>
+      <h1 class="hero-title">Un instant avant <span>2027</span></h1>
+      <p class="hero-sub">Bouge sur le ciel pour tracer des étincelles et faire tourbillonner la neige. Clique n'importe où pour lancer une fusée.</p>
+      <button id="launch-btn" type="button" class="primary-cta">Lancer minuit</button>
+    </section>
 
-    <header class="top-bar" aria-label="Chapitres de l'expérience">
-      <div class="top-badge">
-        <span class="dot"></span>
-        <span id="stage-label">1 · L'Appel de Stormbreaker</span>
-      </div>
-      <div class="phase-pills" role="group" aria-label="Accès direct aux actes">
-        <button type="button" class="pill-btn is-active" data-phase="CHALET_AXE">1 · Stormbreaker</button>
-        <button type="button" class="pill-btn" data-phase="BIFROST_GALLERY">2 · Pont Bifröst 360°</button>
-        <button type="button" class="pill-btn" data-phase="AURORA_GAUNTLET">3 · Aurore &amp; Gant</button>
-        <button type="button" class="pill-btn" data-phase="SNAP_WHITE">4 · Cartes Amis</button>
-      </div>
-    </header>
+    <!-- Compte a rebours sobre 3..2..1 -->
+    <div id="countdown-display" class="countdown-display" hidden aria-live="assertive">3</div>
 
-    <main class="r-hero" aria-label="Vœux du Nouvel An 2027">
-      <p class="r-kick">1er janvier 2027 · 00:00</p>
-      <h1 class="r-tit">Heureuse Année 2027</h1>
-      <p class="r-txt">Santé, paix, réussite... et surtout de l'argent.</p>
-    </main>
+    <!-- Voeu courant en accessibilite / sous-titre discret -->
+    <div id="wish-live" class="wish-live" hidden aria-live="polite"></div>
 
-    <!-- Sous-titre narratif cinematographique & action de chapitre -->
-    <aside id="prompt-banner" class="prompt-banner">
-      <div class="story-copy">
-        <p id="story-kicker" class="story-kicker">31 DÉCEMBRE 2026 · 23:59 · MINUIT MOINS UNE</p>
-        <p id="prompt-text" class="ep-wish">Dans la clairière silencieuse éclairée aux lanternes, Stormbreaker vibre d'éclairs d'Uru : saisis la hache pour ouvrir le Bifröst.</p>
-      </div>
-      <button id="action-cta" type="button" class="cta-btn">Appeler le Bifröst ⚡</button>
-    </aside>
+    <!-- Acte 3 : Epilogue & acces aux cartes -->
+    <div id="epilogue-bar" class="epilogue-bar" hidden>
+      <p class="epilogue-hint">Clique dans le ciel pour continuer le spectacle</p>
+      <button id="open-cards-btn" type="button" class="primary-cta">Ouvrir les cartes 2027</button>
+    </div>
 
-    <!-- Modale d'ouverture agrandie quand on traverse un portail "Evenement Marquant 2026" dans le cylindre -->
-    <section id="event-modal" class="portal-modal" hidden aria-label="Événement marquant de 2026">
-      <div class="portal-card">
-        <p id="ev-badge" class="portal-badge">2026</p>
-        <h2 id="ev-title" class="portal-title">Événement</h2>
-        <p id="ev-date" class="portal-date"></p>
-        <p id="ev-summary" class="portal-summary"></p>
-        <div class="portal-actions">
-          <button id="ev-close" type="button" class="btn">← Revenir sur le Pont Arc-en-Ciel</button>
-          <button id="ev-next-act" type="button" class="cta-btn">Atterrir sous l'Aurore 2027 →</button>
+    <!-- Modale des 6 cartes de voeux -->
+    <div id="cards-modal" class="cards-modal" hidden role="dialog" aria-modal="true" aria-labelledby="cards-heading">
+      <div class="cards-sheet">
+        <div class="cards-header">
+          <div>
+            <p class="eyebrow">POUR MES PROCHES</p>
+            <h2 id="cards-heading" class="cards-heading">Cartes de vœux 2027</h2>
+          </div>
+          <button id="cards-close-btn" type="button" class="icon-close" aria-label="Fermer les cartes">✕</button>
         </div>
-      </div>
-    </section>
 
-    <!-- Sanctuaire apres la Faille Blanche du Snap : Cartes Cadeaux Amis + Amplification par une Pierre d'Infini -->
-    <section id="friends-sanctuary" class="sanctuary" hidden aria-label="Cartes de vœux 2027 amplifiées par les Pierres d'Infini">
-      <div class="sanctuary-head">
-        <p class="sanc-kicker">FAILLE OUVERTE · BONNE ANNÉE 2027</p>
-        <h2 class="sanc-title">Choisis une carte : la Pierre d'Infini l'agrandit</h2>
-      </div>
-      <div id="cards-grid" class="cards-grid"></div>
-    </section>
+        <div id="cards-grid" class="cards-grid"></div>
 
-    <!-- Carte Ami agrandie par le rayon d'une Pierre d'Infini -->
-    <section id="friend-zoom" class="portal-modal" hidden aria-label="Carte cadeau agrandie">
-      <div id="zoom-card-box" class="portal-card zoom-stone-card">
-        <p id="zc-stone" class="portal-badge"></p>
-        <h2 id="zc-title" class="portal-title"></h2>
-        <p id="zc-recipient" class="portal-date"></p>
-        <p id="zc-message" class="portal-summary"></p>
-        <div class="portal-actions">
-          <button id="zc-close" type="button" class="btn">Refermer la Pierre</button>
-        </div>
+        <article id="card-detail" class="card-detail" hidden>
+          <p id="detail-recipient" class="eyebrow"></p>
+          <h3 id="detail-title" class="detail-title"></h3>
+          <p id="detail-message" class="detail-message"></p>
+          <button id="detail-back-btn" type="button" class="pill-btn">← Toutes les cartes</button>
+        </article>
       </div>
-    </section>
+    </div>
 
-    <nav class="hud" aria-label="Contrôles de la scène">
-      <button id="snow-toggle" type="button" class="btn" aria-pressed="true">Neige : ON</button>
-      <button id="replay-btn" type="button" class="btn">Rejouer</button>
-      <a class="btn link" href="https://minuit-a-labri.vercel.app/" rel="noopener">Minuit à l'Abri</a>
+    <!-- Barre de controles ultra-discrete en bas -->
+    <nav class="control-dock" aria-label="Contrôles de l'expérience">
+      <button id="snow-btn" type="button" class="pill-btn" aria-pressed="true">Neige : ON</button>
+      <button id="sound-btn" type="button" class="pill-btn" aria-pressed="true">Son : ON</button>
+      <button id="replay-btn" type="button" class="pill-btn">Rejouer</button>
+      <a class="pill-btn pill-link" href="https://minuit-a-labri.vercel.app/" target="_blank" rel="noopener noreferrer">Minuit à l'Abri</a>
     </nav>
+  </main>
 
-    <script type="module" src="/js/fireworks.js"></script>
-  </body>
+  <script type="module" src="./js/app.js"></script>
+</body>
 </html>
