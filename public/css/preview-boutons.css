@@ -19,6 +19,13 @@
 *::before,
 *::after {
   box-sizing: border-box;
+  scrollbar-width: none;
+}
+
+*::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
 }
 
 body {
@@ -118,8 +125,177 @@ body {
 
 .spells-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(275px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(265px, 1fr));
   gap: 22px;
+}
+
+/* Showcase Eclipse Solaire -> Lunaire & Decompte a chiffres glissants */
+.eclipse-showcase {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 24px;
+  padding: 28px;
+  border-radius: 22px;
+  border: 1px solid rgba(255, 212, 122, 0.28);
+  background: linear-gradient(135deg, rgba(14, 26, 54, 0.82), rgba(7, 13, 28, 0.92));
+  backdrop-filter: blur(14px);
+}
+
+.kinetic-clock-demo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 16px;
+  border-radius: 16px;
+  background: rgba(3, 8, 20, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.kinetic-tag {
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  letter-spacing: 0.16em;
+  color: var(--gold);
+  text-align: center;
+}
+
+.kinetic-digits-row {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.kinetic-num {
+  display: inline-flex;
+  font-family: var(--font-display);
+  font-size: clamp(3.2rem, 7vw, 4.8rem);
+  font-weight: 500;
+  line-height: 0.98;
+  color: #fff8e8;
+}
+
+.kinetic-gold {
+  color: var(--gold);
+}
+
+.kinetic-colon {
+  font-family: var(--font-display);
+  font-size: 3.2rem;
+  color: rgba(255, 212, 122, 0.45);
+}
+
+.lab-digit-slot {
+  position: relative;
+  display: inline-block;
+  width: 0.62em;
+  height: 1.02em;
+  overflow: hidden;
+}
+
+.lab-digit-glyph {
+  display: block;
+  width: 100%;
+  text-align: center;
+}
+
+.lab-digit-glyph.is-in {
+  animation: labDigitIn 0.46s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.lab-digit-glyph.is-out {
+  position: absolute;
+  inset: 0;
+  animation: labDigitOut 0.44s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes labDigitIn {
+  0% { opacity: 0; transform: translate3d(0.28em, -0.68em, 0); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes labDigitOut {
+  0% { opacity: 1; transform: translate3d(0, 0, 0); }
+  100% { opacity: 0; transform: translate3d(-0.2em, 0.72em, 0); }
+}
+
+.eclipse-cta-demo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  text-align: center;
+}
+
+.btn-solar-eclipse-lab {
+  border-radius: 999px;
+  border: 1px solid rgba(255, 214, 130, 0.45);
+  background: linear-gradient(135deg, rgba(16, 26, 52, 0.9), rgba(7, 14, 30, 0.95), rgba(30, 18, 10, 0.9));
+  overflow: hidden;
+  box-shadow:
+    0 14px 36px rgba(0, 0, 0, 0.55),
+    -8px 0 24px rgba(255, 152, 56, 0.24),
+    8px 0 24px rgba(104, 198, 255, 0.22);
+}
+
+.lab-eclipse-corona {
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+  padding: 1.6px;
+  background: conic-gradient(
+    from 0deg,
+    rgba(255, 152, 56, 0.95),
+    rgba(255, 228, 154, 0.95),
+    rgba(104, 198, 255, 0.16),
+    rgba(104, 198, 255, 0.92),
+    rgba(255, 152, 56, 0.16),
+    rgba(255, 152, 56, 0.95)
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  animation: cometLoop 6.5s linear infinite;
+  pointer-events: none;
+}
+
+.lab-eclipse-icon {
+  position: relative;
+  z-index: 2;
+  color: var(--gold);
+}
+
+@media (max-width: 420px) {
+  .lab-header {
+    padding: 12px 14px;
+  }
+  .lab-brand-title {
+    font-size: 0.64rem;
+  }
+  .lab-return {
+    padding: 8px 12px;
+    font-size: 0.66rem;
+  }
+  .lab-main {
+    padding: 24px 12px 60px;
+  }
+  .eclipse-showcase,
+  .spell-stage,
+  .finale-card {
+    padding: 18px 14px;
+  }
+  .btn-spell {
+    padding: 0 18px;
+    font-size: 0.72rem;
+    letter-spacing: 0.1em;
+  }
+  .spells-grid,
+  .finale-grid,
+  .eclipse-showcase {
+    grid-template-columns: 1fr;
+  }
 }
 
 .spell-stage,

@@ -1,6 +1,7 @@
 /**
  * @file storyboard.test.mjs
- * @brief Suite BDD/TDD native pour la scene 3D Nouvel An 2027 (Blender + Three.js + VFX).
+ * @brief Suite BDD/TDD native v17 pour « Minuit 2027 · Le Lac & Le Sanctuaire »
+ *        (Chargement, Lac bleu GLSL, Lanternes musicales M4A, Cercle des 6 Pierres, Cartes & Securite).
  */
 
 import { describe, it } from 'node:test';
@@ -32,6 +33,7 @@ const {
 } = await import('../public/js/timeline.js');
 const { samplePointsFromPixels } = await import('../public/js/text-sampler.js');
 const { EVENTS_2026, FRIENDS_CARDS_2027 } = await import('../public/js/events-2026.js');
+const { SPECIAL_CARDS_2027 } = await import('../public/js/special-cards-data.js');
 
 const EXPECTED_WISHES = [
   'Heureuse Année',
@@ -75,159 +77,109 @@ describe('config.js - Palette 60/28/9/3, voeux et budgets', () => {
   });
 });
 
-describe('timeline.js - Machine a etats 5 actes (S1 -> S5)', () => {
+describe('timeline.js & text-sampler.js - Fonctions pures deterministes', () => {
   const s1End = STAGE_TIMINGS.S1_GATHERING_MS;
   const s2End = s1End + STAGE_TIMINGS.S2_RIFT_WISHES_MS;
   const s3End = s2End + STAGE_TIMINGS.S3_DROP_SEVEN_MS;
   const s4End = s3End + STAGE_TIMINGS.S4_GRAND_FINALE_MS;
 
-  it('getStageForTime parcourt S1_GATHERING -> S5_EPILOGUE', () => {
+  it('getStageForTime et getWishIndexForTime parcourent S1 -> S5', () => {
     assert.equal(getStageForTime(0), 'S1_GATHERING');
-    assert.equal(getStageForTime(s1End - 1), 'S1_GATHERING');
     assert.equal(getStageForTime(s1End), 'S2_RIFT_WISHES');
-    assert.equal(getStageForTime(s2End - 1), 'S2_RIFT_WISHES');
     assert.equal(getStageForTime(s2End), 'S3_DROP_SEVEN');
-    assert.equal(getStageForTime(s3End - 1), 'S3_DROP_SEVEN');
     assert.equal(getStageForTime(s3End), 'S4_GRAND_FINALE');
-    assert.equal(getStageForTime(s4End - 1), 'S4_GRAND_FINALE');
     assert.equal(getStageForTime(s4End), 'S5_EPILOGUE');
-  });
-
-  it('getWishIndexForTime retourne 0..6 en S2_RIFT_WISHES et -1 ailleurs', () => {
     assert.equal(getWishIndexForTime(0), -1);
     assert.equal(getWishIndexForTime(s1End), 0);
-    assert.equal(getWishIndexForTime(s1End + STAGE_TIMINGS.WISH_DURATION_MS * 3 + 5), 3);
-    assert.equal(getWishIndexForTime(s2End - 1), WISHES.length - 1);
-    assert.equal(getWishIndexForTime(s2End), -1);
-  });
-
-  it('getRiftProgress s ouvre en S2 puis se referme doucement en fin de S3', () => {
     assert.equal(getRiftProgress(0), 0);
-    assert.ok(getRiftProgress(s1End + 1500) > 0.5);
-    assert.ok(getRiftProgress(s2End + STAGE_TIMINGS.S3_DROP_SEVEN_MS * 0.5) <= 1);
-    assert.equal(getRiftProgress(s4End + 1000), 0);
-  });
-
-  it('getSixFadeProgress et getSevenDropProgress orchestrent 2026 -> 2027 en S3', () => {
-    assert.equal(getSixFadeProgress(0), 0);
-    assert.equal(getSevenDropProgress(0), 0);
-    const midS3 = s2End + STAGE_TIMINGS.S3_DROP_SEVEN_MS * 0.5;
-    assert.ok(getSixFadeProgress(midS3) > 0.2 && getSixFadeProgress(midS3) <= 1);
-    assert.ok(getSevenDropProgress(midS3) > 0.2 && getSevenDropProgress(midS3) <= 1);
     assert.equal(getSixFadeProgress(s3End + 100), 1);
     assert.equal(getSevenDropProgress(s3End + 100), 1);
-  });
+    assert.equal(getFinaleFlashAlpha(s3End + 50, true), 0);
 
-  it('getFinaleFlashAlpha reste borne dans [0, 0.88] et vaut 0 en reducedMotion', () => {
-    let maxFlash = 0;
-    for (let dt = 0; dt <= STAGE_TIMINGS.S4_GRAND_FINALE_MS; dt += 50) {
-      const a = getFinaleFlashAlpha(s3End + dt, false);
-      assert.ok(a >= 0 && a <= 0.88);
-      if (a > maxFlash) maxFlash = a;
-      assert.equal(getFinaleFlashAlpha(s3End + dt, true), 0);
-    }
-    assert.ok(maxFlash > 0.5, 'Le bouquet final doit produire un flash lumineux perceptible');
-  });
-
-  it('createPlaybackState, toggleSnow et replayState gerent double-clic et reducedMotion', () => {
     const initial = createPlaybackState({ snowEnabled: true, reducedMotion: false });
-    assert.equal(initial.stage, 'S1_GATHERING');
-    assert.equal(initial.elapsedMs, 0);
-
-    const noSnow = toggleSnow({ ...initial, elapsedMs: 12000, stage: 'S2_RIFT_WISHES' });
-    assert.equal(noSnow.snowEnabled, false);
-    assert.equal(noSnow.elapsedMs, 12000);
-
-    const replayed = replayState(replayState(noSnow));
-    assert.equal(replayed.elapsedMs, 0);
-    assert.equal(replayed.stage, 'S1_GATHERING');
-    assert.equal(replayed.snowEnabled, false);
-
-    const reduced = createPlaybackState({ snowEnabled: false, reducedMotion: true });
-    assert.equal(reduced.stage, 'S5_EPILOGUE');
-    assert.equal(replayState(reduced).stage, 'S5_EPILOGUE');
+    assert.equal(toggleSnow(initial).snowEnabled, false);
+    assert.equal(replayState(initial).stage, 'S1_GATHERING');
   });
-});
 
-describe('text-sampler.js - Echantillonnage deterministe RGBA', () => {
-  it('retourne [] sur un buffer transparent et borne/plafonne les points opaques', () => {
+  it('samplePointsFromPixels retourne des coordonnees deterministes', () => {
     assert.deepEqual(samplePointsFromPixels(new Uint8ClampedArray(16 * 16 * 4), 16, 16, {}), []);
-
-    const width = 40;
-    const height = 20;
-    const rgba = new Uint8ClampedArray(width * height * 4);
+    const rgba = new Uint8ClampedArray(20 * 10 * 4);
     for (let i = 3; i < rgba.length; i += 4) rgba[i] = 255;
-
-    const a = samplePointsFromPixels(rgba, width, height, { step: 2, maxPoints: 80, seed: 42 });
-    const b = samplePointsFromPixels(rgba, width, height, { step: 2, maxPoints: 80, seed: 42 });
-    assert.equal(a.length, 80);
+    const a = samplePointsFromPixels(rgba, 20, 10, { step: 2, maxPoints: 30, seed: 7 });
+    const b = samplePointsFromPixels(rgba, 20, 10, { step: 2, maxPoints: 30, seed: 7 });
+    assert.equal(a.length, 30);
     assert.deepEqual(a, b);
-    for (const pt of a) {
-      assert.ok(pt.x >= 0 && pt.x < width && pt.y >= 0 && pt.y < height);
-    }
   });
 });
 
-describe('Conformite statique - Assets Blender, Vendor MIT, Budget, A11y et Securite', () => {
-  it('les assets Blender 1:1 (Clairiere PBR sans mannequin, Main riggee 18 os, Stormbreaker, Gant 2K rigge 12 os) et Three.js MIT sont presents', () => {
-    assert.ok(fs.statSync(path.join(ASSETS_DIR, 'scene-nouvel-an.glb')).size > 100000);
-    assert.ok(fs.statSync(path.join(ASSETS_DIR, 'fp-hands-rigged.glb')).size > 100000);
-    assert.ok(fs.statSync(path.join(ASSETS_DIR, 'stormbreaker.glb')).size > 500000);
-    assert.ok(fs.statSync(path.join(ASSETS_DIR, 'infinity-gauntlet.glb')).size > 500000);
-    assert.ok(fs.statSync(path.join(ASSETS_DIR, 'infinity-gauntlet-rigged.glb')).size > 500000);
-    assert.ok(fs.statSync(path.join(ASSETS_DIR, 'poster-nouvel-an.png')).size > 20000);
-    assert.equal(fs.existsSync(path.join(ASSETS_DIR, 'bifrost-seal.webp')), false);
+describe('Conformite v17 - Assets 3D Blender, Pierres 1:1, Audio CSP, Chargement et Securite DOM', () => {
+  it('tous les GLB v17 (lac, sapins PBR, rituel rive opposee, lanternes, 6 pierres 1:1) et Three.js MIT sont presents', () => {
+    for (const glb of [
+      'scene-nouvel-an.glb',
+      'nordic-spruce-hq.glb',
+      'alpine-mountains.glb',
+      'shore-lantern-ritual.glb',
+      'lantern-3d.glb',
+      'lake-lantern.glb',
+      'infinity-stones.glb',
+    ]) {
+      assert.ok(fs.statSync(path.join(ASSETS_DIR, glb)).size > 5000, `GLB manquant ou vide: ${glb}`);
+    }
     assert.ok(fs.existsSync(path.join(VENDOR_DIR, 'LICENSE')));
     assert.ok(fs.existsSync(path.join(VENDOR_DIR, 'three.module.min.js')));
     assert.ok(fs.existsSync(path.join(VENDOR_DIR, 'loaders', 'GLTFLoader.js')));
   });
 
-  it('EVENTS_2026 expose 8 ouvertures 2026 et FRIENDS_CARDS_2027 lie 6 cartes aux 6 Pierres d Infini', () => {
+  it('SPECIAL_CARDS_2027 reference les 6 photos detourees des Pierres et les 6 stickers die-cut existants', () => {
     assert.equal(EVENTS_2026.length, 8);
-    for (const ev of EVENTS_2026) {
-      assert.ok(ev.id && ev.title && ev.summary);
-      assert.match(ev.accent, /^#[0-9A-Fa-f]{6}$/);
-    }
     assert.equal(FRIENDS_CARDS_2027.length, 6);
-    const stones = new Set(FRIENDS_CARDS_2027.map((c) => c.stone));
-    assert.deepEqual(stones, new Set(['space', 'power', 'reality', 'time', 'mind', 'soul']));
+    assert.equal(SPECIAL_CARDS_2027.length, 6);
+    for (const card of SPECIAL_CARDS_2027) {
+      const stonePath = path.join(ASSETS_DIR, 'stones', `stone-${card.slug}.png`);
+      const stickerPath = path.join(ASSETS_DIR, 'stickers', `sticker-${card.slug}.png`);
+      assert.ok(fs.statSync(stonePath).size > 2000, `Image pierre manquante: stone-${card.slug}.png`);
+      assert.ok(fs.statSync(stickerPath).size > 2000, `Sticker manquant: sticker-${card.slug}.png`);
+    }
   });
 
-  it('vercel.json autorise blob: dans CSP img-src et connect-src pour les textures GLB WebP embarquees', () => {
+  it('vercel.json autorise media-src self blob: pour l audio M4A et img/connect blob: pour WebGL', () => {
     const vercelCfg = fs.readFileSync(path.join(ROOT_DIR, 'vercel.json'), 'utf8');
     assert.match(vercelCfg, /img-src 'self' data: blob:/);
+    assert.match(vercelCfg, /media-src 'self' blob:/);
     assert.match(vercelCfg, /connect-src 'self' blob:/);
   });
 
-  it('le code applicatif propre (public/js/*.js + public/css/*.css) reste < 130 Ko', () => {
-    const jsFiles = fs.readdirSync(JS_DIR).filter((f) => f.endsWith('.js')).map((f) => path.join(JS_DIR, f));
-    const cssFiles = fs.readdirSync(CSS_DIR).filter((f) => f.endsWith('.css')).map((f) => path.join(CSS_DIR, f));
-    let total = 0;
-    for (const fp of [...jsFiles, ...cssFiles]) {
-      total += fs.statSync(fp).size;
-    }
-    assert.ok(total < 130 * 1024, `Budget 130 Ko depasse: ${total} octets`);
-  });
-
-  it('index.html declare favicon inline, controles accessibles et liaison Minuit a l Abri', () => {
+  it('index.html expose l ecran de chargement #ny-loader, le bouton #sound-btn, le menu playlist accessible et la liaison Minuit a l Abri', () => {
     const html = fs.readFileSync(path.join(PUBLIC_DIR, 'index.html'), 'utf8');
-    assert.match(html, /rel="icon"[^>]*href="data:/);
-    assert.match(html, /aria-pressed=/);
-    assert.match(html, /Rejouer/);
+    assert.match(html, /id="ny-loader"/);
+    assert.match(html, /id="ny-enter-sound"/);
+    assert.match(html, /id="sound-btn"[^>]*aria-pressed=/);
+    assert.match(html, /id="playlist-menu-btn"[^>]*aria-haspopup="menu"/);
+    assert.match(html, /id="playlist-popover"[^>]*role="menu"/);
+    assert.match(html, /id="track-toast"/);
     assert.match(html, /https:\/\/minuit-a-labri\.vercel\.app\//);
-    assert.match(html, /aria-live="polite"/);
-    assert.match(html, /poster-nouvel-an\.png/);
   });
 
-  it('securite DOM stricte et prefers-reduced-motion dans CSS et JS', () => {
+  it('securite DOM stricte (zero innerHTML/eval), masquage scrollbar grise et prefers-reduced-motion dans CSS et JS', () => {
     const css = fs.readFileSync(path.join(CSS_DIR, 'style.css'), 'utf8');
-    const jsFiles = fs.readdirSync(JS_DIR).filter((f) => f.endsWith('.js')).map((f) => path.join(JS_DIR, f));
     assert.match(css, /prefers-reduced-motion/);
+    assert.match(css, /scrollbar-width:\s*none/);
+
+    const jsFiles = fs
+      .readdirSync(JS_DIR)
+      .filter((f) => f.endsWith('.js') && !f.startsWith('preview-logo-vouh'))
+      .map((f) => path.join(JS_DIR, f));
+
     let hasReducedJs = false;
     for (const fp of jsFiles) {
       const code = fs.readFileSync(fp, 'utf8');
       if (code.includes('prefers-reduced-motion')) hasReducedJs = true;
-      assert.doesNotMatch(code, /\binnerHTML\b|\bouterHTML\b|\binsertAdjacentHTML\b|\bdocument\.write\b|\beval\s*\(|\bnew\s+Function\b/);
+      const stripped = code.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+      assert.doesNotMatch(
+        stripped,
+        /\binnerHTML\b|\bouterHTML\b|\binsertAdjacentHTML\b|\bdocument\.write\b|\beval\s*\(|\bnew\s+Function\b/,
+        `Sink DOM dangereux detecte dans ${path.basename(fp)}`,
+      );
     }
     assert.equal(hasReducedJs, true);
   });

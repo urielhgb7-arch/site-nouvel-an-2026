@@ -1,0 +1,36 @@
+{
+  "files": [
+    "a-sky-full-of-stars.m4a",
+    "auld-lang-syne.m4a",
+    "celebration.m4a",
+    "happy-new-year.m4a",
+    "la-nocturne.m4a"
+  ],
+  "playlist": [
+    {
+      "id": "la-nocturne",
+      "file": "la-nocturne.m4a",
+      "title": "La Nocturne"
+    },
+    {
+      "id": "a-sky-full-of-stars",
+      "file": "a-sky-full-of-stars.m4a",
+      "title": "A Sky Full of Stars"
+    },
+    {
+      "id": "happy-new-year",
+      "file": "happy-new-year.m4a",
+      "title": "Happy New Year"
+    },
+    {
+      "id": "celebration",
+      "file": "celebration.m4a",
+      "title": "Celebration"
+    },
+    {
+      "id": "auld-lang-syne",
+      "file": "auld-lang-syne.m4a",
+      "title": "Auld Lang Syne"
+    }
+  ]
+}

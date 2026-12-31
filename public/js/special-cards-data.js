@@ -145,6 +145,163 @@ export function createDiamondOrnamentSvg(gemHex) {
 }
 
 /**
+ * @brief Charge une image HTML de maniere asynchrone pour le rendu Canvas 1080x1440.
+ * @param {string} src URL de l'image.
+ * @return {Promise<HTMLImageElement|null>} Image chargee ou null.
+ */
+function loadCanvasImage(src) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+}
+
+/**
+ * @brief Decoupe un paragraphe en lignes adaptees a une largeur maximale Canvas 2D.
+ * @param {CanvasRenderingContext2D} ctx Contexte Canvas.
+ * @param {string} text Texte source.
+ * @param {number} maxWidth Largeur maximale en pixels.
+ * @return {string[]} Lignes decoupees.
+ */
+function wrapCanvasLines(ctx, text, maxWidth) {
+  const words = String(text || '').split(/\s+/).filter(Boolean);
+  const lines = [];
+  let line = '';
+  for (const w of words) {
+    const probe = line ? `${line} ${w}` : w;
+    if (ctx.measureText(probe).width > maxWidth && line) {
+      lines.push(line);
+      line = w;
+    } else {
+      line = probe;
+    }
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+/**
+ * @brief Exporte et telecharge la carte Shadowbox en PNG haute definition 1080x1440 (avec vraie Pierre & Sticker).
+ * @param {object} card Specification issue de SPECIAL_CARDS_2027.
+ * @return {Promise<void>}
+ */
+export async function downloadCardAsPng(card) {
+  const W = 1080;
+  const H = 1440;
+  const cvs = document.createElement('canvas');
+  cvs.width = W;
+  cvs.height = H;
+  const ctx = cvs.getContext('2d');
+  if (!ctx) return;
+
+  const palettes = {
+    sapphire: { bg0: '#0b1b3a', bg1: '#071228', bg2: '#0e2854', ink: '#f2f7ff', rec: card.gemHex },
+    atelier: { bg0: '#faf7f0', bg1: '#f5efe3', bg2: '#efe7d6', ink: '#222226', rec: '#8f6308' },
+    velvet: { bg0: '#6e0d1d', bg1: '#440712', bg2: '#2a050c', ink: '#faf2ec', rec: card.gemHex },
+    amethyst: { bg0: '#f5eefc', bg1: '#efe4fa', bg2: '#eadcf9', ink: '#2a1640', rec: '#6732a8' },
+    emerald: { bg0: '#0a2b1e', bg1: '#061c14', bg2: '#0f3b29', ink: '#eefaf3', rec: card.gemHex },
+    amber: { bg0: '#3b1908', bg1: '#240e04', bg2: '#4f220b', ink: '#fff4e8', rec: card.gemHex },
+  };
+  const pal = palettes[card.theme] || palettes.sapphire;
+
+  const grad = ctx.createLinearGradient(0, 0, W * 0.4, H);
+  grad.addColorStop(0, pal.bg0);
+  grad.addColorStop(0.6, pal.bg1);
+  grad.addColorStop(1, pal.bg2);
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W, H);
+
+  // Double filet interieur
+  ctx.strokeStyle = pal.ink;
+  ctx.globalAlpha = 0.24;
+  ctx.lineWidth = 3;
+  ctx.strokeRect(48, 48, W - 96, H - 96);
+  ctx.globalAlpha = 1;
+
+  const [stoneImg, stickerImg] = await Promise.all([
+    loadCanvasImage(`./assets/stones/stone-${card.slug}.png`),
+    loadCanvasImage(`./assets/stickers/sticker-${card.slug}.png`),
+  ]);
+
+  // Halo + Vraie Pierre d'Infini au centre haut
+  const glow = ctx.createRadialGradient(W * 0.5, 250, 16, W * 0.5, 250, 175);
+  glow.addColorStop(0, `${card.gemHex}66`);
+  glow.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(W * 0.5, 250, 175, 0, Math.PI * 2);
+  ctx.fill();
+
+  if (stoneImg) {
+    ctx.save();
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.42)';
+    ctx.shadowBlur = 28;
+    ctx.shadowOffsetY = 18;
+    ctx.drawImage(stoneImg, W * 0.5 - 135, 115, 270, 270);
+    ctx.restore();
+  }
+
+  if (stickerImg) {
+    ctx.save();
+    ctx.translate(W - 155, 145);
+    ctx.rotate((11 * Math.PI) / 180);
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.35)';
+    ctx.shadowBlur = 22;
+    ctx.shadowOffsetY = 12;
+    ctx.drawImage(stickerImg, -110, -110, 220, 220);
+    ctx.restore();
+  }
+
+  // Typographie editoriale centree
+  ctx.textAlign = 'center';
+  ctx.fillStyle = pal.ink;
+  ctx.globalAlpha = 0.78;
+  ctx.font = '600 24px "DM Sans", sans-serif';
+  ctx.fillText(card.kicker, W * 0.5, 455);
+
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = pal.rec;
+  ctx.font = '600 30px "DM Sans", sans-serif';
+  ctx.fillText(card.recipient, W * 0.5, 508);
+
+  ctx.fillStyle = pal.ink;
+  ctx.font = '600 84px "Cormorant Garamond", Georgia, serif';
+  ctx.fillText(card.title, W * 0.5, 610);
+
+  ctx.globalAlpha = 0.92;
+  ctx.font = '400 36px "DM Sans", sans-serif';
+  const lines = wrapCanvasLines(ctx, card.body, W - 240);
+  lines.forEach((ln, idx) => {
+    ctx.fillText(ln, W * 0.5, 710 + idx * 58);
+  });
+
+  // Ligne de signature en pied de carte
+  ctx.globalAlpha = 0.24;
+  ctx.beginPath();
+  ctx.moveTo(120, H - 190);
+  ctx.lineTo(W - 120, H - 190);
+  ctx.stroke();
+
+  ctx.globalAlpha = 1;
+  ctx.font = 'italic 42px "Cormorant Garamond", Georgia, serif';
+  ctx.fillText(card.signature, W * 0.5, H - 118);
+
+  cvs.toBlob((blob) => {
+    if (!blob) return;
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `carte-2027-${card.slug}.png`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+  }, 'image/png');
+}
+
+/**
  * @brief Construit en DOM pur une carte collector Shadowbox 3D avec relief preserve-3d (translateZ 34px).
  * @param {object} card Specification issue de SPECIAL_CARDS_2027.
  * @param {{showPageLink?: boolean}} opts Options d'affichage.
@@ -222,15 +379,28 @@ export function buildShadowboxCardElement(card, opts = {}) {
   const sig = document.createElement('span');
   sig.className = 'sb-sig';
   sig.textContent = card.signature;
-  footer.appendChild(sig);
+
+  const actions = document.createElement('div');
+  actions.className = 'sb-actions';
+
+  const dlBtn = document.createElement('button');
+  dlBtn.type = 'button';
+  dlBtn.className = 'sb-dl-btn';
+  dlBtn.textContent = 'Télécharger ↓';
+  dlBtn.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    downloadCardAsPng(card);
+  });
+  actions.appendChild(dlBtn);
 
   if (opts.showPageLink) {
     const link = document.createElement('a');
     link.className = 'sb-page-link';
     link.href = `./carte?pierre=${encodeURIComponent(card.slug)}#${encodeURIComponent(card.slug)}`;
     link.textContent = 'Page spéciale →';
-    footer.appendChild(link);
+    actions.appendChild(link);
   }
+  footer.append(sig, actions);
 
   content.append(kicker, recipient, title, body, footer);
   tilt.append(edge, surface, topSticker, botSticker, floatGem, content);

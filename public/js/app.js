@@ -1,15 +1,21 @@
 /**
  * @file app.js
- * @brief Controleur de « Minuit 2027 · Le Lac & Le Sanctuaire » :
- *        - Header architectural & boutons diegetiques magnetiques contextuels (zero dock en bas),
- *        - Cadran astronomique HH:MM:SS + Climax des 3 dernieres secondes (03 -> 02 -> 01) avec battement sub-grave,
- *        - Calligraphie vectorielle en traits de lumiere « 2026 -> 2027 » (zero billes),
- *        - Compteur vivant post-minuit (« Deja en 2027 ») et promesses d'action.
+ * @brief Controleur principal v17 de « Minuit 2027 · Le Lac & Le Sanctuaire » :
+ *        - Ecran de chargement 0% -> 100% connecte au LoadingManager 3D + opt-in musical lazy-load,
+ *        - Playlist M4A (fondu croise, ducking auto 3s, bascule festive 2027) liee aux 5 lanternes musicales,
+ *        - Cycle Soleil couchant -> Lune montante & chiffres glissants de cote et vers le bas,
+ *        - Voeu personnel depose depuis le ponton des 2 silhouettes sur le lac bleu optique.
  */
 
 import { FRIENDS_CARDS_2027 } from './events-2026.js';
 import { createSoundEngine } from './sound-engine.js';
 import { createScene3D2027 } from './scene-3d-2027.js';
+import { initLoader2027 } from './loader-2027.js';
+import {
+  DEFAULT_NEW_YEAR_TRACKS,
+  createNewYearPlaylistController,
+  createPlaylistMenuUi,
+} from './audio-playlist.js';
 
 const PROMISES_2027 = [
   '365 aubes neuves, mille projets à bâtir, des promesses qui deviennent réelles.',
@@ -19,7 +25,7 @@ const PROMISES_2027 = [
 ];
 
 /**
- * @brief Active l'attraction magnetique et le reflet curseur sur les boutons diegetiques.
+ * @brief Active l'attraction magnetique et le reflet curseur sur les boutons interactifs.
  */
 function bindMagneticButtons() {
   document.querySelectorAll('[data-magnetic]').forEach((btn) => {
@@ -29,8 +35,8 @@ function bindMagneticButtons() {
       const y = ev.clientY - r.top;
       btn.style.setProperty('--mx', `${x.toFixed(1)}px`);
       btn.style.setProperty('--my', `${y.toFixed(1)}px`);
-      btn.style.setProperty('--tx', `${((x - r.width * 0.5) * 0.18).toFixed(1)}px`);
-      btn.style.setProperty('--ty', `${((y - r.height * 0.5) * 0.24).toFixed(1)}px`);
+      btn.style.setProperty('--tx', `${((x - r.width * 0.5) * 0.16).toFixed(1)}px`);
+      btn.style.setProperty('--ty', `${((y - r.height * 0.5) * 0.22).toFixed(1)}px`);
     });
     btn.addEventListener('pointerleave', () => {
       btn.style.setProperty('--tx', '0px');
@@ -39,6 +45,55 @@ function bindMagneticButtons() {
   });
 }
 
+/**
+ * @brief Met a jour un compteur numerique (HH, MM, SS) avec animation par chiffre (arrivee de cote + descente).
+ * @param {HTMLElement|null} el Conteneur du nombre.
+ * @param {string} nextVal Nouvelle chaine a 2 chiffres.
+ * @param {boolean} reducedMotion True si prefers-reduced-motion est actif.
+ */
+function updateSlidingNumber(el, nextVal, reducedMotion) {
+  if (!el) return;
+  const prevVal = el.getAttribute('data-value') || '';
+  if (prevVal === nextVal && el.children.length === nextVal.length) return;
+  el.setAttribute('data-value', nextVal);
+
+  if (reducedMotion || el.children.length !== nextVal.length) {
+    el.replaceChildren();
+    for (const ch of nextVal) {
+      const slot = document.createElement('span');
+      slot.className = 'digit-slot';
+      const glyph = document.createElement('span');
+      glyph.className = 'digit-glyph';
+      glyph.textContent = ch;
+      slot.appendChild(glyph);
+      el.appendChild(slot);
+    }
+    return;
+  }
+
+  for (let i = 0; i < nextVal.length; i += 1) {
+    if (prevVal[i] === nextVal[i]) continue;
+    const slot = el.children[i];
+    if (!slot) continue;
+    const oldGlyph = slot.querySelector('.digit-glyph:not(.is-leaving)');
+    if (oldGlyph) {
+      oldGlyph.classList.remove('is-entering');
+      oldGlyph.classList.add('is-leaving');
+      window.setTimeout(() => oldGlyph.remove(), 460);
+    }
+    const incoming = document.createElement('span');
+    incoming.className = 'digit-glyph is-entering';
+    incoming.textContent = nextVal[i];
+    slot.appendChild(incoming);
+  }
+}
+
+/**
+ * @brief Construit une carte-bouton DOM pure pour la modale des 6 Pierres.
+ * @param {object} card Donnees de la carte.
+ * @param {(c: object) => void} onSelect Callback de selection.
+ * @return {HTMLButtonElement} Bouton DOM.
+ */
 function buildFriendCard(card, onSelect) {
   const btn = document.createElement('button');
   btn.type = 'button';
@@ -58,6 +113,9 @@ function buildFriendCard(card, onSelect) {
   return btn;
 }
 
+/**
+ * @brief Point d'entree principal de l'experience Minuit 2027.
+ */
 function bootstrap() {
   const canvas = document.getElementById('sky-canvas');
   const phaseIndicator = document.getElementById('phase-indicator');
@@ -66,7 +124,15 @@ function bootstrap() {
   const cdMins = document.getElementById('cd-mins');
   const cdSecs = document.getElementById('cd-secs');
   const dialArc = document.getElementById('dial-arc-progress');
+  const celestialIcon = document.getElementById('celestial-icon');
+  const celestialLabel = document.getElementById('celestial-label');
   const launchBtn = document.getElementById('launch-btn');
+  const openWishBtn = document.getElementById('open-wish-btn');
+  const sanctuaryWishBtn = document.getElementById('sanctuary-wish-btn');
+  const wishModal = document.getElementById('wish-modal');
+  const wishCloseBtn = document.getElementById('wish-close-btn');
+  const personalWishForm = document.getElementById('personal-wish-form');
+  const personalWishInput = /** @type {HTMLInputElement|null} */ (document.getElementById('personal-wish-input'));
   const finalThreeStage = document.getElementById('final-three-stage');
   const finalThreeDigit = document.getElementById('final-three-digit');
   const yearStrokeStage = document.getElementById('year-stroke-stage');
@@ -84,18 +150,97 @@ function bootstrap() {
   const detailRecipient = document.getElementById('detail-recipient');
   const detailTitle = document.getElementById('detail-title');
   const detailMessage = document.getElementById('detail-message');
-  const detailSpecialLink = document.getElementById('detail-special-link');
+  const detailSpecialLink = /** @type {HTMLAnchorElement|null} */ (document.getElementById('detail-special-link'));
   const detailBackBtn = document.getElementById('detail-back-btn');
   const soundBtn = document.getElementById('sound-btn');
+  const playlistMenuBtn = document.getElementById('playlist-menu-btn');
+  const playlistPopover = document.getElementById('playlist-popover');
+  const playlistTracksEl = document.getElementById('playlist-tracks');
+  const playlistNextBtn = document.getElementById('playlist-next-btn');
+  const trackToastEl = document.getElementById('track-toast');
+  const twilightBtn = document.getElementById('twilight-btn');
   const replayBtn = document.getElementById('replay-btn');
 
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const sound = createSoundEngine();
   bindMagneticButtons();
 
+  let scene3d = null;
   let wishTimer = 0;
   let simulatedMidnightEpoch = 0;
   let promiseIdx = 0;
+  let manualTwilightOverride = null;
+  const bootEpoch = Date.now();
+
+  /**
+   * @brief Synchronise l'etat sonore global (effets proceduraux + playlist M4A + bouton ARIA).
+   * @param {boolean} active True pour son actif, false pour muet.
+   */
+  const applyGlobalSoundState = (active) => {
+    if (sound.isEnabled() !== active) {
+      sound.toggle();
+    }
+    if (active) {
+      sound.unlock();
+    }
+    playlist.setEnabled(active);
+    soundBtn?.setAttribute('aria-pressed', String(active));
+  };
+
+  const playlist = createNewYearPlaylistController({
+    baseVolume: 0.36,
+    duckVolume: 0.08,
+    onTrackChange: ({ index, track, playing }) => {
+      playlistUi.setActiveIndex(index);
+      scene3d?.setActiveMusicTrack(index, playing);
+      if (playing) {
+        playlistUi.showToast(track.title);
+      }
+    },
+  });
+
+  const playlistUi = createPlaylistMenuUi({
+    toggleBtn: playlistMenuBtn,
+    popover: playlistPopover,
+    trackListEl: playlistTracksEl,
+    nextBtn: playlistNextBtn,
+    toastEl: trackToastEl,
+    onSelectTrack: (idx) => {
+      applyGlobalSoundState(true);
+      playlist.playIndex(idx).catch(() => {
+        // Lecture differee si navigateur bloque encore l'audio.
+      });
+    },
+    onNextTrack: () => {
+      applyGlobalSoundState(true);
+      playlist.nextTrack().catch(() => {
+        // Lecture differee si navigateur bloque encore l'audio.
+      });
+    },
+  });
+  playlistUi.renderTracks(DEFAULT_NEW_YEAR_TRACKS, 0);
+
+  // Lazy-load du manifeste reel uniquement lors de l'ouverture du menu playlist
+  playlistMenuBtn?.addEventListener('click', () => {
+    playlist.ensureManifest().then((list) => {
+      if (list.length > 0) {
+        playlistUi.renderTracks(list, playlist.getCurrentIndex());
+      }
+    });
+  }, { once: true });
+
+  // Ecran de chargement 0% -> 100% avec invitation audio lazy-load
+  const loader = initLoader2027({
+    onEnableAudio: () => {
+      applyGlobalSoundState(true);
+      playlist.ensureManifest().then((list) => {
+        if (list.length > 0) playlistUi.renderTracks(list, playlist.getCurrentIndex());
+      });
+    },
+    onMuteAudio: () => {
+      applyGlobalSoundState(false);
+    },
+  });
 
   const slugByCardId = {
     'card-space': 'espace',
@@ -123,16 +268,16 @@ function bootstrap() {
     sound.unlock();
     sound.playCardTone();
     scene3d?.setStoneRemoved(card.id || 'active');
-    detailRecipient.textContent = card.recipient || 'Pour toi';
-    detailTitle.textContent = card.title || 'Bonne année 2027';
-    detailMessage.textContent = card.message || '';
+    if (detailRecipient) detailRecipient.textContent = card.recipient || 'Pour toi';
+    if (detailTitle) detailTitle.textContent = card.title || 'Bonne année 2027';
+    if (detailMessage) detailMessage.textContent = card.message || '';
     if (detailSpecialLink) {
       const slug = slugByCardId[card.id] || 'espace';
       detailSpecialLink.href = `./carte?pierre=${encodeURIComponent(slug)}#${encodeURIComponent(slug)}`;
     }
-    cardsGrid.hidden = true;
-    cardDetail.hidden = false;
-    cardsModal.hidden = false;
+    if (cardsGrid) cardsGrid.hidden = true;
+    if (cardDetail) cardDetail.hidden = false;
+    if (cardsModal) cardsModal.hidden = false;
   };
 
   const openStoneById = (stoneId) => {
@@ -142,15 +287,23 @@ function bootstrap() {
 
   const showCardsGrid = () => {
     scene3d?.setStoneRemoved(null);
-    cardDetail.hidden = true;
-    cardsGrid.hidden = false;
+    if (cardDetail) cardDetail.hidden = true;
+    if (cardsGrid) cardsGrid.hidden = false;
   };
 
   const openCardsModal = () => {
     sound.unlock();
     sound.playCardTone();
     showCardsGrid();
-    cardsModal.hidden = false;
+    if (cardsModal) cardsModal.hidden = false;
+  };
+
+  const openWishModal = () => {
+    sound.unlock();
+    if (wishModal) {
+      wishModal.hidden = false;
+      window.setTimeout(() => personalWishInput?.focus(), 40);
+    }
   };
 
   if (cardsGrid) {
@@ -160,49 +313,60 @@ function bootstrap() {
   }
 
   const syncActUi = (act) => {
-    arrivalOverlay.hidden = act !== 'COUNTDOWN';
-    finalThreeStage.hidden = act !== 'FINAL_THREE';
-    sanctuaryBar.hidden = act !== 'SANCTUARY' && act !== 'EXPLORE';
+    if (arrivalOverlay) arrivalOverlay.hidden = act !== 'COUNTDOWN';
+    if (finalThreeStage) finalThreeStage.hidden = act !== 'FINAL_THREE';
+    if (sanctuaryBar) sanctuaryBar.hidden = act !== 'SANCTUARY' && act !== 'EXPLORE';
     if (replayBtn) replayBtn.hidden = act === 'COUNTDOWN';
 
     if (phaseIndicator) {
       const labels = {
-        COUNTDOWN: 'Veillée au Lac',
+        COUNTDOWN: 'Crépuscule au Lac',
         FINAL_THREE: 'Les 3 Dernières Secondes',
         CELEBRATION: 'Passage en 2027',
-        SANCTUARY: 'An I · Le Sanctuaire',
+        SANCTUARY: 'An I · Cercle des 6 Pierres',
         EXPLORE: 'Exploration du Lac',
       };
       phaseIndicator.textContent = labels[act] || 'Minuit 2027';
     }
 
-    if (act === 'CELEBRATION') {
+    // Mixage automatique avec la playlist M4A : ducking sur 03->01, puis retour festif en 2027
+    if (act === 'FINAL_THREE') {
+      playlist.setDucking(true);
+    } else if (act === 'CELEBRATION') {
       simulatedMidnightEpoch = Date.now();
+      playlist.transitionToFestive2027().catch(() => {
+        // Transition musicale ignoree si muet.
+      });
     } else {
-      yearStrokeStage.hidden = true;
-      wishFloat.classList.remove('is-visible');
+      playlist.setDucking(false);
+      if (yearStrokeStage) yearStrokeStage.hidden = true;
+      wishFloat?.classList.remove('is-visible');
     }
-    if (act === 'COUNTDOWN') {
+
+    if (act === 'COUNTDOWN' && cardsModal) {
       cardsModal.hidden = true;
     }
   };
 
-  const scene3d = createScene3D2027(canvas, {
+  scene3d = createScene3D2027(canvas, {
     sound,
     reducedMotion,
+    onLoadProgress: (ratio) => loader.setProgress(ratio),
+    onReady: () => loader.markSceneReady(),
     onActChange: syncActUi,
     onFinalThreeTick: (secLeft) => {
       if (finalThreeDigit) finalThreeDigit.textContent = `0${secLeft}`;
       sound.playHeartbeat(secLeft);
     },
     onYearStroke: (yr) => {
-      if (! yr) {
-        yearStrokeStage.hidden = true;
+      if (!yr) {
+        if (yearStrokeStage) yearStrokeStage.hidden = true;
       } else {
         drawYearInStrokes(yr);
       }
     },
     onWishChange: (label, color, xPct, yPct) => {
+      if (!wishFloat) return;
       wishFloat.textContent = label;
       wishFloat.style.color = color || '#FFE4A8';
       wishFloat.style.left = `${xPct}%`;
@@ -211,27 +375,51 @@ function bootstrap() {
       window.clearTimeout(wishTimer);
       wishTimer = window.setTimeout(() => {
         wishFloat.classList.remove('is-visible');
-      }, 1750);
+      }, 2100);
     },
   });
 
-  // Mise a jour temps reel du cadran avant minuit ET du compteur vivant apres minuit
+  // Mise a jour temps reel du cadran (chiffres glissants + cycle Soleil couchant -> Lune montante)
   const targetMidnight = new Date('2027-01-01T00:00:00').getTime();
   const updateClocks = () => {
     const now = Date.now();
     const act = scene3d?.getAct();
     if (act === 'COUNTDOWN') {
       const diffSec = Math.max(0, Math.floor((targetMidnight - now) / 1000));
-      const hh = Math.floor(diffSec / 3600);
-      const mm = Math.floor((diffSec % 3600) / 60);
-      const ss = diffSec % 60;
-      if (cdHours) cdHours.textContent = String(hh).padStart(2, '0');
-      if (cdMins) cdMins.textContent = String(mm).padStart(2, '0');
-      if (cdSecs) cdSecs.textContent = String(ss).padStart(2, '0');
+      const hh = String(Math.floor(diffSec / 3600)).padStart(2, '0');
+      const mm = String(Math.floor((diffSec % 3600) / 60)).padStart(2, '0');
+      const ss = String(diffSec % 60).padStart(2, '0');
+
+      updateSlidingNumber(cdHours, hh, reducedMotion);
+      updateSlidingNumber(cdMins, mm, reducedMotion);
+      updateSlidingNumber(cdSecs, ss, reducedMotion);
+
       if (dialArc) {
         const arcLen = 534;
-        dialArc.style.strokeDashoffset = String((arcLen * (1 - ss / 60)).toFixed(1));
+        dialArc.style.strokeDashoffset = String((arcLen * (1 - Number(ss) / 60)).toFixed(1));
       }
+
+      // Progression Soleil -> Nuit -> Lune : combine l'approche de minuit et une derive douce visible en direct
+      const realProgress = 1 - Math.min(1, diffSec / (8 * 3600));
+      const sessionDrift = Math.min(0.65, (now - bootEpoch) / 95000);
+      const twilightU = manualTwilightOverride !== null
+        ? manualTwilightOverride
+        : Math.min(1, Math.max(0.16, realProgress * 0.65 + sessionDrift));
+      scene3d?.setTwilightProgress(twilightU);
+
+      if (celestialIcon && celestialLabel) {
+        if (twilightU < 0.45) {
+          celestialIcon.textContent = '☀';
+          celestialLabel.textContent = 'Soleil couchant sur les cimes';
+        } else if (twilightU < 0.78) {
+          celestialIcon.textContent = '◐';
+          celestialLabel.textContent = 'Crépuscule bleu → Lune montante';
+        } else {
+          celestialIcon.textContent = '☾';
+          celestialLabel.textContent = 'Clair de lune alpin';
+        }
+      }
+
       if (diffSec <= 3 && diffSec > 0) {
         scene3d?.startFinalThree();
       }
@@ -245,10 +433,10 @@ function bootstrap() {
     }
   };
   updateClocks();
-  window.setInterval(updateClocks, 400);
+  window.setInterval(updateClocks, 350);
 
   window.setInterval(() => {
-    if (sincePromise && !sanctuaryBar.hidden) {
+    if (sincePromise && sanctuaryBar && !sanctuaryBar.hidden) {
       promiseIdx = (promiseIdx + 1) % PROMISES_2027.length;
       sincePromise.textContent = PROMISES_2027[promiseIdx];
     }
@@ -256,15 +444,51 @@ function bootstrap() {
 
   syncActUi(reducedMotion ? 'SANCTUARY' : 'COUNTDOWN');
 
+  twilightBtn?.addEventListener('click', () => {
+    if (manualTwilightOverride === null || manualTwilightOverride > 0.6) {
+      manualTwilightOverride = 0.14;
+    } else if (manualTwilightOverride < 0.4) {
+      manualTwilightOverride = 0.56;
+    } else {
+      manualTwilightOverride = 0.96;
+    }
+    updateClocks();
+  });
+
   launchBtn?.addEventListener('click', () => {
     sound.unlock();
+    if (!playlist.isMuted()) {
+      playlist.unlockAndStart().catch(() => {
+        // Lecture differee si la politique navigateur bloque encore le flux.
+      });
+    }
     scene3d?.startFinalThree();
   });
+
+  openWishBtn?.addEventListener('click', openWishModal);
+  sanctuaryWishBtn?.addEventListener('click', openWishModal);
+  wishCloseBtn?.addEventListener('click', () => {
+    if (wishModal) wishModal.hidden = true;
+  });
+  wishModal?.addEventListener('click', (ev) => {
+    if (ev.target === wishModal) wishModal.hidden = true;
+  });
+
+  personalWishForm?.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const val = (personalWishInput?.value || '').trim();
+    if (!val) return;
+    if (wishModal) wishModal.hidden = true;
+    if (personalWishInput) personalWishInput.value = '';
+    sound.unlock();
+    scene3d?.releasePersonalWishLantern(val);
+  });
+
   openCardsBtn?.addEventListener('click', openCardsModal);
   exploreBtn?.addEventListener('click', () => scene3d?.enterExplore());
   cardsCloseBtn?.addEventListener('click', () => {
     scene3d?.setStoneRemoved(null);
-    cardsModal.hidden = true;
+    if (cardsModal) cardsModal.hidden = true;
   });
   detailBackBtn?.addEventListener('click', showCardsGrid);
   cardsModal?.addEventListener('click', (ev) => {
@@ -275,20 +499,39 @@ function bootstrap() {
   });
 
   soundBtn?.addEventListener('click', () => {
-    const active = sound.toggle();
-    soundBtn.setAttribute('aria-pressed', String(active));
+    const nextActive = !sound.isEnabled();
+    applyGlobalSoundState(nextActive);
   });
 
-  replayBtn?.addEventListener('click', () => scene3d?.replay());
+  replayBtn?.addEventListener('click', () => {
+    manualTwilightOverride = null;
+    scene3d?.replay();
+  });
 
   canvas?.addEventListener('pointermove', (ev) => {
     const nx = (ev.clientX / Math.max(1, window.innerWidth)) * 2 - 1;
     const ny = (ev.clientY / Math.max(1, window.innerHeight)) * 2 - 1;
-    scene3d?.setPointerLook(nx, ny);
+    scene3d?.setPointerLook(nx, ny, ev.clientX, ev.clientY);
   });
 
   canvas?.addEventListener('pointerdown', (ev) => {
-    scene3d?.tapAt(ev.clientX, ev.clientY, openStoneById);
+    if (!playlist.isMuted()) {
+      playlist.unlockAndStart().catch(() => {
+        // Lecture differee au prochain geste valide.
+      });
+    }
+    scene3d?.tapAt(ev.clientX, ev.clientY, {
+      onStoneClick: openStoneById,
+      onShoreRitualClick: openWishModal,
+      onMusicLanternClick: (trackIdx) => {
+        if (playlist.isMuted()) {
+          applyGlobalSoundState(true);
+        }
+        playlist.playIndex(trackIdx, { crossfadeMs: 650 }).catch(() => {
+          // Transition ignoree si flux audio interrompu.
+        });
+      },
+    });
   });
 
   canvas?.addEventListener('wheel', (ev) => {
@@ -298,9 +541,14 @@ function bootstrap() {
   }, { passive: true });
 
   window.addEventListener('keydown', (ev) => {
-    if (ev.key === 'Escape' && !cardsModal.hidden) {
-      scene3d?.setStoneRemoved(null);
-      cardsModal.hidden = true;
+    if (ev.key === 'Escape') {
+      if (cardsModal && !cardsModal.hidden) {
+        scene3d?.setStoneRemoved(null);
+        cardsModal.hidden = true;
+      }
+      if (wishModal && !wishModal.hidden) {
+        wishModal.hidden = true;
+      }
     }
   });
 }

@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Minuit 2027 · Le Lac &amp; Le Sanctuaire</title>
-  <meta name="description" content="Expérience 3D de fin d'année : lac alpin miroir, lanternes flottantes, feux d'artifice et sanctuaire des 6 Pierres de vœux." />
+  <meta name="description" content="Expérience 3D de fin d'année : coucher de soleil sur lac alpin bleu, lanternes musicales, feux d'artifice et cercle des 6 Pierres de vœux." />
   <meta name="theme-color" content="#040814" />
   <meta property="og:type" content="website" />
   <meta property="og:title" content="Minuit 2027 · Le Lac &amp; Le Sanctuaire" />
-  <meta property="og:description" content="Une nuit 3D interactive au bord du lac : lanternes, feux d'artifice et 6 Pierres de vœux." />
+  <meta property="og:description" content="Une nuit 3D interactive au bord du lac : lanternes musicales, feux d'artifice et 6 Pierres de vœux." />
   <meta property="og:image" content="https://site-nouvel-an-2026-sooty.vercel.app/assets/og-2027.jpg" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Minuit 2027 · Le Lac &amp; Le Sanctuaire" />
@@ -21,67 +21,162 @@
   <link rel="stylesheet" href="./css/style.css" />
 </head>
 <body>
+  <!-- Ecran de chargement celeste 0% -> 100% + opt-in musical lazy-load -->
+  <div id="ny-loader" class="ny-loader" role="dialog" aria-modal="true" aria-labelledby="ny-loader-title">
+    <div class="ny-loader-inner">
+      <div class="ny-loader-dial" aria-hidden="true">
+        <svg class="ny-loader-svg" viewBox="0 0 200 200">
+          <defs>
+            <linearGradient id="ny-eclipse-grad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#FFB258" />
+              <stop offset="52%" stop-color="#FFE6A3" />
+              <stop offset="100%" stop-color="#6AC4FF" />
+            </linearGradient>
+          </defs>
+          <circle cx="100" cy="100" r="90" class="ny-loader-track" />
+          <circle id="ny-loader-ring" cx="100" cy="100" r="90" class="ny-loader-ring" />
+        </svg>
+        <span class="ny-gem ny-gem-0" data-loader-gem data-lit="false" style="--gem-col:#58B9FF"></span>
+        <span class="ny-gem ny-gem-1" data-loader-gem data-lit="false" style="--gem-col:#FFE26A"></span>
+        <span class="ny-gem ny-gem-2" data-loader-gem data-lit="false" style="--gem-col:#FF5A6E"></span>
+        <span class="ny-gem ny-gem-3" data-loader-gem data-lit="false" style="--gem-col:#B968FF"></span>
+        <span class="ny-gem ny-gem-4" data-loader-gem data-lit="false" style="--gem-col:#45E696"></span>
+        <span class="ny-gem ny-gem-5" data-loader-gem data-lit="false" style="--gem-col:#FF9B42"></span>
+        <div class="ny-loader-center">
+          <span class="ny-loader-eyebrow">MINUIT 2027</span>
+          <strong id="ny-loader-pct" class="ny-loader-pct">0%</strong>
+        </div>
+      </div>
+
+      <h1 id="ny-loader-title" class="ny-loader-title">Le Lac &amp; Le Sanctuaire</h1>
+      <p id="ny-loader-status" class="ny-loader-status" aria-live="polite">Éveil du lac alpin &amp; des montagnes…</p>
+
+      <div class="ny-loader-bar-track" aria-hidden="true">
+        <span id="ny-loader-bar" class="ny-loader-bar-fill"></span>
+      </div>
+
+      <div id="ny-loader-actions" class="ny-loader-actions" hidden>
+        <button id="ny-enter-sound" type="button" class="btn-solar-eclipse" data-magnetic>
+          <span class="eclipse-corona" aria-hidden="true"></span>
+          <span class="eclipse-spot" aria-hidden="true"></span>
+          <span class="eclipse-icon" aria-hidden="true">◐</span>
+          <span class="eclipse-label">Entrer avec la musique du lac</span>
+        </button>
+        <button id="ny-enter-silent" type="button" class="ny-silent-btn">
+          Entrer en silence
+        </button>
+      </div>
+    </div>
+  </div>
+
   <canvas id="sky-canvas" aria-label="Scène 3D interactive du lac alpin et du sanctuaire"></canvas>
 
-  <!-- Vrai Header de navigation architectural (remplace tout dock en bas !) -->
+  <!-- Header architectural (zero dock en bas) + controles audio accessibles >= 44px -->
   <header class="site-header" aria-label="Navigation principale">
     <div class="header-left">
       <span class="header-gem" aria-hidden="true">◆</span>
-      <span id="phase-indicator" class="header-phase">Veillée au Lac</span>
+      <span id="phase-indicator" class="header-phase">Crépuscule au Lac</span>
     </div>
 
-    <nav class="header-nav" aria-label="Liens rapides">
+    <nav class="header-nav" aria-label="Liens rapides et ambiance sonore">
       <a class="header-link" href="./cartes-preview">Les 6 Cartes</a>
       <a class="header-link" href="./preview-boutons">Atelier Boutons</a>
       <a class="header-link" href="https://minuit-a-labri.vercel.app/" target="_blank" rel="noopener noreferrer">Minuit à l'Abri</a>
-      <button id="replay-btn" type="button" class="header-icon-btn" hidden aria-label="Revoir le passage à minuit" title="Revoir minuit">↺</button>
-      <button id="sound-btn" type="button" class="sound-wave-btn" aria-pressed="true" aria-label="Activer ou couper le son">
-        <span class="wave-bar"></span>
-        <span class="wave-bar"></span>
-        <span class="wave-bar"></span>
-        <span class="wave-bar"></span>
-      </button>
+
+      <button id="twilight-btn" type="button" class="header-icon-btn" aria-label="Basculer entre coucher de soleil et clair de lune" title="Soleil couchant / Clair de lune">◐</button>
+      <button id="replay-btn" type="button" class="header-icon-btn" hidden aria-label="Rejouer le passage à minuit" title="Rejouer minuit">↺</button>
+
+      <div class="audio-cluster">
+        <button
+          id="playlist-menu-btn"
+          type="button"
+          class="header-icon-btn playlist-trigger-btn"
+          aria-haspopup="menu"
+          aria-expanded="false"
+          aria-controls="playlist-popover"
+          aria-label="Choisir une mélodie des lanternes"
+          title="Mélodies des lanternes"
+        >♪</button>
+
+        <button id="sound-btn" type="button" class="sound-wave-btn" aria-pressed="true" aria-label="Activer ou couper le son">
+          <span class="wave-bar"></span>
+          <span class="wave-bar"></span>
+          <span class="wave-bar"></span>
+          <span class="wave-bar"></span>
+        </button>
+
+        <div id="playlist-popover" class="playlist-popover" role="menu" aria-label="Playlist des lanternes du lac" hidden>
+          <div class="playlist-popover-head">
+            <span class="playlist-popover-eyebrow">LANTERNES MUSICALES</span>
+            <button id="playlist-next-btn" type="button" class="playlist-next-btn" aria-label="Passer à la piste suivante">Suivante ⏭</button>
+          </div>
+          <div id="playlist-tracks" class="playlist-tracks"></div>
+        </div>
+      </div>
     </nav>
   </header>
 
+  <!-- Toast musical discret en fondu (n'encombre ni le centre ni le header) -->
+  <div id="track-toast" class="track-toast" role="status" aria-live="polite" hidden></div>
+
   <main class="hud-layer">
-    <!-- Cadran astronomique sculptural avant minuit -->
+    <!-- Cadran astronomique Solaire -> Lunaire & chiffres glissants de cote et vers le bas -->
     <section id="arrival-overlay" class="arrival-overlay" aria-label="Compte à rebours vers 2027">
       <div class="horology-dial">
         <svg class="dial-arc-svg" viewBox="0 0 360 120" aria-hidden="true">
+          <defs>
+            <linearGradient id="dial-sun-moon" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#FF9D42" />
+              <stop offset="50%" stop-color="#FFE29A" />
+              <stop offset="100%" stop-color="#78C8FF" />
+            </linearGradient>
+          </defs>
           <path d="M 18 104 A 170 170 0 0 1 342 104" class="dial-arc-track" />
           <path id="dial-arc-progress" d="M 18 104 A 170 170 0 0 1 342 104" class="dial-arc-fill" />
         </svg>
 
-        <div class="chrono-grid" aria-live="polite">
+        <div class="celestial-phase-pill" aria-hidden="true">
+          <span id="celestial-icon" class="celestial-icon">☀</span>
+          <span id="celestial-label" class="celestial-label">Soleil couchant → Lune montante</span>
+        </div>
+
+        <div class="chrono-grid" aria-live="off">
           <div class="chrono-cell">
-            <span id="cd-hours" class="chrono-num">00</span>
+            <span id="cd-hours" class="chrono-num" data-value="00" aria-label="Heures">00</span>
             <span class="chrono-unit">Heures</span>
           </div>
           <span class="chrono-colon" aria-hidden="true">:</span>
           <div class="chrono-cell">
-            <span id="cd-mins" class="chrono-num">00</span>
+            <span id="cd-mins" class="chrono-num" data-value="00" aria-label="Minutes">00</span>
             <span class="chrono-unit">Minutes</span>
           </div>
           <span class="chrono-colon" aria-hidden="true">:</span>
           <div class="chrono-cell">
-            <span id="cd-secs" class="chrono-num chrono-sec">00</span>
+            <span id="cd-secs" class="chrono-num chrono-sec" data-value="00" aria-label="Secondes">00</span>
             <span class="chrono-unit">Secondes</span>
           </div>
         </div>
       </div>
 
-      <p class="arrival-whisper">Clique sur l'eau ou sur une lanterne en attendant minuit</p>
+      <p class="arrival-whisper">Survole l'eau bleue, touche une lanterne musicale ou dépose ton vœu depuis l'autre rive</p>
 
-      <!-- Bouton diegetique magnetique a comete orbitale & reflet d'eau -->
-      <button id="launch-btn" type="button" class="btn-diegetic btn-orbit" data-magnetic>
-        <span class="diegetic-spot"></span>
-        <svg class="diegetic-svg" viewBox="0 0 260 56" preserveAspectRatio="none" aria-hidden="true">
-          <rect x="1.5" y="1.5" width="257" height="53" rx="26.5" class="diegetic-track" />
-          <rect x="1.5" y="1.5" width="257" height="53" rx="26.5" class="diegetic-comet" />
-        </svg>
-        <span class="diegetic-label">Vivre les 3 dernières secondes</span>
-      </button>
+      <div class="arrival-cta-row">
+        <!-- Bouton signature Eclipse Solaire -> Lunaire -->
+        <button id="launch-btn" type="button" class="btn-solar-eclipse" data-magnetic>
+          <span class="eclipse-corona" aria-hidden="true"></span>
+          <span class="eclipse-spot" aria-hidden="true"></span>
+          <span class="eclipse-icon" aria-hidden="true">◐</span>
+          <span class="eclipse-label">Vivre les 3 dernières secondes</span>
+        </button>
+
+        <button id="open-wish-btn" type="button" class="btn-spatial-trigger btn-wish-shore" data-magnetic>
+          <span class="spatial-gem" aria-hidden="true">✦</span>
+          <span class="spatial-body">
+            <span class="spatial-title">Souffler un vœu sur le lac</span>
+            <span class="spatial-ray"></span>
+          </span>
+        </button>
+      </div>
     </section>
 
     <!-- Climax des 3 dernieres secondes (03 -> 02 -> 01) en grands traits de lumiere -->
@@ -90,7 +185,7 @@
       <span id="final-three-digit" class="final-three-digit">03</span>
     </div>
 
-    <!-- Calligraphie en traits de lumiere incandescents (remplace l'effet de billes !) -->
+    <!-- Calligraphie en traits de lumiere incandescents -->
     <div id="year-stroke-stage" class="year-stroke-stage" hidden aria-hidden="true">
       <svg class="year-stroke-svg" viewBox="0 0 680 200">
         <text id="year-stroke-text" x="340" y="148" text-anchor="middle" class="year-stroke-path">2026</text>
@@ -100,7 +195,7 @@
     <!-- Voeu projete a l'endroit de l'explosion 3D -->
     <div id="wish-float" class="wish-float" aria-live="polite"></div>
 
-    <!-- Apres Minuit : compteur vivant de tout ce qu'on accomplit deja en 2027 + boutons spatiaux -->
+    <!-- Apres Minuit : compteur vivant de 2027 + declencheurs spatiaux -->
     <section id="sanctuary-bar" class="sanctuary-spatial" hidden aria-label="An I de 2027">
       <div class="since-2027-card">
         <div class="since-top">
@@ -111,16 +206,23 @@
       </div>
 
       <div class="spatial-triggers">
-        <button id="open-cards-btn" type="button" class="btn-spatial-trigger" data-magnetic>
-          <span class="spatial-gem">◆</span>
+        <button id="open-cards-btn" type="button" class="btn-solar-eclipse btn-eclipse-compact" data-magnetic>
+          <span class="eclipse-corona" aria-hidden="true"></span>
+          <span class="eclipse-spot" aria-hidden="true"></span>
+          <span class="eclipse-icon" aria-hidden="true">◆</span>
+          <span class="eclipse-label">Cercle des 6 Pierres</span>
+        </button>
+
+        <button id="sanctuary-wish-btn" type="button" class="btn-spatial-trigger" data-magnetic>
+          <span class="spatial-gem" aria-hidden="true">✦</span>
           <span class="spatial-body">
-            <span class="spatial-title">Toucher les 6 Pierres</span>
+            <span class="spatial-title">Déposer une lanterne</span>
             <span class="spatial-ray"></span>
           </span>
         </button>
 
         <button id="explore-btn" type="button" class="btn-spatial-trigger" data-magnetic>
-          <span class="spatial-gem">〰</span>
+          <span class="spatial-gem" aria-hidden="true">〰</span>
           <span class="spatial-body">
             <span class="spatial-title">Marcher vers le lac</span>
             <span class="spatial-ray"></span>
@@ -129,16 +231,49 @@
       </div>
     </section>
 
+    <!-- Modale pour souffler un voeu personnel sur une lanterne depuis la rive opposee -->
+    <div id="wish-modal" class="cards-modal" hidden role="dialog" aria-modal="true" aria-labelledby="wish-modal-heading">
+      <div class="cards-sheet wish-sheet">
+        <div class="cards-header">
+          <div>
+            <p class="eyebrow">DEPUIS LE PONTON DE L'AUTRE RIVE</p>
+            <h2 id="wish-modal-heading" class="cards-heading">Souffler mon vœu pour 2027</h2>
+          </div>
+          <button id="wish-close-btn" type="button" class="header-icon-btn" aria-label="Fermer">✕</button>
+        </div>
+        <form id="personal-wish-form" class="personal-wish-form">
+          <label for="personal-wish-input" class="wish-input-label">Ton mot ou ton vœu glissera sur l'eau avec une lanterne dorée puis s'élancera dans le ciel :</label>
+          <input
+            id="personal-wish-input"
+            class="wish-input"
+            type="text"
+            maxlength="48"
+            autocomplete="off"
+            placeholder="Ex. Santé, Audace & Lumière en 2027"
+            required
+          />
+          <div class="sanctuary-actions">
+            <button type="submit" class="btn-solar-eclipse" data-magnetic>
+              <span class="eclipse-corona" aria-hidden="true"></span>
+              <span class="eclipse-spot" aria-hidden="true"></span>
+              <span class="eclipse-icon" aria-hidden="true">✦</span>
+              <span class="eclipse-label">Déposer sur l'eau</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
     <!-- Modale des 6 cartes personnalisees -->
     <div id="cards-modal" class="cards-modal" hidden role="dialog" aria-modal="true" aria-labelledby="cards-heading">
       <div class="cards-sheet">
         <div class="cards-header">
           <div>
-            <p class="eyebrow">LES 6 PIERRES DU SANCTUAIRE</p>
+            <p class="eyebrow">LE CERCLE DES 6 PIERRES</p>
             <h2 id="cards-heading" class="cards-heading">Pour mes proches</h2>
           </div>
           <div class="sanctuary-actions">
-            <a class="header-link" href="./cartes-preview">Planche DA 3D →</a>
+            <a class="header-link" href="./cartes-preview">Planche 3D &amp; Téléchargement →</a>
             <button id="cards-close-btn" type="button" class="header-icon-btn" aria-label="Fermer">✕</button>
           </div>
         </div>
@@ -148,9 +283,10 @@
           <h3 id="detail-title" class="detail-title"></h3>
           <p id="detail-message" class="detail-message"></p>
           <div class="sanctuary-actions">
-            <a id="detail-special-link" class="btn-diegetic btn-orbit" href="./carte?pierre=espace#espace">
-              <span class="diegetic-spot"></span>
-              <span class="diegetic-label">Ouvrir sa page spéciale →</span>
+            <a id="detail-special-link" class="btn-solar-eclipse btn-eclipse-compact" href="./carte?pierre=espace#espace">
+              <span class="eclipse-corona" aria-hidden="true"></span>
+              <span class="eclipse-spot" aria-hidden="true"></span>
+              <span class="eclipse-label">Ouvrir &amp; Télécharger sa carte →</span>
             </a>
             <button id="detail-back-btn" type="button" class="btn-spatial-trigger">
               <span class="spatial-gem">←</span>

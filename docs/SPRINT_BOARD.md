@@ -10,11 +10,13 @@
 | **US-10** | Implémenter l'Acte 1 (Stormbreaker planté dans la neige + faisceau vertical Bifröst) et l'Acte 2 (Pont Arc-en-Ciel horizontal + stries *Ragnarok* + cylindre 360° des 8 ouvertures 2026). | 5 | `Done (DoD)` | Rotation 360° fluide drag/wheel, observateur central sur le pont, raycasting d'entrée dans chaque ouverture 2026. |
 | **US-11** | Implémenter l'Acte 3 (Aurore Boréale, sceau Asgardien brûlé, Gant 2K HDR) et l'Acte 4 (Snap -> faille blanche 3D + 6 cartes cadeaux amplifiées par les Pierres + Web Audio). | 5 | `Done (DoD)` | Snap animé, grille `3x2` desktop / `1x6` mobile `320px` sans chevauchement, `16/16` tests PASS, `0` erreur console/CSP. |
 | **US-12** | Générer le Concept Art du Sceau d'atterrissage Bifröst, sculpter de vrais humains 3D anatomiques MakeHuman (CC0) et rehausser le Pont Bifröst + le storytelling émotionnel en 4 actes. | 5 | `Done (DoD)` | `bifrost-seal.webp` 360° épousant le relief neigeux, `human-observer.glb` + 11 humains MakeHuman posés, narration cinématique validée. |
+| **US-13** | Concevoir l'identité visuelle personnelle modulaire `VOUH` (favicon + logo) en 3 propositions (`[S1]`, `[S2]`, `[S3]`) déclinées chacune en Base 2D, Extrusion 2.5D filaire type e-freeshop et Variante Hiver (bonnet/écharpe) sur une planche HTML interactive conforme CSP avant intégration finale. | 3 | `HTML_PREVIEW` | Lisibilité `16x16` à `256x256`, Clair/Sombre, 5 états UI, `scrollWidth <= clientWidth` dès `320px`, `0` violation CSP/console, zéro tiret cadratin. |
+| **US-14** | Livrer la v17 « Le Lac & Le Sanctuaire » : écran de chargement `0% -> 100%` + opt-in musical lazy-load, playlist M4A AAC-LC 48 kbps `+faststart` liée aux 5 lanternes musicales (fondu croisé, ducking 3s, bascule festive 2027), lac bleu optique GLSL + sillage souris, cycle Soleil couchant -> Lune montante, chiffres glissants, cercle horizontal des 6 Pierres 1:1, sapins PBR mats et téléchargement PNG `1080x1440` des cartes. | 5 | `Done (DoD)` | `16/16` tests unitaires PASS, `vouh-surgeon --security` OK, `0` erreur console/HTTP et `scrollWidth <= clientWidth` sur `1366px`, `390px` et `320px`. |
 
-## Tableau de Flux (WIP `0 / 2`)
+## Tableau de Flux (WIP `1 / 2`)
 
 - **Backlog** : *Vide*
 - **Ready (DoR)** : *Vide*
-- **In Progress (WIP <= 2)** : *Vide*
+- **In Progress (WIP <= 2)** : `US-13` (`HTML_PREVIEW`)
 - **Review / Red-Team / QA** : *Vide*
-- **Done (DoD)** : `US-01` à `US-11` (`100 %` livrés et vérifiés)
+- **Done (DoD)** : `US-09`, `US-10`, `US-11`, `US-12`, `US-14`
