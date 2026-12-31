@@ -596,12 +596,25 @@ export function createScene3D2027(canvas, options = {}) {
   // --- CHARGEMENT DES 5 ASSETS BLENDER 5.3 ---
   const gltfLoader = new GLTFLoader();
 
-  // 1) Clairiere & Sanctuaire bois sur la rive gauche (en masquant tous les anciens sapins basiques !)
+  // 1) Clairiere & Sanctuaire bois sur la rive gauche : creuse la berge droite sous le niveau du lac alpin (y < -0.14) !
   gltfLoader.load('/assets/scene-nouvel-an.glb', (gltf) => {
     gltf.scene.position.x = -3.8;
     gltf.scene.traverse((obj) => {
       if (obj.name.startsWith('Num_') || obj.name.startsWith('Pine_Tree')) {
         obj.visible = false;
+      }
+      if (obj.isMesh && obj.name.includes('Terrain_Snow') && obj.geometry?.attributes?.position) {
+        const pos = obj.geometry.attributes.position;
+        const arr = pos.array;
+        for (let i = 0; i < arr.length; i += 3) {
+          const worldX = arr[i] - 3.8;
+          if (worldX > -1.4) {
+            const t = Math.min(1, (worldX + 1.4) / 2.2);
+            arr[i + 1] = THREE.MathUtils.lerp(arr[i + 1], -0.95, t * t);
+          }
+        }
+        pos.needsUpdate = true;
+        obj.geometry.computeVertexNormals();
       }
       if (obj.isMesh && obj.material) {
         obj.material.envMapIntensity = 0.32;
