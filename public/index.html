@@ -22,13 +22,13 @@
   </header>
 
   <main class="hud-layer">
-    <!-- Ecran d'arrivee minimaliste sur la clairiere 3D voilee de brume -->
-    <section id="arrival-overlay" class="arrival-overlay" aria-label="Accueil">
-      <p class="eyebrow">31.12.2026 &nbsp;·&nbsp; 23:59</p>
+    <!-- Ecran de decompte automatique des l'arrivee -->
+    <section id="arrival-overlay" class="arrival-overlay" aria-label="Compte à rebours">
+      <p class="eyebrow">31.12.2026 &nbsp;·&nbsp; DÉPART AUTOMATIQUE</p>
+      <div id="auto-countdown" class="auto-countdown" aria-live="assertive">00:05</div>
       <h1 class="arrival-title">La nuit s'ouvre<br />sur <em>2027</em></h1>
-      <p class="arrival-sub">Suis les feux d'artifice dans les nuages et laisse les pétales te guider vers l'abri caché.</p>
       <button id="launch-btn" type="button" class="btn-hairline btn-primary">
-        <span>Entrer dans la nuit</span>
+        <span>Tester maintenant</span>
       </button>
     </section>
 
@@ -37,10 +37,15 @@
 
     <!-- Barre d'epilogue dans le sanctuaire revele -->
     <div id="sanctuary-bar" class="sanctuary-bar" hidden>
-      <p class="sanctuary-note">Le sanctuaire est ouvert · clique sur les cadeaux flottants</p>
-      <button id="open-cards-btn" type="button" class="btn-hairline btn-primary">
-        <span>Ouvrir les vœux</span>
-      </button>
+      <p class="sanctuary-note">Clique sur une Pierre d'Infinité · molette pour explorer</p>
+      <div class="sanctuary-actions">
+        <button id="open-cards-btn" type="button" class="btn-hairline btn-primary">
+          <span>Les 6 Pierres</span>
+        </button>
+        <button id="explore-btn" type="button" class="btn-hairline">
+          <span>Explorer librement</span>
+        </button>
+      </div>
     </div>
 
     <!-- Modale des 6 cartes personnalisees -->

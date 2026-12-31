@@ -1,6 +1,8 @@
 /**
  * @file app.js
- * @brief Controleur de « Minuit 2027 · Le Sanctuaire Cache » (Three.js 3D + Web Audio + boutons hairline or).
+ * @brief Controleur de « Minuit 2027 · Le Sanctuaire Cache » :
+ *        decompte automatique des l'arrivee, bouton Tester/Explorer, zoom libre 3D,
+ *        clic direct sur chacune des 6 Pierres d'Infini et effet noir/bleu.
  */
 
 import { FRIENDS_CARDS_2027 } from './events-2026.js';
@@ -38,10 +40,12 @@ function buildFriendCard(card, onSelect) {
 function bootstrap() {
   const canvas = document.getElementById('sky-canvas');
   const arrivalOverlay = document.getElementById('arrival-overlay');
+  const countdownEl = document.getElementById('auto-countdown');
   const launchBtn = document.getElementById('launch-btn');
   const wishFloat = document.getElementById('wish-float');
   const sanctuaryBar = document.getElementById('sanctuary-bar');
   const openCardsBtn = document.getElementById('open-cards-btn');
+  const exploreBtn = document.getElementById('explore-btn');
   const cardsModal = document.getElementById('cards-modal');
   const cardsGrid = document.getElementById('cards-grid');
   const cardsCloseBtn = document.getElementById('cards-close-btn');
@@ -59,6 +63,7 @@ function bootstrap() {
   let wishTimer = 0;
 
   const openCardDetail = (card) => {
+    sound.unlock();
     sound.playCardTone();
     scene3d?.setStoneRemoved(card.id || 'active');
     detailRecipient.textContent = card.recipient || 'Pour toi';
@@ -66,6 +71,16 @@ function bootstrap() {
     detailMessage.textContent = card.message || '';
     cardsGrid.hidden = true;
     cardDetail.hidden = false;
+    cardsModal.hidden = false;
+  };
+
+  const openStoneById = (stoneId) => {
+    const match = FRIENDS_CARDS_2027.find((c) => c.id === stoneId);
+    if (match) {
+      openCardDetail(match);
+    } else {
+      openCardsModal();
+    }
   };
 
   const showCardsGrid = () => {
@@ -88,12 +103,12 @@ function bootstrap() {
   }
 
   const syncActUi = (act) => {
-    arrivalOverlay.hidden = act !== 'ARRIVAL';
-    sanctuaryBar.hidden = act !== 'SANCTUARY';
+    arrivalOverlay.hidden = act !== 'COUNTDOWN';
+    sanctuaryBar.hidden = act !== 'SANCTUARY' && act !== 'EXPLORE';
     if (act !== 'CELEBRATION') {
       wishFloat.classList.remove('is-visible');
     }
-    if (act === 'ARRIVAL') {
+    if (act === 'COUNTDOWN') {
       cardsModal.hidden = true;
     }
   };
@@ -102,6 +117,9 @@ function bootstrap() {
     sound,
     reducedMotion,
     onActChange: syncActUi,
+    onCountdown: (sec) => {
+      if (countdownEl) countdownEl.textContent = `00:0${sec}`;
+    },
     onWishChange: (label, color, xPct, yPct) => {
       wishFloat.textContent = label;
       wishFloat.style.color = color || '#FFE4A8';
@@ -115,10 +133,11 @@ function bootstrap() {
     },
   });
 
-  syncActUi(reducedMotion ? 'SANCTUARY' : 'ARRIVAL');
+  syncActUi(reducedMotion ? 'SANCTUARY' : 'COUNTDOWN');
 
   launchBtn?.addEventListener('click', () => scene3d?.startCelebration());
   openCardsBtn?.addEventListener('click', openCardsModal);
+  exploreBtn?.addEventListener('click', () => scene3d?.enterExplore());
   cardsCloseBtn?.addEventListener('click', () => {
     scene3d?.setStoneRemoved(null);
     cardsModal.hidden = true;
@@ -152,16 +171,19 @@ function bootstrap() {
   });
 
   canvas?.addEventListener('pointerdown', (ev) => {
-    scene3d?.tapAt(ev.clientX, ev.clientY, openCardsModal);
+    scene3d?.tapAt(ev.clientX, ev.clientY, openStoneById);
   });
+
+  canvas?.addEventListener('wheel', (ev) => {
+    if (scene3d?.getAct() === 'EXPLORE' || scene3d?.getAct() === 'SANCTUARY') {
+      scene3d?.zoomBy(ev.deltaY);
+    }
+  }, { passive: true });
 
   window.addEventListener('keydown', (ev) => {
     if (ev.key === 'Escape' && !cardsModal.hidden) {
       scene3d?.setStoneRemoved(null);
       cardsModal.hidden = true;
-    } else if (ev.code === 'Space' && scene3d?.getAct() === 'ARRIVAL') {
-      ev.preventDefault();
-      scene3d.startCelebration();
     }
   });
 }
