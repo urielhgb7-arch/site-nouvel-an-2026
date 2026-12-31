@@ -98,6 +98,28 @@ body[data-personal-aura='true']::after {
 .personal-brass-btn > span:not(.brass-rim):not(.brass-ripple) {
   position: relative;
   z-index: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.personal-brass-btn--locked,
+.personal-brass-btn--locked:hover,
+.personal-brass-btn--locked:active {
+  cursor: not-allowed;
+  transform: none;
+  border-style: dashed;
+  border-color: rgba(216, 181, 108, 0.56);
+  background: linear-gradient(135deg, rgba(14, 15, 24, 0.84), rgba(7, 11, 20, 0.9));
+  color: #f4efe3;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.44), inset 0 1px 0 rgba(255, 238, 198, 0.14);
+}
+
+.personal-brass-btn.is-revealing {
+  animation: personalCtaReveal 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes personalCtaReveal {
+  0% { opacity: 0.42; transform: scale(0.94) translateY(6px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
 }
 
 .personal-brass-btn .brass-rim {
@@ -220,8 +242,10 @@ body[data-personal-aura='true']::after {
 
 @media (prefers-reduced-motion: reduce) {
   .personal-lock-btn,
-  .personal-brass-btn {
+  .personal-brass-btn,
+  .personal-brass-btn.is-revealing {
     transition: none !important;
+    animation: none !important;
   }
   .personal-brass-btn.is-rippling .brass-ripple {
     animation: none !important;

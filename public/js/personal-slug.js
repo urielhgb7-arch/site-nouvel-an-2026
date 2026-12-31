@@ -246,11 +246,39 @@ export function enhanceBrassButton(el, iconKind) {
   });
 }
 
+export const TARGET_MIDNIGHT_MS = new Date('2027-01-01T00:00:00').getTime();
+
+/**
+ * @brief Verifie si les cartes 3D privees sont accessibles (apres minuit local ou ?admin=1).
+ * @param {number} [nowMs] Horodatage courant en millisecondes.
+ * @param {string} [search] Chaine de requete URL courante.
+ * @param {number} [targetMs] Horodatage cible de minuit 2027.
+ * @return {boolean} True si la carte 3D peut s'ouvrir.
+ */
+export function isCardOpenTime(nowMs = Date.now(), search = '', targetMs = TARGET_MIDNIGHT_MS) {
+  if (nowMs >= targetMs) return true;
+  return new URLSearchParams(search).get('admin') === '1';
+}
+
+/**
+ * @brief Formate un delai en millisecondes au format HH:MM:SS.
+ * @param {number} msLeft Duree restante en millisecondes.
+ * @return {string} Horloge formatee HH:MM:SS.
+ */
+export function formatCountdownClock(msLeft) {
+  const totalSec = Math.max(0, Math.ceil(msLeft / 1000));
+  const hh = String(Math.floor(totalSec / 3600)).padStart(2, '0');
+  const mm = String(Math.floor((totalSec % 3600) / 60)).padStart(2, '0');
+  const ss = String(totalSec % 60).padStart(2, '0');
+  return `${hh}:${mm}:${ss}`;
+}
+
 function mountPersonalControls(slug, unlockModal, initialPayload) {
   const hudBottom = document.querySelector('.hud-bottom');
   const wishBtn = document.getElementById('make-wish-btn');
   if (!hudBottom || !wishBtn) return;
 
+  const isAdmin = new URLSearchParams(window.location.search).get('admin') === '1';
   document.body.setAttribute('data-has-personal', 'true');
   const welcomePill = document.createElement('span');
   welcomePill.className = 'personal-welcome-pill';
@@ -270,9 +298,22 @@ function mountPersonalControls(slug, unlockModal, initialPayload) {
   enhanceBrassButton(actionBtn, 'lock');
   stack.appendChild(actionBtn);
 
+  const lockedCardBtn = document.createElement('button');
+  lockedCardBtn.type = 'button';
+  lockedCardBtn.disabled = true;
+  lockedCardBtn.setAttribute('aria-disabled', 'true');
+  lockedCardBtn.className = 'brass-btn personal-lock-btn personal-brass-btn personal-brass-btn--locked';
+  lockedCardBtn.title = 'Ta carte 3D s’ouvrira automatiquement à minuit';
+  const lockedLabel = document.createElement('span');
+  lockedLabel.textContent = 'Carte 3D dès minuit';
+  lockedCardBtn.appendChild(lockedLabel);
+  enhanceBrassButton(lockedCardBtn, 'lock');
+  lockedCardBtn.hidden = true;
+  stack.appendChild(lockedCardBtn);
+
   const cardLink = document.createElement('a');
   cardLink.className = 'brass-btn brass-btn--primary personal-lock-btn personal-brass-btn';
-  cardLink.href = `./carte?p=${encodeURIComponent(slug)}`;
+  cardLink.href = `./carte?p=${encodeURIComponent(slug)}${isAdmin ? '&admin=1' : ''}`;
   const cardLabel = document.createElement('span');
   cardLabel.textContent = 'Ouvrir ma carte 3D →';
   cardLink.appendChild(cardLabel);
@@ -280,12 +321,33 @@ function mountPersonalControls(slug, unlockModal, initialPayload) {
   cardLink.hidden = true;
   stack.appendChild(cardLink);
 
+  let gateTimer = null;
+  const syncMidnightGate = () => {
+    if (isCardOpenTime(Date.now(), window.location.search)) {
+      if (gateTimer !== null) {
+        window.clearInterval(gateTimer);
+        gateTimer = null;
+      }
+      lockedCardBtn.hidden = true;
+      cardLink.hidden = false;
+      cardLink.classList.add('is-revealing');
+      return;
+    }
+    const clock = formatCountdownClock(TARGET_MIDNIGHT_MS - Date.now());
+    lockedLabel.textContent = `Carte 3D dès minuit · ${clock}`;
+    lockedCardBtn.hidden = false;
+    cardLink.hidden = true;
+  };
+
   const activateUnlocked = (payload) => {
     applyPersonalAura(payload);
     welcomePill.textContent = `Pour ${payload.recipient || 'toi'} · 2027`;
     welcomePill.hidden = false;
     actionBtn.hidden = true;
-    cardLink.hidden = false;
+    syncMidnightGate();
+    if (cardLink.hidden && gateTimer === null) {
+      gateTimer = window.setInterval(syncMidnightGate, 1000);
+    }
   };
 
   actionBtn.addEventListener('click', () => unlockModal.open());
@@ -315,8 +377,8 @@ async function initPersonalSlug() {
       const payload = await decryptCardV3(encBytes, slugId, shortToken);
       const qrUrl = `${window.location.origin}/${encodeURIComponent(slug)}#${shortToken}`;
       saveUnlockedSession(slug, payload, qrUrl);
-      // Nettoie la cle de la barre d'adresse pour laisser uniquement /<prenom> visible.
-      window.history.replaceState(null, '', window.location.pathname);
+      // Nettoie la cle de la barre d'adresse en conservant ?admin=1 si present.
+      window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
       mountPersonalControls(slug, { open: () => {} }, payload);
       return;
     } catch {
@@ -336,4 +398,6 @@ async function initPersonalSlug() {
   activateFn = mountPersonalControls(slug, modal, saved?.payload || null);
 }
 
-initPersonalSlug();
+if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+  initPersonalSlug();
+}

@@ -23,6 +23,11 @@ import {
   parseShortTokenHash,
 } from '../public/js/crypto.mjs';
 import { buildSlugCards } from '../scripts/build-slug-cards.mjs';
+import {
+  TARGET_MIDNIGHT_MS,
+  formatCountdownClock,
+  isCardOpenTime,
+} from '../public/js/personal-slug.js';
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -112,5 +117,24 @@ describe('vercel.json & scripts/build-slug-cards.mjs', () => {
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
+  });
+});
+
+describe('Porte de minuit 2027 sur "Ouvrir ma carte 3D"', () => {
+  it('verrouille avant minuit (sans ?admin=1), deverrouille a minuit ou avec ?admin=1', () => {
+    assert.equal(isCardOpenTime(TARGET_MIDNIGHT_MS - 60_000, ''), false);
+    assert.equal(isCardOpenTime(TARGET_MIDNIGHT_MS - 1, ''), false);
+    assert.equal(isCardOpenTime(TARGET_MIDNIGHT_MS - 60_000, '?admin=1'), true);
+    assert.equal(isCardOpenTime(TARGET_MIDNIGHT_MS, ''), true);
+    assert.equal(isCardOpenTime(TARGET_MIDNIGHT_MS + 5_000, ''), true);
+    assert.equal(formatCountdownClock(3_661_000), '01:01:01');
+    assert.equal(formatCountdownClock(-500), '00:00:00');
+  });
+
+  it('carte-speciale.js applique aussi la porte de minuit sur les cartes privees', () => {
+    const src = fs.readFileSync(path.join(ROOT_DIR, 'public', 'js', 'carte-speciale.js'), 'utf8');
+    assert.match(src, /isCardOpenTime\(/);
+    assert.match(src, /showMidnightSeal\(/);
+    assert.match(src, /enhanceBrassButton\(/);
   });
 });

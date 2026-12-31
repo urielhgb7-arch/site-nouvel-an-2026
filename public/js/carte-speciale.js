@@ -17,7 +17,14 @@ import {
   normalizeSlug,
   parseFragmentLink,
 } from './crypto.mjs';
-import { enhanceBrassButton, readUnlockedSession, saveUnlockedSession } from './personal-slug.js';
+import {
+  TARGET_MIDNIGHT_MS,
+  enhanceBrassButton,
+  formatCountdownClock,
+  isCardOpenTime,
+  readUnlockedSession,
+  saveUnlockedSession,
+} from './personal-slug.js';
 import {
   CARD_THEMES_2027,
   buildVipShadowboxCard,
@@ -229,9 +236,55 @@ async function resolveCardState() {
   return { isPrivate: false, card, theme: null, accent: card.gemHex };
 }
 
+function showMidnightSeal(card, accent, theme) {
+  const dotsWrap = document.getElementById('wrapped-dots');
+  const numEl = document.getElementById('chapter-num');
+  const headEl = document.getElementById('chapter-headline');
+  const nextBtn = document.getElementById('chapter-next-btn');
+  const panel = document.getElementById('chapter-panel');
+  const holder = document.getElementById('card-holder');
+  const dlBtn = document.getElementById('download-card-btn');
+  if (accent) document.documentElement.style.setProperty('--stone-accent', accent);
+  if (theme) document.body.setAttribute('data-scene', theme.isLight ? 'day' : 'night');
+  if (dotsWrap) dotsWrap.hidden = true;
+  if (nextBtn) nextBtn.hidden = true;
+  if (holder) holder.hidden = true;
+  if (dlBtn) dlBtn.hidden = true;
+  if (numEl) numEl.textContent = `SCELLÉE JUSQU’À MINUIT · ${card?.recipient || '2027'}`;
+  if (headEl) headEl.textContent = 'Ta carte 3D s’ouvrira à minuit pile';
+  if (!panel) return;
+
+  const clockEl = document.createElement('p');
+  clockEl.className = 'midnight-seal-clock';
+  clockEl.setAttribute('aria-live', 'off');
+  const subEl = document.createElement('p');
+  subEl.className = 'midnight-seal-sub';
+  subEl.textContent = 'Profite des feux d’artifice sur le lac : la carte se déverrouillera automatiquement dès 00:00.';
+  panel.append(clockEl, subEl);
+  panel.hidden = false;
+
+  const tick = () => {
+    const left = TARGET_MIDNIGHT_MS - Date.now();
+    if (left <= 0) {
+      window.location.reload();
+      return;
+    }
+    clockEl.textContent = formatCountdownClock(left);
+  };
+  tick();
+  window.setInterval(tick, 1000);
+}
+
 async function initSpecialPage() {
   const state = await resolveCardState();
+  document.querySelectorAll('[data-brass]').forEach((btn) => enhanceBrassButton(btn));
   if (state.needsUnlock) {
+    if (!isCardOpenTime(Date.now(), window.location.search)) {
+      document.title = 'Scellée jusqu’à minuit · VOUH 2027';
+      showMidnightSeal(null, null, null);
+      startAmbientCanvas(document.getElementById('special-bg-canvas'), '#d8b56c', 'default');
+      return;
+    }
     showSlugUnlockPrompt(state.slug, state.slugId, state.encBytes);
     return;
   }
@@ -247,6 +300,12 @@ async function initSpecialPage() {
   }
 
   const { isPrivate, card, theme, accent, qrUrl } = state;
+  if (isPrivate && !isCardOpenTime(Date.now(), window.location.search)) {
+    document.title = 'Scellée jusqu’à minuit · VOUH 2027';
+    showMidnightSeal(card, accent, theme);
+    startAmbientCanvas(document.getElementById('special-bg-canvas'), accent, theme?.id || card?.style || 'default');
+    return;
+  }
   const effectiveQrUrl = qrUrl || window.location.href;
   document.title = isPrivate
     ? `${card.title || 'Carte Privée 2027'} · VOUH`
