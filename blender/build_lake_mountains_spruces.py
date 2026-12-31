@@ -217,7 +217,9 @@ def build_alpine_mountains():
             jag = 0.85 * abs(math.sin(vx * 0.75 + vy * 0.5))
             z = max(0.0, (h + ridge + jag) * env_y)
             rv = bm_rock.verts.new((vx, vy, z))
-            sv = bm_snow.verts.new((vx, vy, z + 0.12)) if z > 6.2 + 1.4 * math.sin(vx * 0.5) else None
+            snow_Floor = 7.2 + 1.1 * math.sin(vx * 0.45)
+            sz = z + 0.14 if z > snow_Floor else (z - (snow_Floor - z) * 0.35 - 0.05)
+            sv = bm_snow.verts.new((vx, vy, sz)) if z > snow_Floor - 2.6 else None
             row.append((rv, sv, z))
         grid.append(row)
 
