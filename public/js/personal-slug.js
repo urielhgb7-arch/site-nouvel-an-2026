@@ -122,8 +122,11 @@ function buildUnlockModal(slug, slugId, encBytes, onUnlocked) {
 
   const submitBtn = document.createElement('button');
   submitBtn.type = 'submit';
-  submitBtn.className = 'brass-btn brass-btn--primary';
-  submitBtn.textContent = 'Déverrouiller ma carte';
+  submitBtn.className = 'brass-btn brass-btn--primary personal-brass-btn';
+  const submitLabel = document.createElement('span');
+  submitLabel.textContent = 'Déverrouiller ma carte';
+  submitBtn.appendChild(submitLabel);
+  enhanceBrassButton(submitBtn, 'lock');
 
   const closeBtn = document.createElement('button');
   closeBtn.type = 'button';
@@ -171,6 +174,78 @@ function buildUnlockModal(slug, slugId, encBytes, onUnlocked) {
   };
 }
 
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+/**
+ * @brief Cree une icone SVG filaire minimale et sure (zero innerHTML, CSP compatible).
+ * @param {'card'|'lock'|'spark'|'download'|'back'} kind Type d'icone.
+ * @return {SVGSVGElement} Element SVG pret a inserer.
+ */
+function createUiIcon(kind) {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('class', 'ui-icon');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('width', '16');
+  svg.setAttribute('height', '16');
+  svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS(SVG_NS, 'path');
+  path.setAttribute('fill', 'none');
+  path.setAttribute('stroke', 'currentColor');
+  path.setAttribute('stroke-width', '1.7');
+  path.setAttribute('stroke-linecap', 'round');
+  path.setAttribute('stroke-linejoin', 'round');
+  const paths = {
+    card: 'M4 7.5A2.5 2.5 0 0 1 6.5 5h11A2.5 2.5 0 0 1 20 7.5v9a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5v-9Zm0 3h16M8 15h4',
+    lock: 'M7 11V8a5 5 0 0 1 10 0v3m-11 0h12a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2Z',
+    spark: 'M12 3l1.9 5.6L19.5 10.5l-5.6 1.9L12 18l-1.9-5.6L4.5 10.5l5.6-1.9L12 3Z',
+    download: 'M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14',
+    back: 'M15 6l-6 6 6 6',
+  };
+  path.setAttribute('d', Object.hasOwn(paths, kind) ? paths[kind] : paths.card);
+  svg.appendChild(path);
+  return svg;
+}
+
+/**
+ * @brief Applique l'effet signature laiton/verre du site principal (halo curseur + onde au clic).
+ * @param {HTMLElement|null} el Bouton ou lien a enrichir.
+ * @param {'card'|'lock'|'spark'|'download'|'back'} [iconKind] Icone optionnelle si absente.
+ * @return {void}
+ */
+export function enhanceBrassButton(el, iconKind) {
+  if (!el || el.dataset.brassBound === 'true') return;
+  el.dataset.brassBound = 'true';
+  el.setAttribute('data-brass', '');
+  if (!el.querySelector('.brass-rim')) {
+    const rim = document.createElement('span');
+    rim.className = 'brass-rim';
+    rim.setAttribute('aria-hidden', 'true');
+    el.prepend(rim);
+  }
+  if (!el.querySelector('.brass-ripple')) {
+    const ripple = document.createElement('span');
+    ripple.className = 'brass-ripple';
+    ripple.setAttribute('aria-hidden', 'true');
+    el.prepend(ripple);
+  }
+  if (iconKind && !el.querySelector('.ui-icon')) {
+    const icon = createUiIcon(iconKind);
+    el.insertBefore(icon, el.querySelector('.brass-ripple')?.nextSibling || el.firstChild);
+  }
+  const updateSpot = (ev) => {
+    const r = el.getBoundingClientRect();
+    el.style.setProperty('--mx', `${(ev.clientX - r.left).toFixed(1)}px`);
+    el.style.setProperty('--my', `${(ev.clientY - r.top).toFixed(1)}px`);
+  };
+  el.addEventListener('pointermove', updateSpot);
+  el.addEventListener('pointerdown', (ev) => {
+    updateSpot(ev);
+    el.classList.remove('is-rippling');
+    void el.offsetWidth;
+    el.classList.add('is-rippling');
+  });
+}
+
 function mountPersonalControls(slug, unlockModal, initialPayload) {
   const hudBottom = document.querySelector('.hud-bottom');
   const wishBtn = document.getElementById('make-wish-btn');
@@ -188,14 +263,20 @@ function mountPersonalControls(slug, unlockModal, initialPayload) {
 
   const actionBtn = document.createElement('button');
   actionBtn.type = 'button';
-  actionBtn.className = 'personal-lock-btn';
-  actionBtn.textContent = 'Ouvrir ma carte privée';
+  actionBtn.className = 'brass-btn brass-btn--primary personal-lock-btn personal-brass-btn';
+  const actionLabel = document.createElement('span');
+  actionLabel.textContent = 'Ouvrir ma carte privée';
+  actionBtn.appendChild(actionLabel);
+  enhanceBrassButton(actionBtn, 'lock');
   stack.appendChild(actionBtn);
 
   const cardLink = document.createElement('a');
-  cardLink.className = 'personal-lock-btn';
+  cardLink.className = 'brass-btn brass-btn--primary personal-lock-btn personal-brass-btn';
   cardLink.href = `./carte?p=${encodeURIComponent(slug)}`;
-  cardLink.textContent = 'Ouvrir ma carte 3D →';
+  const cardLabel = document.createElement('span');
+  cardLabel.textContent = 'Ouvrir ma carte 3D →';
+  cardLink.appendChild(cardLabel);
+  enhanceBrassButton(cardLink, 'card');
   cardLink.hidden = true;
   stack.appendChild(cardLink);
 

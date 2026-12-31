@@ -28,16 +28,34 @@
       <section id="chapter-panel" class="chapter-panel">
         <p id="chapter-num" class="chapter-num"></p>
         <h1 id="chapter-headline" class="chapter-headline"></h1>
-        <button id="chapter-next-btn" type="button" class="da-btn">Continuer →</button>
+        <button id="chapter-next-btn" type="button" class="da-btn brass-btn brass-btn--primary" data-brass>
+          <span class="brass-rim" aria-hidden="true"></span>
+          <span class="brass-ripple" aria-hidden="true"></span>
+          <span>Continuer →</span>
+        </button>
       </section>
 
       <section id="card-holder" hidden></section>
     </main>
 
     <footer class="special-bottom">
-      <button id="download-card-btn" type="button" class="da-btn da-btn-download" hidden>Télécharger la carte ↓</button>
-      <a id="da-gallery-link" class="da-btn" href="./cartes-preview.html">Toutes les 6 cartes (DA)</a>
-      <a id="return-lake-link" class="da-btn" href="./index.html">← Retour au Lac 3D</a>
+      <button id="download-card-btn" type="button" class="da-btn brass-btn brass-btn--primary da-btn-download" data-brass hidden>
+        <span class="brass-rim" aria-hidden="true"></span>
+        <span class="brass-ripple" aria-hidden="true"></span>
+        <svg class="ui-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span>Télécharger la carte ↓</span>
+      </button>
+      <a id="da-gallery-link" class="da-btn brass-btn" href="./cartes-preview.html" data-brass>
+        <span class="brass-rim" aria-hidden="true"></span>
+        <span class="brass-ripple" aria-hidden="true"></span>
+        <span>Toutes les 6 cartes (DA)</span>
+      </a>
+      <a id="return-lake-link" class="da-btn brass-btn" href="./index.html" data-brass>
+        <span class="brass-rim" aria-hidden="true"></span>
+        <span class="brass-ripple" aria-hidden="true"></span>
+        <svg class="ui-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span>Retour au Lac 3D</span>
+      </a>
     </footer>
   </div>
 

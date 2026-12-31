@@ -17,7 +17,7 @@ import {
   normalizeSlug,
   parseFragmentLink,
 } from './crypto.mjs';
-import { readUnlockedSession, saveUnlockedSession } from './personal-slug.js';
+import { enhanceBrassButton, readUnlockedSession, saveUnlockedSession } from './personal-slug.js';
 import {
   CARD_THEMES_2027,
   buildVipShadowboxCard,
@@ -137,8 +137,11 @@ function showSlugUnlockPrompt(slug, slugId, encBytes) {
   errEl.setAttribute('aria-live', 'polite');
   const submitBtn = document.createElement('button');
   submitBtn.type = 'submit';
-  submitBtn.className = 'da-btn';
-  submitBtn.textContent = 'Ouvrir ma carte →';
+  submitBtn.className = 'da-btn brass-btn brass-btn--primary';
+  const submitLabel = document.createElement('span');
+  submitLabel.textContent = 'Ouvrir ma carte →';
+  submitBtn.appendChild(submitLabel);
+  enhanceBrassButton(submitBtn, 'lock');
   form.append(input, errEl, submitBtn);
   panel.appendChild(form);
   panel.hidden = false;
@@ -267,6 +270,7 @@ async function initSpecialPage() {
     });
   }
 
+  document.querySelectorAll('[data-brass]').forEach((btn) => enhanceBrassButton(btn));
   mountWrappedStepper({
     card,
     accent,

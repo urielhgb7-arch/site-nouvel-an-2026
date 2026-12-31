@@ -634,7 +634,12 @@ export function mountWrappedStepper({ card, accent, cardEl, onStepChange }) {
       const ch = chapters[stepIdx];
       if (numEl) numEl.textContent = `Chapitre ${ch?.step ?? ''} · ${ch?.label ?? ''}`;
       if (headEl) headEl.textContent = ch?.headline ?? '';
-      if (nextBtn) nextBtn.textContent = stepIdx === 1 ? 'Révéler la carte 3D →' : 'Continuer →';
+      if (nextBtn) {
+        const labelText = stepIdx === 1 ? 'Révéler la carte 3D →' : 'Continuer →';
+        const labelEl = nextBtn.querySelector('span:not(.brass-rim):not(.brass-ripple)');
+        if (labelEl) labelEl.textContent = labelText;
+        else nextBtn.textContent = labelText;
+      }
       if (panel) panel.hidden = false;
       if (holder) holder.hidden = true;
     } else {
