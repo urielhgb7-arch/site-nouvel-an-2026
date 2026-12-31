@@ -319,26 +319,50 @@ function buildOrganicShoreline() {
     snowOverlayTex.needsUpdate = true;
   };
 
-  // Rochers sombres mouilles strictement ancres sur la ligne de berge (zero pierre sur l'eau !)
+  // Rochers sombres mouilles strictement ancres sur la ligne de berge + galets immerges visibles sous l'eau claire !
   const rockMat = new THREE.MeshStandardMaterial({ color: '#1b222c', roughness: 0.68, metalness: 0.05, envMapIntensity: 0.22 });
-  const snowCapMat = new THREE.MeshStandardMaterial({ color: '#8ca0b8', roughness: 0.94, metalness: 0.0, envMapIntensity: 0.1 });
+  const wetPebbleMat = new THREE.MeshStandardMaterial({ color: '#19202a', roughness: 0.34, metalness: 0.08, envMapIntensity: 0.36 });
+  const warmStoneMat = new THREE.MeshStandardMaterial({ color: '#2b2926', roughness: 0.42, metalness: 0.06, envMapIntensity: 0.30 });
+  const snowCapMat = new THREE.MeshStandardMaterial({ color: '#8ea4bd', roughness: 0.94, metalness: 0.0, envMapIntensity: 0.12 });
   const rockGeo = new THREE.DodecahedronGeometry(0.42, 1);
+  const pebbleGeo = new THREE.IcosahedronGeometry(0.22, 1);
 
-  const rockZs = [-14.5, -11.4, -8.2, -5.8, -1.6, 1.2, 3.8, 6.2];
+  const rockZs = [-16.2, -14.2, -12.1, -9.8, -7.8, -5.6, -4.1, -1.6, 0.4, 2.1, 3.6, 5.2, 6.4];
   rockZs.forEach((rz, idx) => {
-    const bx = shorelineXAtZ(rz) - 0.28 - (idx % 3) * 0.35;
-    const sc = 0.68 + (idx % 4) * 0.26;
-    const rMesh = new THREE.Mesh(rockGeo, rockMat);
-    rMesh.scale.set(sc * 1.25, sc * 0.62, sc * 0.95);
-    rMesh.position.set(bx, LAKE_Y + 0.02, rz);
+    const bx = shorelineXAtZ(rz) - 0.24 - (idx % 3) * 0.36;
+    const sc = 0.62 + (idx % 4) * 0.28;
+    const rMesh = new THREE.Mesh(rockGeo, idx % 3 === 0 ? warmStoneMat : rockMat);
+    rMesh.scale.set(sc * 1.28, sc * 0.56, sc * 0.96);
+    rMesh.position.set(bx, LAKE_Y + 0.015, rz);
     rMesh.rotation.set(idx * 0.4, idx * 1.2, 0.1);
     group.add(rMesh);
 
-    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 7, 0, Math.PI * 2, 0, Math.PI * 0.45), snowCapMat);
-    cap.scale.set(sc * 1.15, sc * 0.34, sc * 0.85);
-    cap.position.set(bx - 0.04, LAKE_Y + 0.14 * sc, rz);
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 7, 0, Math.PI * 2, 0, Math.PI * 0.46), snowCapMat);
+    cap.scale.set(sc * 1.16, sc * 0.34, sc * 0.86);
+    cap.position.set(bx - 0.04, LAKE_Y + 0.13 * sc, rz);
     group.add(cap);
   });
+
+  // 64 galets de riviere sombres & lisses immerges dans les hauts-fonds transparents (effet photo OG !)
+  let pSeed = 4099;
+  const pRnd = () => {
+    pSeed = (pSeed * 16807) % 2147483647;
+    return (pSeed - 1) / 2147483646;
+  };
+  for (let i = 0; i < 64; i += 1) {
+    const pz = -16.5 + pRnd() * 24.5;
+    const distOut = -0.35 + pRnd() * 2.95;
+    const px = shorelineXAtZ(pz) + distOut;
+    const sx = 0.42 + pRnd() * 0.95;
+    const sy = 0.18 + pRnd() * 0.24;
+    const sz = 0.38 + pRnd() * 0.82;
+    const pm = new THREE.Mesh(pebbleGeo, i % 3 === 0 ? warmStoneMat : wetPebbleMat);
+    pm.scale.set(sx, sy, sz);
+    const depth = Math.max(0.02, distOut * 0.12);
+    pm.position.set(px, LAKE_Y - depth + sy * 0.14, pz);
+    pm.rotation.set(pRnd() * 0.5, pRnd() * Math.PI * 2, pRnd() * 0.4);
+    group.add(pm);
+  }
 
   return { group, snowMesh, pushSnowAt, fadeSnowTrails, clearSnow };
 }
@@ -570,7 +594,7 @@ function createPlanarLakeMesh(reflectTex, lanternCount) {
 
   const mat = new THREE.ShaderMaterial({
     uniforms,
-    transparent: false,
+    transparent: true,
     vertexShader: `
       uniform mat4 uTexMatrix;
       uniform float uTime;
@@ -742,7 +766,9 @@ function createPlanarLakeMesh(reflectTex, lanternCount) {
         float mistNoise = 0.65 + 0.35 * fbm3(p * 0.09 + vec2(uTime * 0.05, 0.0));
         waterCol = mix(waterCol, vec3(0.055, 0.082, 0.125), clamp(mistBand * mistNoise * 0.78, 0.0, 0.78));
 
-        gl_FragColor = vec4(waterCol, 1.0);
+        // Transparence cristalline pres des galets du bord -> miroir noir opaque au large (exact effet photo OG !)
+        float edgeAlpha = clamp(mix(0.32, 1.0, smoothstep(0.0, 2.75, distShore)) + fresnel * 0.48, 0.32, 1.0);
+        gl_FragColor = vec4(waterCol, edgeAlpha);
       }
     `,
   });
@@ -818,13 +844,14 @@ export function createScene3D2027(canvas, options = {}) {
   const lanternTex = createSoftSprite('lantern');
   const celestialTex = createSoftSprite('celestial');
 
-  // Ciel dynamique synchronise sur l'heure solaire reelle (aube -> jour -> coucher -> nuit)
+  // Ciel dynamique synchronise sur l'heure solaire reelle + voile subtil de Voie lactee la nuit
   const skyUniforms = {
     uHorizon: { value: new THREE.Color('#101d32') },
     uZenith: { value: new THREE.Color('#040812') },
+    uNight: { value: 0.92 },
   };
   const skyDome = new THREE.Mesh(
-    new THREE.SphereGeometry(160, 28, 18),
+    new THREE.SphereGeometry(160, 32, 22),
     new THREE.ShaderMaterial({
       uniforms: skyUniforms,
       side: THREE.BackSide,
@@ -833,10 +860,23 @@ export function createScene3D2027(canvas, options = {}) {
       fragmentShader: `
         uniform vec3 uHorizon;
         uniform vec3 uZenith;
+        uniform float uNight;
         varying vec3 vP;
+        float hash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float noise2(vec2 p) {
+          vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(hash2(i), hash2(i + vec2(1.0, 0.0)), f.x), mix(hash2(i + vec2(0.0, 1.0)), hash2(i + vec2(1.0, 1.0)), f.x), f.y);
+        }
         void main() {
-          float h = clamp(normalize(vP).y * 1.45, 0.0, 1.0);
-          gl_FragColor = vec4(mix(uHorizon, uZenith, pow(h, 0.65)), 1.0);
+          vec3 d = normalize(vP);
+          float h = clamp(d.y * 1.45, 0.0, 1.0);
+          vec3 sky = mix(uHorizon, uZenith, pow(h, 0.65));
+          // Bande inclinee de la Voie lactee comme sur la photo OG (visible la nuit uniquement)
+          float mwDist = abs(d.x * 0.72 + d.y * 0.54 - 0.14);
+          float mwBand = exp(-mwDist * mwDist * 28.0) * smoothstep(0.05, 0.38, d.y) * smoothstep(-0.15, -0.55, d.z);
+          float mwDust = noise2(d.xy * 12.0 + d.z * 7.0) * 0.6 + noise2(d.xy * 26.0) * 0.4;
+          sky += vec3(0.18, 0.24, 0.36) * mwBand * mwDust * clamp((uNight - 0.35) / 0.5, 0.0, 1.0) * 0.55;
+          gl_FragColor = vec4(sky, 1.0);
         }
       `,
     }),
@@ -873,33 +913,71 @@ export function createScene3D2027(canvas, options = {}) {
   moonSprite.scale.set(9.5, 9.5, 1);
   scene.add(moonSprite);
 
-  // Anneau montagneux 360° sombre avec neiges en altitude
-  const mtnPos = [];
-  const mtnCol = [];
+  // Massif alpin 3D sculpte (arêtes glaciaires FBM, falaises rocheuses, neiges & base forestiere comme l'image OG !)
+  const ridgeNoise = (x, z) => {
+    const n1 = 1.0 - Math.abs(Math.sin(x * 0.14 + Math.cos(z * 0.09) * 1.6));
+    const n2 = 1.0 - Math.abs(Math.sin(x * 0.31 - z * 0.22 + n1 * 1.2));
+    const n3 = Math.abs(Math.cos(x * 0.62 + z * 0.48));
+    return n1 * 0.56 + n2 * 0.30 + n3 * 0.14;
+  };
+  const aSegs = 200;
+  const rSegs = 14;
+  const mtnVerts = [];
+  const mtnCols = [];
   const mtnIdx = [];
-  const bC = new THREE.Color('#060c16');
-  const pC = new THREE.Color('#2d425c');
-  const tC = new THREE.Color();
-  const segs = 96;
-  for (let i = 0; i <= segs; i += 1) {
-    const ang = (i / segs) * Math.PI * 2;
-    const h = 9.0 + Math.sin(ang * 5 + 0.3) * 5.8 + Math.sin(ang * 12 - 1.1) * 3.4 + Math.cos(ang * 21) * 1.4;
-    const x = Math.cos(ang) * 68;
-    const z = Math.sin(ang) * 68;
-    mtnPos.push(x, -1.2, z, x, h, z);
-    tC.copy(bC); mtnCol.push(tC.r, tC.g, tC.b);
-    tC.copy(bC).lerp(pC, Math.min(1, Math.max(0, (h - 5) / 14)));
-    mtnCol.push(tC.r, tC.g, tC.b);
+  const cForest = new THREE.Color('#081216');
+  const cRock = new THREE.Color('#141c28');
+  const cSnow = new THREE.Color('#cfe1f5');
+  const cPeak = new THREE.Color('#eef5ff');
+  const cTmp = new THREE.Color();
+
+  for (let ri = 0; ri <= rSegs; ri += 1) {
+    const v = ri / rSegs; // 0 = pied dans le lac -> 1 = crete eloignee
+    const radius = 50 + v * 36;
+    for (let ai = 0; ai <= aSegs; ai += 1) {
+      const ang = (ai / aSegs) * Math.PI * 2;
+      const wx = 4 + Math.cos(ang) * radius;
+      const wz = -14 + Math.sin(ang) * radius;
+      // Grand sommet alpin escarpe a droite/nord-est fidele a la photo OG + chaines arriere
+      const heroAz = Math.exp(-Math.pow(((ang - 5.22 + Math.PI * 3) % (Math.PI * 2)) - Math.PI, 2) * 3.8);
+      const secAz = Math.exp(-Math.pow(((ang - 4.48 + Math.PI * 3) % (Math.PI * 2)) - Math.PI, 2) * 4.5);
+      const profile = Math.pow(v, 0.85) * Math.sin(v * Math.PI * 0.88 + 0.12);
+      const crag = ridgeNoise(wx * 0.52, wz * 0.52);
+      const macro = 9.5 + heroAz * 19.5 + secAz * 12.5 + Math.sin(ang * 5.0 + 0.4) * 4.6 + Math.cos(ang * 9.0 - 0.8) * 2.8;
+      const wy = -1.6 + profile * macro * (0.45 + crag * 0.92);
+      mtnVerts.push(wx, wy, wz);
+
+      // Coloration realiste : sapins sombres en bas -> granit -> couloirs enneiges lumineux
+      const alt = Math.max(0, (wy - 0.5) / 22.0);
+      const snowMix = Math.max(0, Math.min(1, (alt - 0.18) * 1.45 + (crag - 0.56) * 0.85));
+      if (alt < 0.16) cTmp.copy(cForest).lerp(cRock, alt / 0.16);
+      else cTmp.copy(cRock).lerp(cSnow, snowMix * 0.86).lerp(cPeak, Math.pow(Math.max(0, alt - 0.45), 1.4) * 0.72);
+      mtnCols.push(cTmp.r, cTmp.g, cTmp.b);
+    }
   }
-  for (let i = 0; i < segs; i += 1) {
-    const a = i * 2;
-    mtnIdx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+  const stride = aSegs + 1;
+  for (let ri = 0; ri < rSegs; ri += 1) {
+    for (let ai = 0; ai < aSegs; ai += 1) {
+      const a = ri * stride + ai;
+      const b = a + 1;
+      const c = a + stride;
+      const d = c + 1;
+      mtnIdx.push(a, c, b, b, c, d);
+    }
   }
   const mtnGeo = new THREE.BufferGeometry();
-  mtnGeo.setAttribute('position', new THREE.Float32BufferAttribute(mtnPos, 3));
-  mtnGeo.setAttribute('color', new THREE.Float32BufferAttribute(mtnCol, 3));
+  mtnGeo.setAttribute('position', new THREE.Float32BufferAttribute(mtnVerts, 3));
+  mtnGeo.setAttribute('color', new THREE.Float32BufferAttribute(mtnCols, 3));
   mtnGeo.setIndex(mtnIdx);
-  scene.add(new THREE.Mesh(mtnGeo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: true })));
+  mtnGeo.computeVertexNormals();
+  const mtnMat = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.90,
+    metalness: 0.02,
+    envMapIntensity: 0.24,
+    side: THREE.DoubleSide,
+  });
+  scene.add(new THREE.Mesh(mtnGeo, mtnMat));
 
   // Berge organique courbe (avec neige interactive) + ponton bois propre
   const shoreObj = buildOrganicShoreline();
@@ -961,6 +1039,7 @@ export function createScene3D2027(canvas, options = {}) {
     const st = computeSolarState(solarOverrideHour);
     skyUniforms.uHorizon.value.setRGB(st.horizon[0], st.horizon[1], st.horizon[2]);
     skyUniforms.uZenith.value.setRGB(st.zenith[0], st.zenith[1], st.zenith[2]);
+    skyUniforms.uNight.value = st.twilight;
     scene.background.setRGB(st.fog[0], st.fog[1], st.fog[2]);
     scene.fog.color.setRGB(st.fog[0], st.fog[1], st.fog[2]);
     hemi.intensity = st.hemiInt;
@@ -1067,6 +1146,20 @@ export function createScene3D2027(canvas, options = {}) {
     });
   }
   scene.add(lanternGroup);
+
+  // Lanternes volantes qui s'elevent doucement dans la Voie lactee comme sur l'image OG !
+  const skyLanternCount = isLite ? 8 : 16;
+  const skyLanterns = [];
+  for (let i = 0; i < skyLanternCount; i += 1) {
+    const sc = 0.56 + (i % 4) * 0.14;
+    const sl = buildPaperLantern(lanternTints[(i + 1) % lanternTints.length], sc, lanternTex);
+    const sx = -1.2 + ((i * 2.27) % 14.5);
+    const sy = 1.6 + (i / skyLanternCount) * 8.6;
+    const sz = -14.0 - (i % 6) * 4.4;
+    sl.group.position.set(sx, sy, sz);
+    scene.add(sl.group);
+    skyLanterns.push({ ...sl, x: sx, y: sy, z: sz, vy: 0.20 + (i % 4) * 0.06, ph: i * 1.9 });
+  }
 
   // Centaines de points lumineux lointains derivant jusqu'a l'horizon
   const farCount = isLite ? 95 : 220;
@@ -1538,6 +1631,15 @@ export function createScene3D2027(canvas, options = {}) {
       }
     });
     if (options.onLanternLabelsUpdate) options.onLanternLabelsUpdate(markedLabels);
+
+    // Ascension douce des lanternes volantes (reste sous le grand decompte 3D)
+    for (const sl of skyLanterns) {
+      sl.y += sl.vy * dt;
+      if (sl.y > 10.6) sl.y = 1.6;
+      sl.group.position.set(sl.x + Math.sin(elapsed * 0.55 + sl.ph) * 0.55, sl.y, sl.z);
+      sl.group.rotation.z = Math.sin(elapsed * 0.8 + sl.ph) * 0.08;
+      sl.paperMat.uniforms.uFlicker.value = 0.86 + 0.16 * Math.sin(elapsed * 6.5 + sl.ph);
+    }
 
     const fArr = farGeo.attributes.position.array;
     for (let i = 0; i < farCount; i += 1) {
