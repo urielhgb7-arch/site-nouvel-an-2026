@@ -57,6 +57,7 @@ export function startNewYearShow() {
   const announcer = document.getElementById('live-announcer');
   const stageLabel = document.getElementById('stage-label');
   const promptBanner = document.getElementById('prompt-banner');
+  const storyKicker = document.getElementById('story-kicker');
   const promptText = document.getElementById('prompt-text');
   const actionCta = document.getElementById('action-cta');
   const snapFlash = document.getElementById('snap-flash');
@@ -82,15 +83,46 @@ export function startNewYearShow() {
     if (promptBanner) promptBanner.hidden = phase === 'SNAP_WHITE' || phase === 'PORTAL_DIVE';
 
     const copy = {
-      CHALET_AXE: ['1 · L\'Appel de Stormbreaker', 'Stormbreaker est planté dans la neige : cliquez dessus pour appeler le Bifröst.', 'Saisir Stormbreaker ⚡'],
-      SUMMON_WALK: ['1 · Faisceau du Bifröst', 'Le Bifröst descend verticalement du ciel...', 'Traversée...'],
-      BIFROST_GALLERY: ['2 · Pont Arc-en-Ciel & Cylindre 2026', 'Glissez pour tourner à 360° autour du pont et cliquez sur une ouverture 2026 pour y entrer.', 'Atterrir en 2027 →'],
-      PORTAL_DIVE: ['2 · Ouverture 2026', 'Exploration d\'un événement marquant de 2026.', 'Continuer'],
-      AURORA_GAUNTLET: ['3 · Aurore Boréale & Gant de l\'Infini', 'Faites tourner le Gant 2K HDR ou claquez des doigts pour ouvrir la faille de 2027 !', 'Claquer des doigts (SNAP) 🫰'],
-      SNAP_WHITE: ['4 · Sanctuaire 2027 & Cartes Amis', 'Choisissez une carte pour l\'agrandir avec une Pierre d\'Infini.', 'Revoir le Gant'],
+      CHALET_AXE: [
+        '1 · Minuit Moins Une à l\'Abri',
+        'ACTE I · 31 DÉCEMBRE 2026 · 23:59',
+        'Autour du pavillon illuminé, tes proches guettent minuit. Dans la neige bleutée, Stormbreaker vibre d\'éclairs d\'Uru : saisis la hache pour appeler le Bifröst.',
+        'Appeler le Bifröst ⚡',
+      ],
+      SUMMON_WALK: [
+        '1 · La Frappe du Bifröst',
+        'ASCENSION · LE CIEL SE DÉCHIRE',
+        'Ta main se referme sur le bois de Groot. Le faisceau arc-en-ciel frappe la neige, grave ses premières runes ardentes et t\'emporte à travers les étoiles...',
+        'Traversée...',
+      ],
+      BIFROST_GALLERY: [
+        '2 · Pont Arc-en-Ciel & Mémoire 2026',
+        'ACTE II · ENTRE DEUX ANNÉES · CYLINDRE 360°',
+        'Debout sur le Pont Arc-en-Ciel au cœur des flux du Bifröst, tourne à 360° pour revisiter les 8 chapitres marquants de 2026 ou clique sur une ouverture.',
+        'Descendre vers 2027 →',
+      ],
+      PORTAL_DIVE: [
+        '2 · Chapitre Marquant de 2026',
+        'MÉMOIRE VIVANTE · OUVERTURE DIMENSIONNELLE',
+        'Un moment clé de 2026 s\'ouvre devant toi avant le grand saut vers la nouvelle année.',
+        'Continuer',
+      ],
+      AURORA_GAUNTLET: [
+        '3 · Le Sceau Brûlé & L\'Éveil du Gant',
+        'ACTE III · ATTERRISSAGE SOUS L\'AURORE BORÉALE',
+        'Le Bifröst laisse son sceau runique incandescent fumant dans la neige. Face à tes proches, les six Pierres du Gant de l\'Infini s\'éveillent : à toi de claquer des doigts.',
+        'Claquer des doigts (SNAP) 🫰',
+      ],
+      SNAP_WHITE: [
+        '4 · Faille 2027 & Sanctuaire des Proches',
+        'ACTE IV · 1ER JANVIER 2027 · 00:00',
+        'La faille temporelle s\'est ouverte sur 2027. Choisis une carte pour projeter l\'énergie de sa Pierre d\'Infini.',
+        'Revoir le Sceau & le Gant',
+      ],
     };
-    const [lbl, txt, cta] = copy[phase] || copy.CHALET_AXE;
+    const [lbl, kick, txt, cta] = copy[phase] || copy.CHALET_AXE;
     if (stageLabel) stageLabel.textContent = lbl;
+    if (storyKicker) storyKicker.textContent = kick;
     if (promptText) promptText.textContent = txt;
     if (actionCta) actionCta.textContent = cta;
     if (announcer) announcer.textContent = `${lbl}. ${txt}`;

@@ -13,7 +13,8 @@ if SCRIPT_DIR not in sys.path:
     sys.path.insert(0, SCRIPT_DIR)
 
 from materials_and_env import build_materials, build_terrain, build_pavilion, terrain_height
-from sculpt_assets import create_pine_tree, create_character, create_gift_boxes, create_numerals
+from sculpt_assets import create_pine_tree, create_gift_boxes, create_numerals
+from human_mpfb import create_makehuman_character, export_makehuman_observer_glb
 
 ROOT_DIR = os.path.dirname(SCRIPT_DIR)
 PUBLIC_ASSETS = os.path.join(ROOT_DIR, "public", "assets")
@@ -135,26 +136,27 @@ def build_all():
     for i, (tx, ty, ts, sd) in enumerate(tree_specs):
         create_pine_tree(f"Pine_Tree_{i:02d}", (tx, ty), ts, mats, col_trees, seed=sd)
 
-    # 11 personnages sculptes rassembles en demi-cercle autour du lieu illumine
+    # 11 personnages humains realistes disposes en arc autour du sceau d'atterrissage et du pavillon (comme sur le concept art !)
     crowd_specs = [
-        ("Char_01", (-2.6, 0.2), "cheer_both", "coat_ruby", "scarf_white", "skin_light", 1.02, True),
-        ("Char_02", (-1.75, 0.95), "point_sky", "coat_navy", "scarf_gold", "skin_warm", 0.98, False),
-        ("Char_03", (-1.05, 0.4), "cheer_both", "coat_cream", "scarf_ruby", "skin_deep", 0.72, True),
-        ("Char_04", (-0.35, 1.15), "hold_lantern", "coat_pine", "scarf_white", "skin_warm", 1.00, True),
-        ("Char_05", (0.55, 0.95), "watch_calm", "coat_slate", "scarf_ruby", "skin_light", 1.04, False),
-        ("Char_06", (1.32, 0.55), "wave_high", "coat_ruby", "scarf_gold", "skin_deep", 0.95, True),
-        ("Char_07", (2.25, 0.25), "point_sky", "coat_navy", "scarf_white", "skin_warm", 1.01, True),
-        ("Char_08", (-3.55, 1.6), "watch_calm", "coat_pine", "scarf_gold", "skin_light", 0.96, False),
-        ("Char_09", (3.35, 1.55), "cheer_both", "coat_cream", "scarf_ruby", "skin_deep", 0.97, True),
-        ("Char_10", (-0.9, -0.55), "hold_lantern", "coat_slate", "scarf_gold", "skin_warm", 0.99, True),
-        ("Char_11", (1.05, -0.65), "point_sky", "coat_pine", "scarf_white", "skin_light", 0.76, True),
+        ("Char_01", (-3.85, 1.15), "watch_calm", "coat_ruby", "scarf_white", "skin_light", 1.02, False),
+        ("Char_02", (-3.10, 2.05), "point_sky", "coat_navy", "scarf_gold", "skin_warm", 0.99, False),
+        ("Char_03", (-2.35, 2.65), "watch_calm", "coat_cream", "scarf_ruby", "skin_deep", 0.94, True),
+        ("Char_04", (-1.55, 3.05), "hold_lantern", "coat_pine", "scarf_white", "skin_warm", 1.01, False),
+        ("Char_05", (-0.65, 3.25), "watch_calm", "coat_slate", "scarf_ruby", "skin_light", 1.04, False),
+        ("Char_06", (0.75, 3.20), "wave_high", "coat_cream", "scarf_gold", "skin_deep", 0.97, False),
+        ("Char_07", (1.65, 2.95), "point_sky", "coat_navy", "scarf_white", "skin_warm", 1.02, True),
+        ("Char_08", (2.55, 2.50), "watch_calm", "coat_pine", "scarf_gold", "skin_light", 0.96, False),
+        ("Char_09", (3.35, 1.85), "cheer_both", "coat_ruby", "scarf_ruby", "skin_deep", 0.98, False),
+        ("Char_10", (4.05, 1.05), "hold_lantern", "coat_slate", "scarf_gold", "skin_warm", 1.00, True),
+        ("Char_11", (-4.45, 2.25), "cheer_both", "coat_pine", "scarf_white", "skin_light", 0.92, False),
     ]
-    for name, (cx, cy), pose, cm, sm, skm, sc, beanie in crowd_specs:
-        # Orientation vers le pavillon et le ciel central (0, 4.8)
-        yaw = math.atan2(4.8 - cy, 0.0 - cx) - math.pi * 0.5
-        create_character(
+    for idx, (name, (cx, cy), pose, cm, sm, skm, sc, beanie) in enumerate(crowd_specs):
+        # MakeHuman regarde vers -Y : yaw = atan2(dy, dx) + pi/2 oriente le visage vers la clairiere/pavillon !
+        yaw = math.atan2(1.2 - cy, 0.0 - cx) + math.pi * 0.5
+        create_makehuman_character(
             name, (cx, cy), yaw, pose,
-            mats[cm], mats[sm], mats[skm], sc, mats, col_chars, has_beanie=beanie
+            mats[cm], mats[sm], mats[skm], sc, mats, col_chars,
+            has_beanie=beanie, gender=0.15 if idx % 2 == 1 else 0.85, decimate_ratio=0.16,
         )
 
     numerals = create_numerals(mats, col_nums)
@@ -202,9 +204,24 @@ def build_all():
     # Poster statique fallback (pour no-WebGL / prefers-reduced-motion)
     _render_view(scene, cam, os.path.join(PUBLIC_ASSETS, "poster-nouvel-an.png"), 1280, 720, samples=16)
 
-    # Gros plan sur les personnages sculptes
-    _aim_camera(cam, (-0.35, -3.1, 1.55), (-0.1, 0.8, 1.15), lens=38.0)
-    _render_view(scene, cam, os.path.join(PREVIEW_DIR, "blender-characters.png"), 1024, 640, samples=20)
+    # Gros plan sur les personnages humains MakeHuman
+    _aim_camera(cam, (-1.6, 0.2, 1.65), (-1.9, 2.8, 1.45), lens=44.0)
+    _render_view(scene, cam, os.path.join(PREVIEW_DIR, "blender-characters.png"), 1024, 640, samples=24)
+
+    # Export dedie de l'Observateur Humain 3D MakeHuman pour le Pont Arc-en-Ciel du Bifrost !
+    col_obs = bpy.data.collections.new("Human_Observer")
+    bpy.context.scene.collection.children.link(col_obs)
+    obs_glb = os.path.join(PUBLIC_ASSETS, "human-observer.glb")
+    export_makehuman_observer_glb(mats, col_obs, obs_glb)
+    print(f"EXPORTED_OBSERVER_GLB={obs_glb} SIZE={os.path.getsize(obs_glb)}")
+
+    for c in (col_env, col_trees, col_chars, col_nums):
+        c.hide_render = True
+    _aim_camera(cam, (0.0, 2.8, 1.25), (0.0, 0.0, 0.98), lens=46.0)
+    _render_view(scene, cam, os.path.join(PREVIEW_DIR, "human-observer-back.png"), 900, 900, samples=28)
+    for c in (col_env, col_trees, col_chars, col_nums):
+        c.hide_render = False
+    col_obs.hide_render = True
 
     # Gros plan sur les sapins sculptes, le pavillon et les cadeaux
     _aim_camera(cam, (-6.2, -1.6, 2.3), (-2.4, 4.8, 2.2), lens=32.0)

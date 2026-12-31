@@ -200,60 +200,25 @@ def create_pine_tree(name, location, scale_factor, mats, col, seed=1):
     return tree
 
 
-def _add_limb(bm, p0, p1, r0, r1, segs=10):
-    """@brief Cree un segment organique entre deux points 3D dans un BMesh."""
-    vec = p1 - p0
-    length = vec.length
-    if length < 1e-4:
-        return
-    z_axis = vec.normalized()
-    up = Vector((0.0, 0.0, 1.0)) if abs(z_axis.z) < 0.95 else Vector((1.0, 0.0, 0.0))
-    x_axis = up.cross(z_axis).normalized()
-    y_axis = z_axis.cross(x_axis).normalized()
-    rings = []
-    for s in range(4):
-        t = s / 3.0
-        bulge = 1.0 + 0.14 * math.sin(t * math.pi)
-        rad = (r0 + (r1 - r0) * t) * bulge
-        center = p0.lerp(p1, t)
-        ring = []
-        for k in range(segs):
-            a = (math.pi * 2.0 * k) / segs
-            pt = center + (x_axis * math.cos(a) + y_axis * math.sin(a)) * rad
-            ring.append(bm.verts.new(pt))
-        rings.append(ring)
-    for s in range(3):
-        for k in range(segs):
-            kn = (k + 1) % segs
-            bm.faces.new((rings[s][k], rings[s][kn], rings[s + 1][kn], rings[s + 1][k]))
-    bm.faces.new(rings[0][::-1])
-    bm.faces.new(rings[-1])
-
-
-def _add_smooth_arm(bm, shoulder, elbow, hand, r_sh=0.084, r_el=0.068, r_wr=0.052, segs=12):
-    """@brief Cree un bras continu sans inversion de normales entre epaule, coude et poignet."""
-    anchor = shoulder.lerp(Vector((0.0, shoulder.y, shoulder.z - 0.04)), 0.30)
-    pts = [anchor, shoulder, shoulder.lerp(elbow, 0.5), elbow, elbow.lerp(hand, 0.55), hand]
-    radii = [r_sh * 1.10, r_sh * 1.02, (r_sh + r_el) * 0.50, r_el, (r_el + r_wr) * 0.50, r_wr]
+def _add_anatomical_tube(bm, points, radii_xy, segs=14):
+    """@brief Extrude un membre anatomique continu (transport parallele sans torsion) a section elliptique (rx, ry)."""
     rings = []
     prev_x = None
-    for i, pt in enumerate(pts):
-        tan = (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).normalized()
+    for i, pt in enumerate(points):
+        tan = (points[min(i + 1, len(points) - 1)] - points[max(i - 1, 0)]).normalized()
         if prev_x is None:
-            up = Vector((0.0, 0.0, 1.0)) if abs(tan.z) < 0.92 else Vector((1.0, 0.0, 0.0))
+            up = Vector((0.0, 1.0, 0.0)) if abs(tan.z) > 0.92 else Vector((0.0, 0.0, 1.0))
             x_ax = up.cross(tan).normalized()
         else:
-            # Parallel transport : evite toute torsion ou pincement au coude/epaule
             x_ax = prev_x - tan * prev_x.dot(tan)
-            if x_ax.length < 1e-4:
-                x_ax = prev_x
-            x_ax.normalize()
+            x_ax = prev_x if x_ax.length < 1e-4 else x_ax.normalized()
         prev_x = x_ax
         y_ax = tan.cross(x_ax).normalized()
-        ring = []
-        for k in range(segs):
-            a = (math.pi * 2.0 * k) / segs
-            ring.append(bm.verts.new(pt + (x_ax * math.cos(a) + y_ax * math.sin(a)) * radii[i]))
+        rx, ry = radii_xy[i]
+        ring = [
+            bm.verts.new(pt + x_ax * (math.cos(2.0 * math.pi * k / segs) * rx) + y_ax * (math.sin(2.0 * math.pi * k / segs) * ry))
+            for k in range(segs)
+        ]
         rings.append(ring)
     for i in range(len(rings) - 1):
         for k in range(segs):
@@ -263,26 +228,138 @@ def _add_smooth_arm(bm, shoulder, elbow, hand, r_sh=0.084, r_el=0.068, r_wr=0.05
     bm.faces.new(rings[-1])
 
 
+def _add_sculpted_hand(bm, wrist, forearm_dir, side, scale=1.0):
+    """@brief Sculpt une vraie main humaine (paume, pouce ecarte et bloc de doigts legerement flechis)."""
+    fwd = forearm_dir.normalized()
+    up_ref = Vector((0.0, 1.0, 0.0)) if abs(fwd.z) > 0.9 else Vector((0.0, 0.0, 1.0))
+    lat = fwd.cross(up_ref).normalized() * side
+    nrm = lat.cross(fwd).normalized()
+    palm_c = wrist + fwd * (0.048 * scale)
+    rot = Matrix((lat, nrm, fwd)).transposed().to_4x4()
+    bmesh.ops.create_icosphere(
+        bm, subdivisions=2, radius=1.0,
+        matrix=Matrix.Translation(palm_c) @ rot @ Matrix.Diagonal((0.038 * scale, 0.020 * scale, 0.052 * scale, 1.0)),
+    )
+    f_tip = wrist + fwd * (0.125 * scale) - nrm * (0.012 * scale)
+    _add_anatomical_tube(bm, [palm_c + fwd * (0.02 * scale), f_tip], [(0.033 * scale, 0.017 * scale), (0.024 * scale, 0.012 * scale)], segs=10)
+    t_base = wrist + fwd * (0.028 * scale) + lat * (0.026 * scale)
+    t_tip = t_base + (fwd * 0.72 + lat * 0.55 - nrm * 0.15).normalized() * (0.055 * scale)
+    _add_anatomical_tube(bm, [t_base, t_tip], [(0.015 * scale, 0.014 * scale), (0.010 * scale, 0.010 * scale)], segs=8)
+
+
+def _build_human_head_bmesh(skin_bm, hair_bm, head_pitch=-0.16, has_beanie=False, scarf_bm=None):
+    """@brief Construit un cou anatomique, une machoire/crane humain proportionne (7,5 tetes) et une coiffure ou bonnet."""
+    _add_anatomical_tube(
+        skin_bm,
+        [Vector((0.0, -0.005, 1.42)), Vector((0.0, 0.0, 1.49)), Vector((0.0, 0.008, 1.55))],
+        [(0.058, 0.054), (0.050, 0.048), (0.048, 0.046)],
+        segs=12,
+    )
+    h_rot = Euler((head_pitch, 0.0, 0.0)).to_matrix().to_4x4()
+    bmesh.ops.create_icosphere(
+        skin_bm, subdivisions=3, radius=1.0,
+        matrix=Matrix.Translation((0.0, -0.005, 1.635)) @ h_rot @ Matrix.Diagonal((0.092, 0.108, 0.118, 1.0)),
+    )
+    bmesh.ops.create_icosphere(
+        skin_bm, subdivisions=2, radius=1.0,
+        matrix=Matrix.Translation((0.0, 0.028, 1.565)) @ h_rot @ Matrix.Diagonal((0.068, 0.078, 0.062, 1.0)),
+    )
+    for eside in (-1, 1):
+        bmesh.ops.create_icosphere(
+            skin_bm, subdivisions=1, radius=1.0,
+            matrix=Matrix.Translation((eside * 0.094, -0.004, 1.622)) @ Matrix.Diagonal((0.014, 0.022, 0.030, 1.0)),
+        )
+    if has_beanie and scarf_bm is not None:
+        bmesh.ops.create_icosphere(
+            scarf_bm, subdivisions=2, radius=1.0,
+            matrix=Matrix.Translation((0.0, -0.018, 1.675)) @ h_rot @ Matrix.Diagonal((0.102, 0.116, 0.104, 1.0)),
+        )
+        bmesh.ops.create_icosphere(
+            scarf_bm, subdivisions=2, radius=1.0,
+            matrix=Matrix.Translation((0.0, -0.012, 1.635)) @ h_rot @ Matrix.Diagonal((0.108, 0.120, 0.038, 1.0)),
+        )
+    else:
+        bmesh.ops.create_icosphere(
+            hair_bm, subdivisions=3, radius=1.0,
+            matrix=Matrix.Translation((0.0, -0.018, 1.658)) @ h_rot @ Matrix.Diagonal((0.099, 0.116, 0.112, 1.0)),
+        )
+        bmesh.ops.create_icosphere(
+            hair_bm, subdivisions=2, radius=1.0,
+            matrix=Matrix.Translation((0.0, -0.056, 1.575)) @ h_rot @ Matrix.Diagonal((0.082, 0.072, 0.068, 1.0)),
+        )
+
+
+def _build_human_lower_body(bm_boots, bm_legs, stance_spread=0.105):
+    """@brief Sculpt des bottes fines, chevilles, mollets, genoux, cuisses et bassin humain realiste."""
+    bmesh.ops.create_icosphere(
+        bm_legs, subdivisions=2, radius=1.0,
+        matrix=Matrix.Translation((0.0, -0.006, 0.90)) @ Matrix.Diagonal((0.156, 0.106, 0.095, 1.0)),
+    )
+    for side in (-1, 1):
+        hx = side * stance_spread
+        fx = side * (stance_spread + 0.018)
+        fy = 0.025 if side > 0 else -0.015
+        leg_pts = [
+            Vector((fx, fy, 0.09)),
+            Vector((fx * 0.98, fy * 0.8, 0.20)),
+            Vector((fx * 0.96, fy * 0.5 - 0.012, 0.34)),
+            Vector((hx * 1.03, 0.018, 0.50)),
+            Vector((hx * 1.01, 0.006, 0.71)),
+            Vector((hx * 0.92, -0.004, 0.89)),
+        ]
+        leg_r = [(0.048, 0.052), (0.046, 0.048), (0.062, 0.066), (0.056, 0.058), (0.078, 0.084), (0.086, 0.092)]
+        _add_anatomical_tube(bm_legs, leg_pts, leg_r, segs=14)
+        bmesh.ops.create_icosphere(
+            bm_boots, subdivisions=2, radius=1.0,
+            matrix=Matrix.Translation((fx, fy + 0.045, 0.052)) @ Matrix.Diagonal((0.056, 0.118, 0.052, 1.0)),
+        )
+        _add_anatomical_tube(
+            bm_boots, [Vector((fx, fy, 0.04)), Vector((fx, fy * 0.9, 0.15))], [(0.054, 0.058), (0.052, 0.055)], segs=12
+        )
+
+
+def _build_tailored_jacket(bm_coat, jacket_len=0.82):
+    """@brief Sculpt une veste/parka humaine cintree (hanches, taille, cage thoracique, epaules deltoides et capuche/col)."""
+    profile = [
+        (jacket_len, 0.168, 0.116, 0.0),
+        (0.95, 0.156, 0.108, 0.0),
+        (1.07, 0.148, 0.102, 0.004),
+        (1.22, 0.178, 0.116, 0.008),
+        (1.36, 0.212, 0.114, 0.002),
+        (1.43, 0.132, 0.096, -0.004),
+        (1.47, 0.088, 0.082, -0.006),
+    ]
+    rings = []
+    segs = 18
+    for z, rx, ry, y_off in profile:
+        ring = []
+        for k in range(segs):
+            a = (2.0 * math.pi * k) / segs
+            back_curve = -0.012 * math.sin(a) if math.sin(a) < 0 and 1.05 < z < 1.38 else 0.0
+            fold = 1.0 + 0.022 * math.cos(a * 4.0)
+            ring.append(bm_coat.verts.new((math.cos(a) * rx * fold, y_off + math.sin(a) * ry * fold + back_curve, z)))
+        rings.append(ring)
+    for i in range(len(rings) - 1):
+        for k in range(segs):
+            kn = (k + 1) % segs
+            bm_coat.faces.new((rings[i][k], rings[i][kn], rings[i + 1][kn], rings[i + 1][k]))
+    bm_coat.faces.new(rings[0][::-1])
+    bm_coat.faces.new(rings[-1])
+    bmesh.ops.create_icosphere(
+        bm_coat, subdivisions=2, radius=1.0,
+        matrix=Matrix.Translation((0.0, -0.055, 1.435)) @ Euler((0.35, 0.0, 0.0)).to_matrix().to_4x4()
+        @ Matrix.Diagonal((0.125, 0.095, 0.058, 1.0)),
+    )
+
+
 def create_character(name, location, yaw, pose, coat_mat, scarf_mat, skin_mat,
                      scale_factor, mats, col, has_beanie=True):
-    """@brief Sculpt un personnage hivernal expressif (manteau evase, echarpe, bonnet, bras articules).
-    @param name Nom de l'objet final.
-    @param location Tuple (x, y) monde.
-    @param yaw Rotation Z en radians (direction du regard).
-    @param pose Posture ('cheer_both', 'point_sky', 'hold_lantern', 'wave_high', 'watch_calm').
-    @param coat_mat Materiau manteau.
-    @param scarf_mat Materiau echarpe/bonnet.
-    @param skin_mat Materiau peau.
-    @param scale_factor Echelle globale (ex: 0.72 enfant, 1.0 adulte).
-    @param mats Dictionnaire materiaux.
-    @param col Collection cible.
-    @param has_beanie Si True ajoute un bonnet a pompon, sinon cheveux sculptes.
-    @return Objet personnage fusionne ancre sur le terrain.
-    """
+    """@brief Sculpt un personnage humain realiste (anatomie 7,5 tetes, jambes fines, veste ajustee, mains et coiffure)."""
     parts = []
 
     def make_obj(bm, mat, label):
-        """@brief Convertit un BMesh en objet personnage avec materiau assigne."""
+        """@brief Convertit un BMesh en objet personnage lisse."""
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
         mesh = bpy.data.meshes.new(f"{name}_{label}_Mesh")
         bm.to_mesh(mesh)
         bm.free()
@@ -292,181 +369,139 @@ def create_character(name, location, yaw, pose, coat_mat, scarf_mat, skin_mat,
         parts.append(obj)
         return obj
 
-    # Bottes et jambes (leger ecartement naturel)
-    bm_boots = bmesh.new()
-    bm_legs = bmesh.new()
-    for side in (-1, 1):
-        hip_x = side * 0.115
-        foot_x = side * 0.135
-        foot_y = 0.04 if side > 0 else -0.02
-        _add_limb(bm_legs, Vector((foot_x, foot_y, 0.16)), Vector((hip_x, 0.0, 0.76)), 0.072, 0.095)
-        bmesh.ops.create_icosphere(
-            bm_boots, subdivisions=2, radius=1.0,
-            matrix=Matrix.Translation((foot_x, foot_y + 0.06, 0.085))
-            @ Matrix.Diagonal((0.088, 0.145, 0.085, 1.0))
-        )
+    bm_boots, bm_legs = bmesh.new(), bmesh.new()
+    _build_human_lower_body(bm_boots, bm_legs, stance_spread=0.102)
     make_obj(bm_boots, mats["boots"], "Boots")
     make_obj(bm_legs, mats["pants"], "Legs")
 
-    # Manteau d'hiver evase et sculpte (taille marquee + plis doux)
     bm_coat = bmesh.new()
-    coat_profile = [
-        (0.46, 0.34, 0.25),
-        (0.68, 0.28, 0.21),
-        (0.92, 0.21, 0.16),
-        (1.16, 0.23, 0.165),
-        (1.34, 0.245, 0.155),
-        (1.42, 0.135, 0.12),
-    ]
-    c_rings = []
-    segs = 14
-    for z, rx, ry in coat_profile:
-        ring = []
-        for k in range(segs):
-            a = (math.pi * 2.0 * k) / segs
-            pleat = 1.0 + (0.045 * math.sin(a * 5.0) if z < 0.78 else 0.0)
-            ring.append(bm_coat.verts.new((math.cos(a) * rx * pleat, math.sin(a) * ry * pleat, z)))
-        c_rings.append(ring)
-    for i in range(len(c_rings) - 1):
-        for k in range(segs):
-            kn = (k + 1) % segs
-            bm_coat.faces.new((c_rings[i][k], c_rings[i][kn], c_rings[i + 1][kn], c_rings[i + 1][k]))
-    bm_coat.faces.new(c_rings[0][::-1])
-    bm_coat.faces.new(c_rings[-1])
-
-    # Col et epaules arrondies
-    bmesh.ops.create_icosphere(
-        bm_coat, subdivisions=2, radius=1.0,
-        matrix=Matrix.Translation((0.0, 0.0, 1.32)) @ Matrix.Diagonal((0.255, 0.155, 0.115, 1.0))
-    )
-
-    # Bras selon posture expressive
+    _build_tailored_jacket(bm_coat, jacket_len=0.78 if pose in ("watch_calm", "hold_lantern") else 0.83)
     poses = {
         "cheer_both": (
-            Vector((-0.24, 0.0, 1.31)), Vector((-0.38, 0.12, 1.62)), Vector((-0.34, 0.20, 1.92)),
-            Vector((0.24, 0.0, 1.31)), Vector((0.39, 0.10, 1.64)), Vector((0.33, 0.22, 1.95)),
+            Vector((-0.205, 0.0, 1.35)), Vector((-0.31, 0.10, 1.56)), Vector((-0.27, 0.16, 1.82)),
+            Vector((0.205, 0.0, 1.35)), Vector((0.31, 0.09, 1.57)), Vector((0.26, 0.17, 1.84)),
         ),
         "point_sky": (
-            Vector((-0.24, 0.0, 1.31)), Vector((-0.28, 0.06, 1.06)), Vector((-0.18, 0.15, 0.94)),
-            Vector((0.24, 0.0, 1.31)), Vector((0.34, 0.18, 1.62)), Vector((0.26, 0.34, 1.96)),
+            Vector((-0.205, 0.0, 1.35)), Vector((-0.24, -0.01, 1.11)), Vector((-0.21, 0.05, 0.88)),
+            Vector((0.205, 0.0, 1.35)), Vector((0.28, 0.16, 1.55)), Vector((0.22, 0.30, 1.83)),
         ),
         "hold_lantern": (
-            Vector((-0.24, 0.0, 1.31)), Vector((-0.29, 0.05, 1.05)), Vector((-0.22, 0.10, 0.90)),
-            Vector((0.24, 0.0, 1.31)), Vector((0.31, 0.22, 1.18)), Vector((0.24, 0.44, 1.34)),
+            Vector((-0.205, 0.0, 1.35)), Vector((-0.24, 0.01, 1.10)), Vector((-0.20, 0.06, 0.88)),
+            Vector((0.205, 0.0, 1.35)), Vector((0.26, 0.16, 1.14)), Vector((0.20, 0.34, 1.24)),
         ),
         "wave_high": (
-            Vector((-0.24, 0.0, 1.31)), Vector((-0.33, 0.16, 1.62)), Vector((-0.44, 0.18, 1.88)),
-            Vector((0.24, 0.0, 1.31)), Vector((0.28, 0.04, 1.05)), Vector((0.22, 0.12, 0.90)),
+            Vector((-0.205, 0.0, 1.35)), Vector((-0.30, 0.12, 1.56)), Vector((-0.36, 0.15, 1.80)),
+            Vector((0.205, 0.0, 1.35)), Vector((0.24, 0.0, 1.10)), Vector((0.21, 0.05, 0.87)),
         ),
         "watch_calm": (
-            Vector((-0.24, 0.0, 1.31)), Vector((-0.29, 0.04, 1.04)), Vector((-0.20, 0.16, 0.92)),
-            Vector((0.24, 0.0, 1.31)), Vector((0.29, 0.04, 1.04)), Vector((0.20, 0.16, 0.92)),
+            Vector((-0.205, 0.0, 1.35)), Vector((-0.245, -0.01, 1.10)), Vector((-0.215, 0.04, 0.86)),
+            Vector((0.205, 0.0, 1.35)), Vector((0.245, -0.01, 1.10)), Vector((0.215, 0.04, 0.86)),
         ),
     }
     ls, le, lh, rs, re, rh = poses.get(pose, poses["watch_calm"])
-    _add_smooth_arm(bm_coat, ls, le, lh)
-    _add_smooth_arm(bm_coat, rs, re, rh)
-    bmesh.ops.recalc_face_normals(bm_coat, faces=bm_coat.faces)
+    arm_r = [(0.064, 0.060), (0.054, 0.051), (0.048, 0.046), (0.039, 0.036)]
+    _add_anatomical_tube(bm_coat, [ls, ls.lerp(le, 0.55), le, lh], arm_r, segs=12)
+    _add_anatomical_tube(bm_coat, [rs, rs.lerp(re, 0.55), re, rh], arm_r, segs=12)
     make_obj(bm_coat, coat_mat, "Coat")
 
-    # Moufles arrondies avec petit poignet revers
-    bm_mitts = bmesh.new()
-    for hand in (lh, rh):
-        bmesh.ops.create_icosphere(bm_mitts, subdivisions=2, radius=0.064, matrix=Matrix.Translation(hand))
-    make_obj(bm_mitts, scarf_mat, "Mittens")
+    bm_skin, bm_hair, bm_scarf = bmesh.new(), bmesh.new(), bmesh.new()
+    _add_sculpted_hand(bm_skin, lh, lh - le, -1.0)
+    _add_sculpted_hand(bm_skin, rh, rh - re, 1.0)
+    _build_human_head_bmesh(bm_skin, bm_hair, head_pitch=-0.18, has_beanie=has_beanie, scarf_bm=bm_scarf)
+    make_obj(bm_skin, skin_mat, "Skin")
+    if len(bm_hair.verts) > 0:
+        make_obj(bm_hair, mats["hair_dark"], "Hair")
+    else:
+        bm_hair.free()
 
-    # Cou, oreilles subtiles et tete legèrement relevee vers le ciel
-    bm_skin = bmesh.new()
-    _add_limb(bm_skin, Vector((0.0, 0.0, 1.38)), Vector((0.0, -0.01, 1.52)), 0.062, 0.058, segs=10)
-    head_pos = Vector((0.0, 0.0, 1.63))
-    bmesh.ops.create_icosphere(
-        bm_skin, subdivisions=2, radius=1.0,
-        matrix=Matrix.Translation(head_pos) @ Euler((-0.26, 0.0, 0.0)).to_matrix().to_4x4()
-        @ Matrix.Diagonal((0.124, 0.132, 0.148, 1.0))
-    )
-    for eside in (-1, 1):
-        bmesh.ops.create_icosphere(
-            bm_skin, subdivisions=1, radius=0.026,
-            matrix=Matrix.Translation((eside * 0.122, -0.01, 1.61))
-        )
-    make_obj(bm_skin, skin_mat, "Head")
-
-    # Echarpe enroulée volumineuse avec deux pans drapes
-    bm_scarf = bmesh.new()
     bmesh.ops.create_icosphere(
         bm_scarf, subdivisions=2, radius=1.0,
-        matrix=Matrix.Translation((0.0, 0.0, 1.43)) @ Matrix.Diagonal((0.185, 0.165, 0.082, 1.0))
+        matrix=Matrix.Translation((0.0, 0.0, 1.445)) @ Matrix.Diagonal((0.132, 0.118, 0.046, 1.0)),
     )
-    _add_limb(bm_scarf, Vector((0.08, 0.11, 1.41)), Vector((0.14, 0.19, 1.09)), 0.056, 0.044, segs=8)
-    _add_limb(bm_scarf, Vector((-0.07, 0.11, 1.40)), Vector((-0.12, 0.18, 1.18)), 0.050, 0.040, segs=8)
-
-    # Nuque couverte par cheveux courts ou bonnet descendant pour un rendu soigne de dos
-    if has_beanie:
-        beanie_mat = Matrix.Translation((0.0, -0.032, 1.675)) @ Euler((-0.22, 0.0, 0.0)).to_matrix().to_4x4()
-        bmesh.ops.create_icosphere(
-            bm_scarf, subdivisions=2, radius=1.0,
-            matrix=beanie_mat @ Matrix.Diagonal((0.142, 0.150, 0.138, 1.0))
-        )
-        bmesh.ops.create_icosphere(
-            bm_scarf, subdivisions=2, radius=1.0,
-            matrix=Matrix.Translation((0.0, -0.022, 1.622)) @ Euler((-0.22, 0.0, 0.0)).to_matrix().to_4x4()
-            @ Matrix.Diagonal((0.152, 0.158, 0.052, 1.0))
-        )
-        bmesh.ops.create_icosphere(
-            bm_scarf, subdivisions=2, radius=0.054,
-            matrix=Matrix.Translation((0.0, -0.088, 1.812))
-        )
-        bm_hair = bmesh.new()
-        bmesh.ops.create_icosphere(
-            bm_hair, subdivisions=2, radius=1.0,
-            matrix=Matrix.Translation((0.0, -0.052, 1.565)) @ Matrix.Diagonal((0.112, 0.105, 0.072, 1.0))
-        )
-        make_obj(bm_hair, mats["hair_dark"], "NapeHair")
-    else:
-        bm_hair = bmesh.new()
-        bmesh.ops.create_icosphere(
-            bm_hair, subdivisions=2, radius=1.0,
-            matrix=Matrix.Translation((0.0, -0.042, 1.648)) @ Euler((-0.18, 0.0, 0.0)).to_matrix().to_4x4()
-            @ Matrix.Diagonal((0.140, 0.152, 0.148, 1.0))
-        )
-        bmesh.ops.create_icosphere(
-            bm_hair, subdivisions=2, radius=1.0,
-            matrix=Matrix.Translation((0.0, -0.075, 1.545)) @ Matrix.Diagonal((0.118, 0.102, 0.085, 1.0))
-        )
-        make_obj(bm_hair, mats["hair_dark"], "Hair")
-
     make_obj(bm_scarf, scarf_mat, "ScarfHat")
 
-    # Lanterne rubis/dorée pour le personnage porteur
     if pose == "hold_lantern":
-        bm_lframe = bmesh.new()
-        bm_lglow = bmesh.new()
-        lpos = rh + Vector((0.0, 0.04, -0.15))
-        _add_limb(bm_lframe, rh, lpos + Vector((0.0, 0.0, 0.09)), 0.012, 0.012, 6)
-        bmesh.ops.create_cone(
-            bm_lframe, cap_ends=True, cap_tris=False, segments=8,
-            radius1=0.085, radius2=0.04, depth=0.06,
-            matrix=Matrix.Translation(lpos + Vector((0.0, 0.0, 0.08)))
-        )
-        bmesh.ops.create_cone(
-            bm_lframe, cap_ends=True, cap_tris=False, segments=8,
-            radius1=0.075, radius2=0.065, depth=0.04,
-            matrix=Matrix.Translation(lpos + Vector((0.0, 0.0, -0.09)))
-        )
-        bmesh.ops.create_icosphere(
-            bm_lglow, subdivisions=2, radius=0.068,
-            matrix=Matrix.Translation(lpos) @ Matrix.Diagonal((1.0, 1.0, 1.32, 1.0))
-        )
-        make_obj(bm_lframe, mats["metal_dark"], "LanternFrame")
-        make_obj(bm_lglow, mats["garland_gold"], "LanternGlow")
+        bm_lf, bm_lg = bmesh.new(), bmesh.new()
+        lpos = rh + Vector((0.0, 0.03, -0.14))
+        _add_anatomical_tube(bm_lf, [rh, lpos + Vector((0.0, 0.0, 0.08))], [(0.010, 0.010), (0.010, 0.010)], 6)
+        bmesh.ops.create_icosphere(bm_lg, subdivisions=2, radius=0.058, matrix=Matrix.Translation(lpos))
+        make_obj(bm_lf, mats["metal_dark"], "LanternFrame")
+        make_obj(bm_lg, mats["garland_gold"], "LanternGlow")
 
     char_obj = _join_objects(parts, name, col)
     tx, ty = location
     char_obj.scale = (scale_factor, scale_factor, scale_factor)
     bpy.ops.object.transform_apply(scale=True)
-    char_obj.location = (tx, ty, terrain_height(tx, ty) - 0.02)
+    char_obj.location = (tx, ty, terrain_height(tx, ty) - 0.01)
     char_obj.rotation_euler = (0.0, 0.0, yaw)
     return char_obj
+
+
+def create_human_observer_glb(mats, col, glb_filepath):
+    """@brief Sculpt et exporte l'observateur humain haute fidelite (Observer_Body + Observer_Head) pour le Pont Bifrost."""
+    obs_jacket = mats.get("obs_jacket") or mats["coat_slate"]
+    body_parts = []
+    head_parts = []
+
+    def to_part(bm, mat, pname, target_list):
+        """@brief Convertit un BMesh en sous-objet lisse Catmull-Clark pour l'observateur."""
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        m = bpy.data.meshes.new(f"{pname}_Mesh")
+        bm.to_mesh(m)
+        bm.free()
+        o = bpy.data.objects.new(pname, m)
+        o.data.materials.append(mat)
+        _link_clean(o, col)
+        sub = o.modifiers.new(name="Subsurf", type="SUBSURF")
+        sub.levels = 1
+        sub.render_levels = 1
+        bpy.ops.object.select_all(action="DESELECT")
+        o.select_set(True)
+        bpy.context.view_layer.objects.active = o
+        bpy.ops.object.modifier_apply(modifier=sub.name)
+        target_list.append(o)
+
+    bm_b, bm_l, bm_c, bm_hands = bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new()
+    _build_human_lower_body(bm_b, bm_l, stance_spread=0.108)
+    _build_tailored_jacket(bm_c, jacket_len=0.85)
+    ls, le, lh = Vector((-0.208, 0.0, 1.355)), Vector((-0.252, -0.012, 1.11)), Vector((-0.238, 0.024, 0.865))
+    rs, re, rh = Vector((0.208, 0.0, 1.355)), Vector((0.252, -0.012, 1.11)), Vector((0.238, 0.024, 0.865))
+    arm_r = [(0.062, 0.058), (0.052, 0.049), (0.045, 0.043), (0.036, 0.033)]
+    _add_anatomical_tube(bm_c, [ls, ls.lerp(le, 0.52), le, lh], arm_r, segs=14)
+    _add_anatomical_tube(bm_c, [rs, rs.lerp(re, 0.52), re, rh], arm_r, segs=14)
+    _add_sculpted_hand(bm_hands, lh, lh - le, -1.0, scale=0.95)
+    _add_sculpted_hand(bm_hands, rh, rh - re, 1.0, scale=0.95)
+
+    to_part(bm_b, mats["boots"], "Obs_Boots", body_parts)
+    to_part(bm_l, mats["pants"], "Obs_Legs", body_parts)
+    to_part(bm_c, obs_jacket, "Obs_Jacket", body_parts)
+    to_part(bm_hands, mats["skin_light"], "Obs_Hands", body_parts)
+    body_obj = _join_objects(body_parts, "Observer_Body", col)
+
+    bm_sk, bm_hr = bmesh.new(), bmesh.new()
+    _build_human_head_bmesh(bm_sk, bm_hr, head_pitch=-0.04, has_beanie=False)
+    to_part(bm_sk, mats["skin_light"], "Obs_HeadSkin", head_parts)
+    to_part(bm_hr, mats["hair_dark"], "Obs_Hair", head_parts)
+    head_obj = _join_objects(head_parts, "Observer_Head", col)
+
+    for v in head_obj.data.vertices:
+        v.co.z -= 1.46
+    head_obj.location = (0.0, 0.0, 1.46)
+    head_obj.parent = body_obj
+
+    bpy.ops.object.select_all(action="DESELECT")
+    body_obj.select_set(True)
+    head_obj.select_set(True)
+    bpy.ops.export_scene.gltf(
+        filepath=glb_filepath,
+        export_format="GLB",
+        use_selection=True,
+        export_yup=True,
+        export_apply=True,
+        export_normals=True,
+        export_materials="EXPORT",
+    )
+    return body_obj, head_obj
 
 
 def create_gift_boxes(mats, col, center=(0.0, 4.8)):

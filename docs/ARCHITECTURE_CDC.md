@@ -10,7 +10,9 @@
 - **Artefacts 3D 1:1 (`public/assets/`)** :
   - `stormbreaker.glb` (`1,75 Mo`) : tranchant Uru poli, runes Bifröst cyan/violet émissives, manche organique en bois de Groot sans trou de silhouette.
   - `infinity-gauntlet.glb` (`3,14 Mo`) : armure bronze/or ciselée lissée sans pli horizontal, paume gravée et 6 Pierres d'Infini rehaussées en Three.js par **6 cabochons `OctahedronGeometry` `MeshPhysicalMaterial` (`clearcoat: 1.0`)** positionnés aux coordonnées locales glTF exactes.
-  - `scene-nouvel-an.glb` (`3,04 Mo`) : clairière enneigée, pavillon illuminé, 12 sapins et personnages hivernaux.
+  - `scene-nouvel-an.glb` (`4,04 Mo`) : clairière enneigée au clair de lune, pavillon illuminé, 12 sapins et **11 personnages humains 3D anatomiques MakeHuman (MPFB2, licence CC0-1.0)** habillés d'hiver et posés sur squelette.
+  - `human-observer.glb` (`244 Ko`) : observateur humain 3D anatomique MakeHuman vu de dos sur le Pont Arc-en-Ciel.
+  - `bifrost-seal.webp` (`304 Ko`, `1024x1024`) : décalque orthographique 1:1 du Sceau d'atterrissage Asgardien (entrelacs nordiques et runes Elder Futhark or fondu / cyan électrique) projeté sur la fonction mathématique exacte du relief enneigé Blender.
 - **Esthétique du Bifröst (`public/js/bifrost-shaders.js`)** :
   - Fidèle à *Thor: Ragnarok* et au concept art validé : **lignes de lumière parallèles ultra-rapides** (vert émeraude `#2BFF98`, cyan `#26E6FF`, blanc chaud `#FFF8EA`, or `#FFB340`, magenta `#FF4FA3` sur vide spatial étoilé), **Pont Arc-en-Ciel cristallin** horizontal, silhouette mate de l'observateur central et **cylindre panoramique 360°** de 8 ouvertures incurvées.
 

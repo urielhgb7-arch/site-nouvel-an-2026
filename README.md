@@ -5,7 +5,8 @@ Site compagnon de **Minuit à l'Abri** (`https://minuit-a-labri.vercel.app/`), c
 ## Parcours Interactif en 4 Actes (Blender 5.3 + Three.js 0.174 HDR)
 
 1. **Acte 1 · L'Appel de Stormbreaker (`CHALET_AXE` -> `SUMMON_WALK`)** :
-   - Clairière enneigée, pavillon illuminé, 12 sapins et personnages rassemblés (`public/assets/scene-nouvel-an.glb`).
+   - **Clairière, 11 proches humains 3D anatomiques (MakeHuman / MPFB2 CC0) & observateur humain 3D** (`public/assets/scene-nouvel-an.glb` et `public/assets/human-observer.glb`, générés par `blender/human_mpfb.py`).
+   - **Sceau d'atterrissage Asgardien 1:1** (`public/assets/bifrost-seal.webp`, `1024x1024` entrelacs nordiques et runes Elder Futhark épousant la courbure 3D exacte de la neige avec gravure radiale incandescente, arcs électriques cyan et braises montantes).
    - **Stormbreaker 2K HDR** (`public/assets/stormbreaker.glb`, reconstruit 1:1 en 3D volumétrique sous Blender 5.3 avec métal Uru, runes Bifröst émissives et manche Groot) est planté dans la neige.
    - Cliquer sur Stormbreaker déclenche l'approche caméra, l'élévation de la hache et la chute verticale du faisceau prismatique du Bifröst.
 2. **Acte 2 · Pont Arc-en-Ciel & Galerie Cylindrique 360° de 2026 (`BIFROST_GALLERY` / `PORTAL_DIVE`)** :
