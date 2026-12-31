@@ -7,174 +7,53 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
-  <style>
-    :root {
-      --bg: #040814;
-      --gold: #ffd47a;
-      --blue: #58b8ff;
-      --ink: #f4f7ff;
-      --muted: rgba(214, 226, 246, 0.72);
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      min-height: 100vh;
-      background: radial-gradient(circle at 50% 0%, #0d1c3d, var(--bg) 65%);
-      color: var(--ink);
-      font-family: 'DM Sans', system-ui, sans-serif;
-      padding: 36px 20px 60px;
-    }
-    .wrap { max-width: 1040px; margin: 0 auto; }
-    h1 {
-      font-family: 'Cormorant Garamond', Georgia, serif;
-      font-size: clamp(2rem, 5vw, 3.2rem);
-      font-weight: 500;
-      margin: 0 0 8px;
-    }
-    .lead { color: var(--muted); margin: 0 0 32px; max-width: 60ch; line-height: 1.6; }
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
-      gap: 20px;
-    }
-    .sample {
-      border: 1px solid rgba(255, 212, 122, 0.2);
-      background: rgba(8, 15, 32, 0.78);
-      padding: 28px 24px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      gap: 28px;
-      min-height: 310px;
-    }
-    .tag {
-      font-size: 0.7rem;
-      letter-spacing: 0.22em;
-      text-transform: uppercase;
-      color: var(--gold);
-    }
-    .title {
-      font-family: 'Cormorant Garamond', Georgia, serif;
-      font-size: 2.1rem;
-      font-weight: 500;
-      line-height: 1.05;
-      margin: 8px 0 10px;
-    }
-    .title em { color: var(--gold); font-style: italic; }
-    .desc { font-size: 0.88rem; color: var(--muted); line-height: 1.55; margin: 0; }
-
-    /* Style A : Horlogerie Or & Reperes d'angle (actuel) */
-    .btn-a {
-      position: relative;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      min-height: 46px;
-      padding: 0 30px;
-      background: rgba(6, 12, 26, 0.55);
-      border: 1px solid rgba(255, 212, 122, 0.42);
-      color: #fff3d4;
-      font-size: 0.74rem;
-      letter-spacing: 0.2em;
-      text-transform: uppercase;
-      cursor: pointer;
-    }
-    .btn-a::before, .btn-a::after {
-      content: '';
-      position: absolute;
-      width: 7px;
-      height: 7px;
-      border-color: var(--gold);
-      border-style: solid;
-    }
-    .btn-a::before { top: -1px; left: -1px; border-width: 1px 0 0 1px; }
-    .btn-a::after { bottom: -1px; right: -1px; border-width: 0 1px 1px 0; }
-    .btn-a:hover { background: rgba(255, 212, 122, 0.14); border-color: var(--gold); }
-
-    /* Style B : Flux Astral (bleu celeste + halo doré subtil) */
-    .btn-b {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 10px;
-      min-height: 48px;
-      padding: 0 28px;
-      border-radius: 6px;
-      border: 1px solid rgba(88, 184, 255, 0.55);
-      background: linear-gradient(135deg, rgba(16, 42, 86, 0.78), rgba(8, 18, 42, 0.85));
-      color: #e9f6ff;
-      font-size: 0.8rem;
-      font-weight: 500;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-      box-shadow: 0 0 24px rgba(88, 184, 255, 0.22), inset 0 1px 0 rgba(255, 212, 122, 0.35);
-      cursor: pointer;
-    }
-    .btn-b::before {
-      content: '◆';
-      color: var(--gold);
-      font-size: 0.7rem;
-    }
-    .btn-b:hover { box-shadow: 0 0 32px rgba(255, 212, 122, 0.32), inset 0 1px 0 var(--gold); }
-
-    /* Style C : Lien Calligraphique & Ligne d'or (ultra-epure) */
-    .btn-c {
-      display: inline-flex;
-      align-items: center;
-      gap: 14px;
-      padding: 10px 4px;
-      background: none;
-      border: 0;
-      border-bottom: 1px solid rgba(255, 212, 122, 0.65);
-      color: #fff6e0;
-      font-family: 'Cormorant Garamond', Georgia, serif;
-      font-size: 1.35rem;
-      font-style: italic;
-      letter-spacing: 0.04em;
-      cursor: pointer;
-    }
-    .btn-c span { font-family: 'DM Sans', sans-serif; font-style: normal; font-size: 0.9rem; color: var(--gold); }
-    .btn-c:hover { border-bottom-color: #fff6e0; gap: 20px; }
-
-    .back { display: inline-block; margin-top: 28px; color: var(--gold); text-decoration: none; font-size: 0.82rem; letter-spacing: 0.14em; text-transform: uppercase; }
-  </style>
+  <link rel="stylesheet" href="./css/preview-boutons.css" />
 </head>
 <body>
   <div class="wrap">
     <p class="tag">DIRECTION ARTISTIQUE · CHOIX RAPIDE</p>
     <h1>3 formats d'arrivée &amp; de boutons</h1>
-    <p class="lead">Clique sur chaque bouton pour sentir le style. Dis-moi juste <strong>A</strong>, <strong>B</strong> ou <strong>C</strong> et je l'applique instantanément sur tout le site 3D.</p>
+    <p class="lead">Clique sur un bouton pour tester le ressenti. Dis-moi juste <strong>A</strong>, <strong>B</strong> ou <strong>C</strong> et je l'applique tout de suite sur le site 3D.</p>
 
     <div class="grid">
       <section class="sample">
         <div>
           <p class="tag">Style A · Horlogerie Or</p>
           <h2 class="title">La nuit s'ouvre sur <em>2027</em></h2>
-          <p class="desc">Cadre rectangulaire fin, filets d'or et repères d'angle. Très sobre, chic, intemporel.</p>
+          <p class="desc">Cadre rectangulaire fin, filets d'or et repères d'angle. Sobre, chic et intemporel.</p>
         </div>
-        <div><button class="btn-a" type="button">Entrer dans la nuit</button></div>
+        <div><button class="btn-a" type="button" data-choice="A">Entrer dans la nuit</button></div>
       </section>
 
       <section class="sample">
         <div>
           <p class="tag">Style B · Flux Astral</p>
           <h2 class="title">Les Pierres du <em>Sanctuaire</em></h2>
-          <p class="desc">Inspiré du flux bleu et or de l'Ancien : lueur bleue céleste et losange doré.</p>
+          <p class="desc">Inspiré du flux bleu et or : lueur bleue céleste et losange doré discret.</p>
         </div>
-        <div><button class="btn-b" type="button">Révéler le sanctuaire</button></div>
+        <div><button class="btn-b" type="button" data-choice="B">Révéler le sanctuaire</button></div>
       </section>
 
       <section class="sample">
         <div>
           <p class="tag">Style C · Signature Épurée</p>
           <h2 class="title">Minuit <em>ensemble</em></h2>
-          <p class="desc">Aucun rectangle lourd : une ligne d'or fine sous une invitation calligraphique. Le ciel respire à 100 %.</p>
+          <p class="desc">Aucun rectangle lourd : une ligne d'or fine sous une invitation calligraphique.</p>
         </div>
-        <div><button class="btn-c" type="button">Entrer dans la nuit <span>→</span></button></div>
+        <div><button class="btn-c" type="button" data-choice="C">Entrer dans la nuit <span>→</span></button></div>
       </section>
     </div>
 
+    <p id="choice-status" class="status" aria-live="polite"></p>
     <a class="back" href="./index.html">← Retour au site 3D</a>
   </div>
+  <script type="module">
+    const status = document.getElementById('choice-status');
+    for (const btn of document.querySelectorAll('[data-choice]')) {
+      btn.addEventListener('click', () => {
+        status.textContent = `Style ${btn.dataset.choice} sélectionné — dis-moi "${btn.dataset.choice}" dans le chat pour l'appliquer.`;
+      });
+    }
+  </script>
 </body>
 </html>

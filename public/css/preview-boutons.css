@@ -1,0 +1,207 @@
+/**
+ * @file preview-boutons.css
+ * @brief Feuille de style dediee pour la planche de comparaison des boutons & arrivees (A / B / C).
+ */
+
+:root {
+  --bg: #040814;
+  --gold: #ffd47a;
+  --blue: #58b8ff;
+  --ink: #f4f7ff;
+  --muted: rgba(214, 226, 246, 0.78);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: radial-gradient(circle at 50% 0%, #0d1c3d, var(--bg) 68%);
+  color: var(--ink);
+  font-family: 'DM Sans', system-ui, -apple-system, sans-serif;
+  padding: 40px 20px 64px;
+}
+
+.wrap {
+  max-width: 1040px;
+  margin: 0 auto;
+}
+
+h1 {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: clamp(2rem, 5vw, 3.2rem);
+  font-weight: 500;
+  margin: 0 0 10px;
+}
+
+.lead {
+  color: var(--muted);
+  margin: 0 0 32px;
+  max-width: 60ch;
+  line-height: 1.6;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 20px;
+}
+
+.sample {
+  border: 1px solid rgba(255, 212, 122, 0.24);
+  background: rgba(8, 15, 32, 0.84);
+  padding: 28px 24px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 26px;
+  min-height: 300px;
+}
+
+.tag {
+  margin: 0;
+  font-size: 0.7rem;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--gold);
+  font-weight: 600;
+}
+
+.title {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: 2.1rem;
+  font-weight: 500;
+  line-height: 1.06;
+  margin: 10px 0;
+}
+
+.title em {
+  color: var(--gold);
+  font-style: italic;
+}
+
+.desc {
+  font-size: 0.9rem;
+  color: var(--muted);
+  line-height: 1.55;
+  margin: 0;
+}
+
+/* Style A : Horlogerie Or */
+.btn-a {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0 30px;
+  background: rgba(6, 12, 26, 0.65);
+  border: 1px solid rgba(255, 212, 122, 0.48);
+  color: #fff3d4;
+  font-size: 0.74rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.btn-a::before,
+.btn-a::after {
+  content: '';
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border-color: var(--gold);
+  border-style: solid;
+}
+
+.btn-a::before {
+  top: -1px;
+  left: -1px;
+  border-width: 1px 0 0 1px;
+}
+
+.btn-a::after {
+  bottom: -1px;
+  right: -1px;
+  border-width: 0 1px 1px 0;
+}
+
+.btn-a:hover {
+  background: rgba(255, 212, 122, 0.16);
+  border-color: var(--gold);
+}
+
+/* Style B : Flux Astral */
+.btn-b {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 28px;
+  border-radius: 6px;
+  border: 1px solid rgba(88, 184, 255, 0.62);
+  background: linear-gradient(135deg, rgba(16, 42, 86, 0.85), rgba(8, 18, 42, 0.92));
+  color: #e9f6ff;
+  font-size: 0.78rem;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  box-shadow: 0 0 24px rgba(88, 184, 255, 0.24), inset 0 1px 0 rgba(255, 212, 122, 0.35);
+  cursor: pointer;
+}
+
+.btn-b::before {
+  content: '◆';
+  color: var(--gold);
+  font-size: 0.72rem;
+}
+
+.btn-b:hover {
+  box-shadow: 0 0 32px rgba(255, 212, 122, 0.34), inset 0 1px 0 var(--gold);
+}
+
+/* Style C : Signature Epuree */
+.btn-c {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 4px;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid rgba(255, 212, 122, 0.72);
+  color: #fff6e0;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: 1.4rem;
+  font-style: italic;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+
+.btn-c span {
+  font-family: 'DM Sans', sans-serif;
+  font-style: normal;
+  font-size: 0.92rem;
+  color: var(--gold);
+}
+
+.status {
+  margin-top: 24px;
+  min-height: 24px;
+  color: var(--gold);
+  font-size: 0.9rem;
+}
+
+.back {
+  display: inline-block;
+  margin-top: 18px;
+  color: var(--blue);
+  text-decoration: none;
+  font-size: 0.82rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}

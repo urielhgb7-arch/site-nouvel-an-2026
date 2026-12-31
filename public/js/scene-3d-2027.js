@@ -184,29 +184,106 @@ export function createScene3D2027(canvas, options = {}) {
   const isMobileInit = window.innerWidth < 640;
 
   // Lanternes realistes suspendues sous la charpente du hangar
-  // Lanternes celestes flottantes INTERACTIVES (cliquer dessus declenche un feu d'artifice dore + voeu !)
+  // --- LAC NOCTURNE REFLECHISSANT + MONTAGNES AU LOIN (de l'autre cote du lac) ---
+  const lakeUni = {
+    uTime: { value: 0 },
+    uGlowColor: { value: new THREE.Color('#FFD06A') },
+    uGlowPower: { value: 0 },
+  };
+  const lakeMat = new THREE.ShaderMaterial({
+    uniforms: lakeUni,
+    transparent: true,
+    vertexShader: `
+      varying vec2 vUv;
+      varying vec3 vWorld;
+      void main() {
+        vUv = uv;
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorld = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: `
+      uniform float uTime;
+      uniform vec3 uGlowColor;
+      uniform float uGlowPower;
+      varying vec2 vUv;
+      varying vec3 vWorld;
+      void main() {
+        float w1 = sin(vWorld.x * 1.15 + uTime * 1.35) * cos(vWorld.z * 0.85 - uTime * 0.9);
+        float w2 = sin(vWorld.x * 2.4 - vWorld.z * 1.6 + uTime * 1.9);
+        float ripple = 0.5 + 0.5 * (w1 * 0.65 + w2 * 0.35);
+        vec3 deepWater = vec3(0.015, 0.038, 0.088);
+        vec3 moonSheen = vec3(0.24, 0.42, 0.68) * pow(ripple, 3.0) * 0.42;
+        vec3 fireRef = uGlowColor * pow(ripple, 2.2) * uGlowPower * 0.38;
+        float warmLane = exp(-pow(vWorld.x * 0.14, 2.0)) * (0.28 + 0.18 * ripple);
+        vec3 lanternGlow = vec3(1.0, 0.72, 0.32) * warmLane * 0.32;
+        float edge = smoothstep(0.0, 0.12, vUv.y) * smoothstep(1.0, 0.86, vUv.y);
+        gl_FragColor = vec4(deepWater + moonSheen + fireRef + lanternGlow, 0.92 * edge);
+      }
+    `,
+  });
+  const lakeMesh = new THREE.Mesh(new THREE.PlaneGeometry(110, 56, 32, 32), lakeMat);
+  lakeMesh.rotation.x = -Math.PI * 0.5;
+  lakeMesh.position.set(0, -0.04, -38);
+  scene.add(lakeMesh);
+
+  // Chaine de montagnes lointaines de l'autre cote du lac
+  const mtnGroup = new THREE.Group();
+  const mtnMat = new THREE.MeshStandardMaterial({ color: '#0B162C', roughness: 0.95, metalness: 0.05 });
+  const peaks = [
+    [-36, 0, -64, 18, 19],
+    [-20, 0, -68, 22, 26],
+    [-2, 0, -70, 20, 22],
+    [16, 0, -66, 24, 28],
+    [36, 0, -62, 19, 18],
+  ];
+  for (const [mx, my, mz, mr, mh] of peaks) {
+    const peak = new THREE.Mesh(new THREE.ConeGeometry(mr, mh, 6), mtnMat);
+    peak.position.set(mx, my + mh * 0.45, mz);
+    peak.rotation.y = mx * 0.1;
+    mtnGroup.add(peak);
+  }
+  scene.add(mtnGroup);
+
+  // Lanternes celestes flottantes INTERACTIVES (se posent / descendent au-dessus du lac avec reflet dore !)
   const skyLanternGroup = new THREE.Group();
   const skyLanterns = [];
-  const skyLanternCount = isMobileInit ? 8 : 14;
+  const skyLanternCount = isMobileInit ? 9 : 16;
   const slGeo = new THREE.CylinderGeometry(0.16, 0.13, 0.28, 8);
   for (let i = 0; i < skyLanternCount; i += 1) {
-    const slMat = new THREE.MeshBasicMaterial({ color: '#FFCF70', transparent: true, opacity: 0.88 });
+    const slMat = new THREE.MeshBasicMaterial({ color: '#FFCF70', transparent: true, opacity: 0.90 });
     const mesh = new THREE.Mesh(slGeo, slMat);
-    mesh.position.set((Math.random() - 0.5) * 18, 2.2 + Math.random() * 8.5, -4 - Math.random() * 14);
+    const lx = (Math.random() - 0.5) * 26;
+    const lz = -16 - Math.random() * 28;
+    const ly = 0.45 + Math.random() * 7.2;
+    mesh.position.set(lx, ly, lz);
     mesh.userData = { skyLanternIndex: i };
     const halo = new THREE.Sprite(new THREE.SpriteMaterial({
       map: lanternTex,
       color: '#FFB44C',
       transparent: true,
-      opacity: 0.56,
+      opacity: 0.62,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     }));
-    halo.scale.set(1.25, 1.25, 1);
+    halo.scale.set(1.35, 1.35, 1);
     halo.userData = { skyLanternIndex: i };
     mesh.add(halo);
+    // Reflet dore projete sur la surface du lac directement sous chaque lanterne
+    const refl = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: lanternTex,
+      color: '#FFAE42',
+      transparent: true,
+      opacity: 0.34,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    }));
+    refl.position.set(lx, 0.08, lz);
+    refl.scale.set(1.1, 2.2, 1);
+    scene.add(refl);
     skyLanternGroup.add(mesh);
-    skyLanterns.push({ mesh, vy: 0.26 + Math.random() * 0.34, phase: Math.random() * Math.PI * 2 });
+    skyLanterns.push({ mesh, refl, vy: -(0.16 + Math.random() * 0.22), phase: Math.random() * Math.PI * 2 });
   }
   scene.add(skyLanternGroup);
 
@@ -777,13 +854,23 @@ export function createScene3D2027(canvas, options = {}) {
     }
     for (const sl of skyLanterns) {
       sl.mesh.position.y += sl.vy * dt;
-      sl.mesh.position.x += Math.sin(elapsed * 0.7 + sl.phase) * 0.16 * dt;
+      sl.mesh.position.x += Math.sin(elapsed * 0.65 + sl.phase) * 0.18 * dt;
       sl.mesh.visible = !isDarkVoid;
-      if (sl.mesh.position.y > 14.5) {
-        sl.mesh.position.y = 1.6;
-        sl.mesh.position.x = (Math.random() - 0.5) * 18;
+      // Quand la lanterne descend sur le lac, elle flotte juste au-dessus de l'eau avec son reflet lumineux !
+      if (sl.mesh.position.y < 0.28) {
+        sl.mesh.position.y = 0.28;
+        sl.vy = Math.abs(sl.vy) * 0.35;
+      } else if (sl.mesh.position.y > 9.5) {
+        sl.vy = -Math.abs(sl.vy);
       }
+      sl.refl.position.set(sl.mesh.position.x, 0.08, sl.mesh.position.z);
+      const heightFade = Math.max(0.06, 1.0 - sl.mesh.position.y / 8.0);
+      sl.refl.material.opacity = isDarkVoid ? 0.0 : 0.42 * heightFade;
+      sl.refl.scale.set(0.95 + heightFade * 0.55, 1.6 + heightFade * 1.4, 1);
     }
+    lakeUni.uTime.value = elapsed;
+    lakeUni.uGlowColor.value.copy(burstColor);
+    lakeUni.uGlowPower.value = isDarkVoid ? 0.0 : burstPower;
 
     // Camera fluide + mode exploration libre
     const goalZ = act === 'EXPLORE' ? exploreZoomZ : (act === 'SANCTUARY' ? -0.35 : (act === 'CELEBRATION' ? 5.2 : 8.2));
