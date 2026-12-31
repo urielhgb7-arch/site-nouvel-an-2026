@@ -1,220 +1,417 @@
+/**
+ * @file preview-boutons.css
+ * @brief Laboratoire interactif de boutons magnetiques diegetiques & simulations des 3 dernieres secondes.
+ */
+
 :root {
-  --bg: #040814;
+  --bg: #030712;
   --gold: #ffd47a;
-  --amber: #ff9436;
-  --blue: #58b8ff;
-  --ink: #f4f7ff;
-  --muted: rgba(214, 226, 246, 0.74);
+  --amber: #ff8e2b;
+  --cyan: #66c2ff;
+  --ink: #f5f8ff;
+  --muted: rgba(206, 220, 245, 0.72);
+  --font-display: 'Cormorant Garamond', Georgia, serif;
+  --font-sans: 'DM Sans', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
 }
 
-* {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
 }
 
 body {
   margin: 0;
-  min-height: 100vh;
-  background: radial-gradient(circle at 50% 0%, #0d1c3d, var(--bg) 68%);
+  min-height: 100dvh;
+  background: var(--bg);
   color: var(--ink);
-  font-family: 'DM Sans', system-ui, -apple-system, sans-serif;
-  padding: 40px 20px 64px;
+  font-family: var(--font-sans);
+  overflow-x: hidden;
 }
 
-.wrap {
-  max-width: 1060px;
-  margin: 0 auto;
+.lab-sky {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
 }
 
-h1 {
-  font-family: 'Cormorant Garamond', Georgia, serif;
-  font-size: clamp(2.1rem, 5vw, 3.3rem);
-  font-weight: 500;
-  margin: 0 0 10px;
-}
-
-.lead {
-  color: var(--muted);
-  margin: 0 0 24px;
-  max-width: 62ch;
-  line-height: 1.6;
-}
-
-.picked-banner {
-  min-height: 40px;
-  margin-bottom: 24px;
-  padding: 10px 16px;
-  border-left: 2px solid var(--gold);
-  background: rgba(255, 212, 122, 0.08);
-  color: #fff3d4;
-  font-size: 0.9rem;
-}
-
-.grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
-  gap: 20px;
-}
-
-.sample {
-  border: 1px solid rgba(255, 212, 122, 0.22);
-  background: rgba(8, 15, 32, 0.82);
-  padding: 28px 24px;
+.lab-header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
   display: flex;
-  flex-direction: column;
+  align-items: center;
   justify-content: space-between;
-  gap: 28px;
-  min-height: 320px;
-  transition: border-color 0.25s ease, transform 0.25s ease;
+  padding: 16px 28px;
+  background: rgba(3, 7, 18, 0.78);
+  border-bottom: 1px solid rgba(255, 212, 122, 0.16);
+  backdrop-filter: blur(14px);
 }
 
-.sample.is-selected {
-  border-color: var(--gold);
-  box-shadow: 0 16px 44px rgba(255, 174, 72, 0.16);
-}
-
-.tag {
-  font-size: 0.7rem;
-  letter-spacing: 0.22em;
+.lab-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.78rem;
+  letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: var(--gold);
-  margin: 0;
 }
 
-.title {
-  font-family: 'Cormorant Garamond', Georgia, serif;
-  font-size: 2.15rem;
+.lab-diamond {
+  color: var(--gold);
+}
+
+.lab-return {
+  color: var(--gold);
+  text-decoration: none;
+  font-size: 0.76rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  padding: 10px 16px;
+  border: 1px solid rgba(255, 212, 122, 0.28);
+  border-radius: 999px;
+}
+
+.lab-main {
+  position: relative;
+  z-index: 2;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 40px 22px 80px;
+}
+
+.lab-section {
+  margin-bottom: 64px;
+}
+
+.lab-eyebrow {
+  margin: 0 0 10px;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.2em;
+  color: var(--gold);
+}
+
+.lab-h1 {
+  margin: 0 0 12px;
+  font-family: var(--font-display);
+  font-size: clamp(2.3rem, 5vw, 3.6rem);
   font-weight: 500;
   line-height: 1.05;
-  margin: 10px 0 12px;
 }
 
-.title em {
+.lab-h1 em {
   color: var(--gold);
   font-style: italic;
 }
 
-.desc {
-  font-size: 0.9rem;
+.lab-lead {
+  margin: 0 0 32px;
+  max-width: 66ch;
   color: var(--muted);
-  line-height: 1.58;
-  margin: 0;
+  line-height: 1.65;
 }
 
-/* Style A : Horlogerie Or & Reperes d'angle */
-.btn-a {
+.spells-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(275px, 1fr));
+  gap: 22px;
+}
+
+.spell-stage,
+.finale-card {
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 20px;
+  background: linear-gradient(180deg, rgba(10, 18, 38, 0.78), rgba(5, 10, 22, 0.88));
+  backdrop-filter: blur(12px);
+  padding: 26px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 22px;
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.spell-stage:hover,
+.finale-card:hover {
+  border-color: rgba(255, 212, 122, 0.36);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+}
+
+.spell-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.spell-num {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.16em;
+  color: var(--gold);
+}
+
+.spell-name {
+  font-weight: 600;
+  font-size: 0.96rem;
+}
+
+.spell-copy {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+.spell-demo {
+  min-height: 84px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Base commune des boutons magnetiques */
+.btn-spell {
+  --tx: 0px;
+  --ty: 0px;
+  --mx: 50%;
+  --my: 50%;
   position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 46px;
+  gap: 12px;
+  min-height: 54px;
   padding: 0 30px;
-  background: rgba(6, 12, 26, 0.6);
-  border: 1px solid rgba(255, 212, 122, 0.45);
-  color: #fff3d4;
-  font-family: inherit;
-  font-size: 0.74rem;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  cursor: pointer;
-  transition: background 0.2s ease, border-color 0.2s ease;
-}
-
-.btn-a::before,
-.btn-a::after {
-  content: '';
-  position: absolute;
-  width: 7px;
-  height: 7px;
-  border-color: var(--gold);
-  border-style: solid;
-}
-
-.btn-a::before {
-  top: -1px;
-  left: -1px;
-  border-width: 1px 0 0 1px;
-}
-
-.btn-a::after {
-  bottom: -1px;
-  right: -1px;
-  border-width: 0 1px 1px 0;
-}
-
-.btn-a:hover {
-  background: rgba(255, 212, 122, 0.16);
-  border-color: var(--gold);
-}
-
-/* Style B : Flux Temporel Ambre & Mandala */
-.btn-b {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  min-height: 48px;
-  padding: 0 28px;
-  border-radius: 6px;
-  border: 1px solid rgba(255, 166, 72, 0.62);
-  background: linear-gradient(135deg, rgba(52, 24, 10, 0.82), rgba(16, 12, 28, 0.88));
-  color: #fff2dc;
-  font-family: inherit;
-  font-size: 0.78rem;
+  font-family: var(--font-sans);
+  font-size: 0.82rem;
   font-weight: 500;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  box-shadow: 0 0 26px rgba(255, 148, 54, 0.24), inset 0 1px 0 rgba(255, 224, 156, 0.38);
-  cursor: pointer;
-  transition: box-shadow 0.2s ease, transform 0.2s ease;
-}
-
-.btn-b::before {
-  content: '✦';
-  color: var(--gold);
-  font-size: 0.85rem;
-}
-
-.btn-b:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 0 34px rgba(255, 166, 72, 0.4), inset 0 1px 0 var(--gold);
-}
-
-/* Style C : Signature Calligraphique & Filet d'Or */
-.btn-c {
-  display: inline-flex;
-  align-items: center;
-  gap: 14px;
-  padding: 10px 4px;
-  background: none;
-  border: 0;
-  border-bottom: 1px solid rgba(255, 212, 122, 0.68);
-  color: #fff6e0;
-  font-family: 'Cormorant Garamond', Georgia, serif;
-  font-size: 1.42rem;
-  font-style: italic;
-  letter-spacing: 0.04em;
-  cursor: pointer;
-  transition: gap 0.2s ease, border-color 0.2s ease;
-}
-
-.btn-c span {
-  font-family: 'DM Sans', sans-serif;
-  font-style: normal;
-  font-size: 0.92rem;
-  color: var(--gold);
-}
-
-.btn-c:hover {
-  border-bottom-color: #fff6e0;
-  gap: 20px;
-}
-
-.back {
-  display: inline-block;
-  margin-top: 32px;
-  color: var(--gold);
-  text-decoration: none;
-  font-size: 0.8rem;
   letter-spacing: 0.16em;
   text-transform: uppercase;
+  color: var(--ink);
+  cursor: pointer;
+  transform: translate3d(var(--tx), var(--ty), 0);
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.3s ease;
+}
+
+.btn-label {
+  position: relative;
+  z-index: 2;
+}
+
+/* 01 : Onde du Lac */
+.btn-lake-ripple {
+  border-radius: 999px;
+  border: 1px solid rgba(255, 212, 122, 0.32);
+  background: rgba(7, 16, 34, 0.85);
+  overflow: hidden;
+  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.ripple-spot {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(110px circle at var(--mx) var(--my), rgba(255, 200, 102, 0.34), transparent 70%);
+  pointer-events: none;
+}
+
+.ripple-wave {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  left: var(--mx);
+  top: var(--my);
+  border-radius: 50%;
+  border: 1.5px solid var(--gold);
+  transform: translate(-50%, -50%) scale(0);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.btn-lake-ripple.is-rippling .ripple-wave {
+  animation: lakeRippleOut 0.75s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes lakeRippleOut {
+  0% { transform: translate(-50%, -50%) scale(0.4); opacity: 0.95; }
+  100% { transform: translate(-50%, -50%) scale(14); opacity: 0; }
+}
+
+.btn-glyph {
+  position: relative;
+  z-index: 2;
+  color: var(--gold);
+  font-size: 1rem;
+}
+
+/* 02 : Astrolabe & Comete Orbitale */
+.btn-comet-orbit {
+  border-radius: 999px;
+  border: 0;
+  background: rgba(8, 15, 32, 0.72);
+  padding: 0 34px;
+}
+
+.orbit-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.orbit-track {
+  fill: none;
+  stroke: rgba(255, 212, 122, 0.18);
+  stroke-width: 1.2;
+}
+
+.orbit-comet {
+  fill: none;
+  stroke: var(--gold);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-dasharray: 85 460;
+  animation: cometLoop 3.6s linear infinite;
+  filter: drop-shadow(0 0 6px rgba(255, 212, 122, 0.8));
+}
+
+.btn-comet-orbit:hover .orbit-comet {
+  animation-duration: 1.4s;
+  stroke: #fff3d1;
+}
+
+@keyframes cometLoop {
+  to { stroke-dashoffset: -545; }
+}
+
+/* 03 : Coeur de Lanterne Flottante */
+.btn-lantern-flame {
+  border-radius: 14px;
+  border: 1px solid rgba(255, 166, 72, 0.48);
+  background: linear-gradient(180deg, rgba(46, 22, 8, 0.88), rgba(20, 10, 6, 0.94));
+  overflow: hidden;
+  box-shadow: 0 12px 34px rgba(255, 132, 36, 0.18);
+}
+
+.flame-core {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(95px circle at var(--mx) 100%, rgba(255, 174, 66, 0.52), transparent 72%);
+  animation: lanternBreathe 2.8s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.flame-dot {
+  position: relative;
+  z-index: 2;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ffe7a8;
+  box-shadow: 0 0 12px 3px rgba(255, 174, 66, 0.9);
+}
+
+@keyframes lanternBreathe {
+  0%, 100% { opacity: 0.72; }
+  50% { opacity: 1; }
+}
+
+/* 04 : Trait de Lumiere Spatial sans cadre */
+.btn-spatial-ray {
+  background: none;
+  border: 0;
+  padding: 8px 6px;
+  gap: 14px;
+}
+
+.ray-gem {
+  color: var(--gold);
+  font-size: 0.9rem;
+  text-shadow: 0 0 14px rgba(255, 212, 122, 0.85);
+  transition: transform 0.35s ease;
+}
+
+.ray-text {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.ray-beam {
+  width: 100%;
+  height: 1.5px;
+  background: linear-gradient(90deg, var(--gold), rgba(255, 212, 122, 0.15));
+  transform-origin: left center;
+  transform: scaleX(0.42);
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  box-shadow: 0 0 12px rgba(255, 212, 122, 0.7);
+}
+
+.btn-spatial-ray:hover .ray-gem {
+  transform: rotate(90deg) scale(1.22);
+}
+
+.btn-spatial-ray:hover .ray-beam {
+  transform: scaleX(1);
+}
+
+/* Simulation des 3 dernieres secondes */
+.finale-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 22px;
+}
+
+.finale-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.75rem;
+  font-weight: 600;
+}
+
+.finale-preview-box {
+  position: relative;
+  height: 140px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 212, 122, 0.18);
+  background: radial-gradient(circle at 50% 80%, rgba(255, 180, 72, 0.12), rgba(2, 5, 14, 0.95));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.finale-digit {
+  font-family: var(--font-display);
+  font-size: 4.2rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: transparent;
+  -webkit-text-stroke: 1.4px var(--gold);
+  text-shadow: 0 0 26px rgba(255, 200, 98, 0.45);
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), color 0.35s ease;
+}
+
+.finale-preview-box.is-climax {
+  background: radial-gradient(circle at 50% 50%, rgba(255, 216, 128, 0.42), rgba(6, 16, 38, 0.95));
+}
+
+.finale-preview-box.is-climax .finale-digit {
+  color: #fff6dc;
+  transform: scale(1.18);
+}
+
+.selection-toast {
+  padding: 18px 22px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 212, 122, 0.3);
+  background: rgba(8, 16, 34, 0.85);
+  text-align: center;
+  font-size: 0.95rem;
 }

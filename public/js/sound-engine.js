@@ -1,54 +1,96 @@
 /**
  * @file sound-engine.js
- * @brief Synthetiseur Web Audio API leger (zero fichier audio externe) pour les feux d'artifice :
- *        montee sifflante, souffle sourd + crepitement d'explosion et carillon cristallin de minuit.
+ * @brief Moteur audio procedural cinematographique Web Audio API (zero effet clochette ding-dong !) :
+ *        - Battement grave feutre (55 Hz) + souffle d'air inverse pour les 3 dernieres secondes (03 -> 02 -> 01),
+ *        - Nappe chaude grave analogique + scintillement de braises au passage a 2027,
+ *        - Souffle de fusee et impact pyrotechnique sourd avec crepitement.
  */
 
 /**
- * @brief Cree un moteur audio procedural debloque au premier geste utilisateur.
- * @return {{unlock: () => void, isEnabled: () => boolean, setEnabled: (v: boolean) => void, toggle: () => boolean, playWhoosh: () => void, playBurst: (gainScale?: number, isFinale?: boolean) => void, playChime: () => void, playCardTone: () => void}} API audio.
+ * @brief Cree le moteur sonore cinematographique debloque au premier geste utilisateur.
+ * @return {object} API audio.
  */
 export function createSoundEngine() {
   let ctx = null;
   let noiseBuf = null;
   let enabled = true;
 
-  /**
-   * @brief Initialise AudioContext et pre-genere un buffer de bruit blanc de 1.8 seconde.
-   */
   const ensureContext = () => {
     if (ctx) return ctx;
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return null;
     try {
       ctx = new AudioCtx();
-      const len = Math.floor(ctx.sampleRate * 1.8);
+      const len = Math.floor(ctx.sampleRate * 2.0);
       noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
       const data = noiseBuf.getChannelData(0);
       for (let i = 0; i < len; i += 1) {
         data[i] = Math.random() * 2 - 1;
       }
     } catch {
-      // Audio non disponible ou bloque par l'environnement navigateur.
+      // Audio indisponible sur ce peripherique.
       ctx = null;
     }
     return ctx;
   };
 
-  /**
-   * @brief Debloque la lecture Web Audio apres une interaction utilisateur.
-   */
   const unlock = () => {
     const ac = ensureContext();
     if (ac && ac.state === 'suspended') {
       ac.resume().catch(() => {
-        // Reprise audio refusee silencieusement tant que le navigateur bloque.
+        // Ignore tant qu'aucun geste utilisateur valide n'a eu lieu.
       });
     }
   };
 
   /**
-   * @brief Joue le souffle discret d'une fusee qui s'eleve dans la nuit.
+   * @brief Battement cardiaque sub-grave + aspiration d'air pour les 3 dernieres secondes (3, 2, 1).
+   * @param {number} secLeft Seconde restante (3, 2 ou 1).
+   */
+  const playHeartbeat = (secLeft = 3) => {
+    if (!enabled) return;
+    const ac = ensureContext();
+    if (!ac || ac.state !== 'running') return;
+    const now = ac.currentTime;
+    const intensity = secLeft === 1 ? 1.25 : (secLeft === 2 ? 1.0 : 0.8);
+
+    // Double impulsion grave feutree (comme un coeur / tambour lointain dans la montagne)
+    [0, 0.19].forEach((offset, idx) => {
+      const osc = ac.createOscillator();
+      osc.type = 'sine';
+      const baseFreq = idx === 0 ? 64 : 52;
+      osc.frequency.setValueAtTime(baseFreq, now + offset);
+      osc.frequency.exponentialRampToValueAtTime(28, now + offset + 0.28);
+      const g = ac.createGain();
+      g.gain.setValueAtTime(0.001, now + offset);
+      g.gain.linearRampToValueAtTime((idx === 0 ? 0.20 : 0.13) * intensity, now + offset + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0008, now + offset + 0.34);
+      osc.connect(g).connect(ac.destination);
+      osc.start(now + offset);
+      osc.stop(now + offset + 0.36);
+    });
+
+    // Leger souffle montant sur la derniere seconde avant 00:00
+    if (secLeft === 1 && noiseBuf) {
+      const src = ac.createBufferSource();
+      src.buffer = noiseBuf;
+      const filt = ac.createBiquadFilter();
+      filt.type = 'bandpass';
+      filt.frequency.setValueAtTime(240, now);
+      filt.frequency.exponentialRampToValueAtTime(1150, now + 0.88);
+      filt.Q.value = 2.4;
+      const ng = ac.createGain();
+      ng.gain.setValueAtTime(0.0008, now);
+      ng.gain.exponentialRampToValueAtTime(0.075, now + 0.85);
+      ng.gain.exponentialRampToValueAtTime(0.0008, now + 0.96);
+      src.connect(filt).connect(ng).connect(ac.destination);
+      src.start(now);
+      src.stop(now + 0.98);
+    }
+  };
+
+  /**
+   * @brief Souffle d'une fusee qui s'eleve au-dessus du lac.
    */
   const playWhoosh = () => {
     if (!enabled) return;
@@ -59,82 +101,84 @@ export function createSoundEngine() {
     src.buffer = noiseBuf;
     const filter = ac.createBiquadFilter();
     filter.type = 'bandpass';
-    filter.frequency.setValueAtTime(620, now);
-    filter.frequency.exponentialRampToValueAtTime(1900, now + 0.42);
-    filter.Q.value = 3.2;
+    filter.frequency.setValueAtTime(480, now);
+    filter.frequency.exponentialRampToValueAtTime(1550, now + 0.44);
+    filter.Q.value = 3.0;
     const gain = ac.createGain();
     gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(0.032, now + 0.08);
-    gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.48);
+    gain.gain.linearRampToValueAtTime(0.028, now + 0.08);
+    gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.5);
     src.connect(filter).connect(gain).connect(ac.destination);
     src.start(now);
-    src.stop(now + 0.5);
+    src.stop(now + 0.52);
   };
 
   /**
-   * @brief Joue une explosion de feu d'artifice (impact grave feutre + crepitement d'etincelles).
-   * @param {number} gainScale Facteur d'intensite [0.2..1.3].
-   * @param {boolean} isFinale Ajoute un grondement ample pour le bouquet final.
+   * @brief Explosion pyrotechnique realiste (impact grave + crepitement chaud sur le lac).
+   * @param {number} gainScale Puissance [0.2..1.4].
+   * @param {boolean} isFinale Grondement ample.
    */
   const playBurst = (gainScale = 0.85, isFinale = false) => {
     if (!enabled) return;
     const ac = ensureContext();
     if (!ac || !noiseBuf || ac.state !== 'running') return;
     const now = ac.currentTime;
-    const vol = Math.min(1.2, Math.max(0.15, gainScale));
+    const vol = Math.min(1.25, Math.max(0.15, gainScale));
 
-    // Impact grave feutre (thump)
     const osc = ac.createOscillator();
     osc.type = 'sine';
-    osc.frequency.setValueAtTime(isFinale ? 92 : 124, now);
-    osc.frequency.exponentialRampToValueAtTime(34, now + (isFinale ? 0.52 : 0.30));
+    osc.frequency.setValueAtTime(isFinale ? 84 : 112, now);
+    osc.frequency.exponentialRampToValueAtTime(30, now + (isFinale ? 0.56 : 0.32));
     const subGain = ac.createGain();
-    subGain.gain.setValueAtTime(0.16 * vol, now);
-    subGain.gain.exponentialRampToValueAtTime(0.001, now + (isFinale ? 0.58 : 0.34));
+    subGain.gain.setValueAtTime(0.18 * vol, now);
+    subGain.gain.exponentialRampToValueAtTime(0.001, now + (isFinale ? 0.62 : 0.36));
     osc.connect(subGain).connect(ac.destination);
     osc.start(now);
-    osc.stop(now + (isFinale ? 0.62 : 0.36));
+    osc.stop(now + (isFinale ? 0.65 : 0.38));
 
-    // Souffle + scintillement d'etincelles
     const src = ac.createBufferSource();
     src.buffer = noiseBuf;
     const filter = ac.createBiquadFilter();
     filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(isFinale ? 2200 : 1650, now);
-    filter.frequency.exponentialRampToValueAtTime(280, now + (isFinale ? 1.45 : 0.85));
+    filter.frequency.setValueAtTime(isFinale ? 1950 : 1450, now);
+    filter.frequency.exponentialRampToValueAtTime(220, now + (isFinale ? 1.55 : 0.88));
     const nGain = ac.createGain();
-    nGain.gain.setValueAtTime(0.095 * vol, now);
-    nGain.gain.exponentialRampToValueAtTime(0.0008, now + (isFinale ? 1.55 : 0.92));
+    nGain.gain.setValueAtTime(0.09 * vol, now);
+    nGain.gain.exponentialRampToValueAtTime(0.0008, now + (isFinale ? 1.65 : 0.94));
     src.connect(filter).connect(nGain).connect(ac.destination);
     src.start(now);
-    src.stop(now + (isFinale ? 1.6 : 0.95));
+    src.stop(now + (isFinale ? 1.7 : 0.98));
   };
 
   /**
-   * @brief Joue un accord cristallin doux au passage a minuit (2026 -> 2027).
+   * @brief Nappe grave chaleureuse type violoncelle/analogique au passage a minuit (ZERO clochette !).
    */
   const playChime = () => {
     if (!enabled) return;
     const ac = ensureContext();
     if (!ac || ac.state !== 'running') return;
     const now = ac.currentTime;
-    const freqs = [523.25, 659.25, 783.99, 1046.5];
-    freqs.forEach((f, idx) => {
+    // Quinte grave chaude filtree (La2 110 Hz + Mi3 164.8 Hz + La3 220 Hz)
+    [110.0, 164.81, 220.0].forEach((freq, i) => {
       const osc = ac.createOscillator();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(f, now + idx * 0.06);
-      const gain = ac.createGain();
-      gain.gain.setValueAtTime(0.0008, now + idx * 0.06);
-      gain.gain.linearRampToValueAtTime(0.045, now + idx * 0.06 + 0.03);
-      gain.gain.exponentialRampToValueAtTime(0.0005, now + 2.4 + idx * 0.15);
-      osc.connect(gain).connect(ac.destination);
-      osc.start(now + idx * 0.06);
-      osc.stop(now + 2.7 + idx * 0.15);
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(freq, now);
+      const lp = ac.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(360 + i * 90, now);
+      lp.frequency.exponentialRampToValueAtTime(160, now + 3.1);
+      const g = ac.createGain();
+      g.gain.setValueAtTime(0.0008, now);
+      g.gain.linearRampToValueAtTime(0.032 / (i + 1), now + 0.45);
+      g.gain.exponentialRampToValueAtTime(0.0005, now + 3.2);
+      osc.connect(lp).connect(g).connect(ac.destination);
+      osc.start(now);
+      osc.stop(now + 3.3);
     });
   };
 
   /**
-   * @brief Joue une note legere lors de l'ouverture d'une carte de voeux.
+   * @brief Souffle feutre grave lors de la manipulation d'une Pierre d'Infini.
    */
   const playCardTone = () => {
     if (!enabled) return;
@@ -143,15 +187,15 @@ export function createSoundEngine() {
     const now = ac.currentTime;
     const osc = ac.createOscillator();
     osc.type = 'sine';
-    osc.frequency.setValueAtTime(698.46, now);
-    osc.frequency.exponentialRampToValueAtTime(880.0, now + 0.14);
+    osc.frequency.setValueAtTime(196.0, now);
+    osc.frequency.exponentialRampToValueAtTime(146.83, now + 0.35);
     const gain = ac.createGain();
     gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(0.032, now + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.55);
+    gain.gain.linearRampToValueAtTime(0.05, now + 0.04);
+    gain.gain.exponentialRampToValueAtTime(0.0006, now + 0.45);
     osc.connect(gain).connect(ac.destination);
     osc.start(now);
-    osc.stop(now + 0.58);
+    osc.stop(now + 0.48);
   };
 
   return {
@@ -165,6 +209,7 @@ export function createSoundEngine() {
       if (enabled) unlock();
       return enabled;
     },
+    playHeartbeat,
     playWhoosh,
     playBurst,
     playChime,

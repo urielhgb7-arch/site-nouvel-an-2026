@@ -1,20 +1,44 @@
 /**
  * @file app.js
- * @brief Controleur de « Minuit 2027 · Le Sanctuaire Cache » :
- *        decompte automatique des l'arrivee, bouton Tester/Explorer, zoom libre 3D,
- *        clic direct sur chacune des 6 Pierres d'Infini et effet noir/bleu.
+ * @brief Controleur de « Minuit 2027 · Le Lac & Le Sanctuaire » :
+ *        - Header architectural & boutons diegetiques magnetiques contextuels (zero dock en bas),
+ *        - Cadran astronomique HH:MM:SS + Climax des 3 dernieres secondes (03 -> 02 -> 01) avec battement sub-grave,
+ *        - Calligraphie vectorielle en traits de lumiere « 2026 -> 2027 » (zero billes),
+ *        - Compteur vivant post-minuit (« Deja en 2027 ») et promesses d'action.
  */
 
 import { FRIENDS_CARDS_2027 } from './events-2026.js';
 import { createSoundEngine } from './sound-engine.js';
 import { createScene3D2027 } from './scene-3d-2027.js';
 
+const PROMISES_2027 = [
+  '365 aubes neuves, mille projets à bâtir, des promesses qui deviennent réelles.',
+  'Des ponts lancés, des audaces assumées et chaque seconde vécue pleinement.',
+  'Autant d’élans que d’étoiles sur le lac : 2027 ne fait que commencer.',
+  'Créer, aimer, protéger et transformer chaque rêve en matière vive.',
+];
+
 /**
- * @brief Cree un bouton de carte ami sans innerHTML (securite DOM stricte).
- * @param {object} card Donnees de la carte.
- * @param {(c: object) => void} onSelect Callback d'ouverture.
- * @return {HTMLButtonElement} Element carte.
+ * @brief Active l'attraction magnetique et le reflet curseur sur les boutons diegetiques.
  */
+function bindMagneticButtons() {
+  document.querySelectorAll('[data-magnetic]').forEach((btn) => {
+    btn.addEventListener('pointermove', (ev) => {
+      const r = btn.getBoundingClientRect();
+      const x = ev.clientX - r.left;
+      const y = ev.clientY - r.top;
+      btn.style.setProperty('--mx', `${x.toFixed(1)}px`);
+      btn.style.setProperty('--my', `${y.toFixed(1)}px`);
+      btn.style.setProperty('--tx', `${((x - r.width * 0.5) * 0.18).toFixed(1)}px`);
+      btn.style.setProperty('--ty', `${((y - r.height * 0.5) * 0.24).toFixed(1)}px`);
+    });
+    btn.addEventListener('pointerleave', () => {
+      btn.style.setProperty('--tx', '0px');
+      btn.style.setProperty('--ty', '0px');
+    });
+  });
+}
+
 function buildFriendCard(card, onSelect) {
   const btn = document.createElement('button');
   btn.type = 'button';
@@ -34,16 +58,23 @@ function buildFriendCard(card, onSelect) {
   return btn;
 }
 
-/**
- * @brief Initialise l'experience 3D et les controles discrets.
- */
 function bootstrap() {
   const canvas = document.getElementById('sky-canvas');
+  const phaseIndicator = document.getElementById('phase-indicator');
   const arrivalOverlay = document.getElementById('arrival-overlay');
-  const countdownEl = document.getElementById('auto-countdown');
+  const cdHours = document.getElementById('cd-hours');
+  const cdMins = document.getElementById('cd-mins');
+  const cdSecs = document.getElementById('cd-secs');
+  const dialArc = document.getElementById('dial-arc-progress');
   const launchBtn = document.getElementById('launch-btn');
+  const finalThreeStage = document.getElementById('final-three-stage');
+  const finalThreeDigit = document.getElementById('final-three-digit');
+  const yearStrokeStage = document.getElementById('year-stroke-stage');
+  const yearStrokeText = document.getElementById('year-stroke-text');
   const wishFloat = document.getElementById('wish-float');
   const sanctuaryBar = document.getElementById('sanctuary-bar');
+  const sinceClock = document.getElementById('since-clock');
+  const sincePromise = document.getElementById('since-promise');
   const openCardsBtn = document.getElementById('open-cards-btn');
   const exploreBtn = document.getElementById('explore-btn');
   const cardsModal = document.getElementById('cards-modal');
@@ -55,13 +86,16 @@ function bootstrap() {
   const detailMessage = document.getElementById('detail-message');
   const detailSpecialLink = document.getElementById('detail-special-link');
   const detailBackBtn = document.getElementById('detail-back-btn');
-  const snowBtn = document.getElementById('snow-btn');
   const soundBtn = document.getElementById('sound-btn');
   const replayBtn = document.getElementById('replay-btn');
 
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const sound = createSoundEngine();
+  bindMagneticButtons();
+
   let wishTimer = 0;
+  let simulatedMidnightEpoch = 0;
+  let promiseIdx = 0;
 
   const slugByCardId = {
     'card-space': 'espace',
@@ -70,6 +104,19 @@ function bootstrap() {
     'card-power': 'pouvoir',
     'card-time': 'temps',
     'card-soul': 'ame',
+  };
+
+  /**
+   * @brief Joue la calligraphie vectorielle en traits de lumiere (2026 puis 2027).
+   * @param {string} yearLabel Annee a tracer ('2026' ou '2027').
+   */
+  const drawYearInStrokes = (yearLabel) => {
+    if (!yearStrokeStage || !yearStrokeText) return;
+    yearStrokeText.textContent = yearLabel;
+    yearStrokeStage.hidden = false;
+    yearStrokeStage.classList.remove('is-drawing');
+    void yearStrokeStage.offsetWidth;
+    yearStrokeStage.classList.add('is-drawing');
   };
 
   const openCardDetail = (card) => {
@@ -90,11 +137,7 @@ function bootstrap() {
 
   const openStoneById = (stoneId) => {
     const match = FRIENDS_CARDS_2027.find((c) => c.id === stoneId);
-    if (match) {
-      openCardDetail(match);
-    } else {
-      openCardsModal();
-    }
+    if (match) openCardDetail(match);
   };
 
   const showCardsGrid = () => {
@@ -118,8 +161,25 @@ function bootstrap() {
 
   const syncActUi = (act) => {
     arrivalOverlay.hidden = act !== 'COUNTDOWN';
+    finalThreeStage.hidden = act !== 'FINAL_THREE';
     sanctuaryBar.hidden = act !== 'SANCTUARY' && act !== 'EXPLORE';
-    if (act !== 'CELEBRATION') {
+    if (replayBtn) replayBtn.hidden = act === 'COUNTDOWN';
+
+    if (phaseIndicator) {
+      const labels = {
+        COUNTDOWN: 'Veillée au Lac',
+        FINAL_THREE: 'Les 3 Dernières Secondes',
+        CELEBRATION: 'Passage en 2027',
+        SANCTUARY: 'An I · Le Sanctuaire',
+        EXPLORE: 'Exploration du Lac',
+      };
+      phaseIndicator.textContent = labels[act] || 'Minuit 2027';
+    }
+
+    if (act === 'CELEBRATION') {
+      simulatedMidnightEpoch = Date.now();
+    } else {
+      yearStrokeStage.hidden = true;
       wishFloat.classList.remove('is-visible');
     }
     if (act === 'COUNTDOWN') {
@@ -127,29 +187,20 @@ function bootstrap() {
     }
   };
 
-  // Horloge reelle en direct jusqu'au 1er janvier 2027 00:00:00 (ou 00:00:00 si depasse)
-  const targetMidnight = new Date('2027-01-01T00:00:00').getTime();
-  const formatRemaining = () => {
-    const diffMs = Math.max(0, targetMidnight - Date.now());
-    const totalSec = Math.floor(diffMs / 1000);
-    const hh = String(Math.floor(totalSec / 3600)).padStart(2, '0');
-    const mm = String(Math.floor((totalSec % 3600) / 60)).padStart(2, '0');
-    const ss = String(totalSec % 60).padStart(2, '0');
-    return `${hh}:${mm}:${ss}`;
-  };
-  if (countdownEl) countdownEl.textContent = formatRemaining();
-  window.setInterval(() => {
-    if (countdownEl && scene3d?.getAct() === 'COUNTDOWN') {
-      countdownEl.textContent = formatRemaining();
-    }
-  }, 500);
-
   const scene3d = createScene3D2027(canvas, {
     sound,
     reducedMotion,
     onActChange: syncActUi,
-    onCountdown: () => {
-      if (countdownEl) countdownEl.textContent = formatRemaining();
+    onFinalThreeTick: (secLeft) => {
+      if (finalThreeDigit) finalThreeDigit.textContent = `0${secLeft}`;
+      sound.playHeartbeat(secLeft);
+    },
+    onYearStroke: (yr) => {
+      if (! yr) {
+        yearStrokeStage.hidden = true;
+      } else {
+        drawYearInStrokes(yr);
+      }
     },
     onWishChange: (label, color, xPct, yPct) => {
       wishFloat.textContent = label;
@@ -164,9 +215,51 @@ function bootstrap() {
     },
   });
 
+  // Mise a jour temps reel du cadran avant minuit ET du compteur vivant apres minuit
+  const targetMidnight = new Date('2027-01-01T00:00:00').getTime();
+  const updateClocks = () => {
+    const now = Date.now();
+    const act = scene3d?.getAct();
+    if (act === 'COUNTDOWN') {
+      const diffSec = Math.max(0, Math.floor((targetMidnight - now) / 1000));
+      const hh = Math.floor(diffSec / 3600);
+      const mm = Math.floor((diffSec % 3600) / 60);
+      const ss = diffSec % 60;
+      if (cdHours) cdHours.textContent = String(hh).padStart(2, '0');
+      if (cdMins) cdMins.textContent = String(mm).padStart(2, '0');
+      if (cdSecs) cdSecs.textContent = String(ss).padStart(2, '0');
+      if (dialArc) {
+        const arcLen = 534;
+        dialArc.style.strokeDashoffset = String((arcLen * (1 - ss / 60)).toFixed(1));
+      }
+      if (diffSec <= 3 && diffSec > 0) {
+        scene3d?.startFinalThree();
+      }
+    } else if (act === 'SANCTUARY' || act === 'EXPLORE') {
+      const anchor = now >= targetMidnight ? targetMidnight : (simulatedMidnightEpoch || now);
+      const elapsedSec = Math.max(1, Math.floor((now - anchor) / 1000));
+      const hh = String(Math.floor(elapsedSec / 3600)).padStart(2, '0');
+      const mm = String(Math.floor((elapsedSec % 3600) / 60)).padStart(2, '0');
+      const ss = String(elapsedSec % 60).padStart(2, '0');
+      if (sinceClock) sinceClock.textContent = `+${hh}:${mm}:${ss}`;
+    }
+  };
+  updateClocks();
+  window.setInterval(updateClocks, 400);
+
+  window.setInterval(() => {
+    if (sincePromise && !sanctuaryBar.hidden) {
+      promiseIdx = (promiseIdx + 1) % PROMISES_2027.length;
+      sincePromise.textContent = PROMISES_2027[promiseIdx];
+    }
+  }, 5500);
+
   syncActUi(reducedMotion ? 'SANCTUARY' : 'COUNTDOWN');
 
-  launchBtn?.addEventListener('click', () => scene3d?.startCelebration());
+  launchBtn?.addEventListener('click', () => {
+    sound.unlock();
+    scene3d?.startFinalThree();
+  });
   openCardsBtn?.addEventListener('click', openCardsModal);
   exploreBtn?.addEventListener('click', () => scene3d?.enterExplore());
   cardsCloseBtn?.addEventListener('click', () => {
@@ -181,16 +274,9 @@ function bootstrap() {
     }
   });
 
-  snowBtn?.addEventListener('click', () => {
-    const active = scene3d?.toggleSnow();
-    snowBtn.setAttribute('aria-pressed', String(Boolean(active)));
-    snowBtn.textContent = active ? 'Neige' : 'Neige off';
-  });
-
   soundBtn?.addEventListener('click', () => {
     const active = sound.toggle();
     soundBtn.setAttribute('aria-pressed', String(active));
-    soundBtn.textContent = active ? 'Son' : 'Muet';
   });
 
   replayBtn?.addEventListener('click', () => scene3d?.replay());

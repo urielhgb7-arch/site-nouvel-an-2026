@@ -3,64 +3,143 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Minuit 2027 · Le Sanctuaire Caché</title>
-  <meta name="description" content="Expérience 3D de fin d'année : nuages illuminés, lanternes célestes, feux d'artifice qui écrivent des vœux et sanctuaire caché aux 6 Pierres d'Infinité." />
+  <title>Minuit 2027 · Le Lac &amp; Le Sanctuaire</title>
+  <meta name="description" content="Expérience 3D de fin d'année : lac alpin miroir, lanternes flottantes, feux d'artifice et sanctuaire des 6 Pierres de vœux." />
   <meta name="theme-color" content="#040814" />
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="Minuit 2027 · Le Sanctuaire Caché" />
-  <meta property="og:description" content="Une nuit 3D interactive pour entrer en 2027 : feux d'artifice, lanternes célestes et 6 Pierres de vœux." />
+  <meta property="og:title" content="Minuit 2027 · Le Lac &amp; Le Sanctuaire" />
+  <meta property="og:description" content="Une nuit 3D interactive au bord du lac : lanternes, feux d'artifice et 6 Pierres de vœux." />
   <meta property="og:image" content="https://site-nouvel-an-2026-sooty.vercel.app/assets/og-2027.jpg" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Minuit 2027 · Le Sanctuaire Caché" />
-  <meta name="twitter:description" content="Feux d'artifice 3D, lanternes célestes et sanctuaire des 6 Pierres d'Infinité." />
+  <meta name="twitter:title" content="Minuit 2027 · Le Lac &amp; Le Sanctuaire" />
+  <meta name="twitter:description" content="Feux d'artifice 3D, lanternes sur le lac et sanctuaire des 6 Pierres." />
   <meta name="twitter:image" content="https://site-nouvel-an-2026-sooty.vercel.app/assets/og-2027.jpg" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23FFE49A'/%3E%3Cstop offset='50%25' stop-color='%23FFD06A'/%3E%3Cstop offset='100%25' stop-color='%2358C4FF'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='14' fill='%23040814'/%3E%3Cpolygon points='32,8 46,32 32,56 18,32' fill='none' stroke='url(%23g)' stroke-width='3'/%3E%3Ccircle cx='32' cy='32' r='5' fill='%23FFF6DB'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=DM+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./css/style.css" />
 </head>
 <body>
-  <canvas id="sky-canvas" aria-label="Scène 3D interactive de la Saint-Sylvestre 2027"></canvas>
+  <canvas id="sky-canvas" aria-label="Scène 3D interactive du lac alpin et du sanctuaire"></canvas>
+
+  <!-- Vrai Header de navigation architectural (remplace tout dock en bas !) -->
+  <header class="site-header" aria-label="Navigation principale">
+    <div class="header-left">
+      <span class="header-gem" aria-hidden="true">◆</span>
+      <span id="phase-indicator" class="header-phase">Veillée au Lac</span>
+    </div>
+
+    <nav class="header-nav" aria-label="Liens rapides">
+      <a class="header-link" href="./cartes-preview">Les 6 Cartes</a>
+      <a class="header-link" href="./preview-boutons">Atelier Boutons</a>
+      <a class="header-link" href="https://minuit-a-labri.vercel.app/" target="_blank" rel="noopener noreferrer">Minuit à l'Abri</a>
+      <button id="replay-btn" type="button" class="header-icon-btn" hidden aria-label="Revoir le passage à minuit" title="Revoir minuit">↺</button>
+      <button id="sound-btn" type="button" class="sound-wave-btn" aria-pressed="true" aria-label="Activer ou couper le son">
+        <span class="wave-bar"></span>
+        <span class="wave-bar"></span>
+        <span class="wave-bar"></span>
+        <span class="wave-bar"></span>
+      </button>
+    </nav>
+  </header>
 
   <main class="hud-layer">
-    <!-- Ecran de decompte en grand vers Minuit 2027 -->
-    <section id="arrival-overlay" class="arrival-overlay" aria-label="Compte à rebours">
-      <p class="eyebrow">2026 &nbsp;→&nbsp; 2027</p>
-      <div id="auto-countdown" class="auto-countdown" aria-live="polite">00:00:00</div>
-      <h1 class="arrival-title">Minuit <em>ensemble</em></h1>
-      <button id="launch-btn" type="button" class="btn-hairline btn-primary">
-        <span>Tester minuit</span>
+    <!-- Cadran astronomique sculptural avant minuit -->
+    <section id="arrival-overlay" class="arrival-overlay" aria-label="Compte à rebours vers 2027">
+      <div class="horology-dial">
+        <svg class="dial-arc-svg" viewBox="0 0 360 120" aria-hidden="true">
+          <path d="M 18 104 A 170 170 0 0 1 342 104" class="dial-arc-track" />
+          <path id="dial-arc-progress" d="M 18 104 A 170 170 0 0 1 342 104" class="dial-arc-fill" />
+        </svg>
+
+        <div class="chrono-grid" aria-live="polite">
+          <div class="chrono-cell">
+            <span id="cd-hours" class="chrono-num">00</span>
+            <span class="chrono-unit">Heures</span>
+          </div>
+          <span class="chrono-colon" aria-hidden="true">:</span>
+          <div class="chrono-cell">
+            <span id="cd-mins" class="chrono-num">00</span>
+            <span class="chrono-unit">Minutes</span>
+          </div>
+          <span class="chrono-colon" aria-hidden="true">:</span>
+          <div class="chrono-cell">
+            <span id="cd-secs" class="chrono-num chrono-sec">00</span>
+            <span class="chrono-unit">Secondes</span>
+          </div>
+        </div>
+      </div>
+
+      <p class="arrival-whisper">Clique sur l'eau ou sur une lanterne en attendant minuit</p>
+
+      <!-- Bouton diegetique magnetique a comete orbitale & reflet d'eau -->
+      <button id="launch-btn" type="button" class="btn-diegetic btn-orbit" data-magnetic>
+        <span class="diegetic-spot"></span>
+        <svg class="diegetic-svg" viewBox="0 0 260 56" preserveAspectRatio="none" aria-hidden="true">
+          <rect x="1.5" y="1.5" width="257" height="53" rx="26.5" class="diegetic-track" />
+          <rect x="1.5" y="1.5" width="257" height="53" rx="26.5" class="diegetic-comet" />
+        </svg>
+        <span class="diegetic-label">Vivre les 3 dernières secondes</span>
       </button>
     </section>
 
-    <!-- Voeu projete a l'endroit exact de l'explosion 3D -->
+    <!-- Climax des 3 dernieres secondes (03 -> 02 -> 01) en grands traits de lumiere -->
+    <div id="final-three-stage" class="final-three-stage" hidden aria-live="assertive">
+      <div class="final-ring"></div>
+      <span id="final-three-digit" class="final-three-digit">03</span>
+    </div>
+
+    <!-- Calligraphie en traits de lumiere incandescents (remplace l'effet de billes !) -->
+    <div id="year-stroke-stage" class="year-stroke-stage" hidden aria-hidden="true">
+      <svg class="year-stroke-svg" viewBox="0 0 680 200">
+        <text id="year-stroke-text" x="340" y="148" text-anchor="middle" class="year-stroke-path">2026</text>
+      </svg>
+    </div>
+
+    <!-- Voeu projete a l'endroit de l'explosion 3D -->
     <div id="wish-float" class="wish-float" aria-live="polite"></div>
 
-    <!-- Barre d'epilogue dans le sanctuaire revele -->
-    <div id="sanctuary-bar" class="sanctuary-bar" hidden>
-      <p class="sanctuary-note">Clique sur une Pierre d'Infinité · molette pour explorer</p>
-      <div class="sanctuary-actions">
-        <button id="open-cards-btn" type="button" class="btn-hairline btn-primary">
-          <span>Les 6 Pierres</span>
+    <!-- Apres Minuit : compteur vivant de tout ce qu'on accomplit deja en 2027 + boutons spatiaux -->
+    <section id="sanctuary-bar" class="sanctuary-spatial" hidden aria-label="An I de 2027">
+      <div class="since-2027-card">
+        <div class="since-top">
+          <span class="since-tag">DÉJÀ EN 2027 DEPUIS</span>
+          <span id="since-clock" class="since-clock">+00:00:01</span>
+        </div>
+        <p id="since-promise" class="since-promise">365 aubes neuves, mille projets à bâtir, des promesses qui deviennent réelles.</p>
+      </div>
+
+      <div class="spatial-triggers">
+        <button id="open-cards-btn" type="button" class="btn-spatial-trigger" data-magnetic>
+          <span class="spatial-gem">◆</span>
+          <span class="spatial-body">
+            <span class="spatial-title">Toucher les 6 Pierres</span>
+            <span class="spatial-ray"></span>
+          </span>
         </button>
-        <button id="explore-btn" type="button" class="btn-hairline">
-          <span>Explorer librement</span>
+
+        <button id="explore-btn" type="button" class="btn-spatial-trigger" data-magnetic>
+          <span class="spatial-gem">〰</span>
+          <span class="spatial-body">
+            <span class="spatial-title">Marcher vers le lac</span>
+            <span class="spatial-ray"></span>
+          </span>
         </button>
       </div>
-    </div>
+    </section>
 
     <!-- Modale des 6 cartes personnalisees -->
     <div id="cards-modal" class="cards-modal" hidden role="dialog" aria-modal="true" aria-labelledby="cards-heading">
       <div class="cards-sheet">
         <div class="cards-header">
           <div>
-            <p class="eyebrow">OFFRANDES DE 2027</p>
+            <p class="eyebrow">LES 6 PIERRES DU SANCTUAIRE</p>
             <h2 id="cards-heading" class="cards-heading">Pour mes proches</h2>
           </div>
           <div class="sanctuary-actions">
-            <a class="btn-hairline" href="./cartes-preview.html"><span>Planche DA (6 cartes)</span></a>
-            <button id="cards-close-btn" type="button" class="btn-hairline btn-square" aria-label="Fermer">✕</button>
+            <a class="header-link" href="./cartes-preview">Planche DA 3D →</a>
+            <button id="cards-close-btn" type="button" class="header-icon-btn" aria-label="Fermer">✕</button>
           </div>
         </div>
         <div id="cards-grid" class="cards-grid"></div>
@@ -69,28 +148,22 @@
           <h3 id="detail-title" class="detail-title"></h3>
           <p id="detail-message" class="detail-message"></p>
           <div class="sanctuary-actions">
-            <a id="detail-special-link" class="btn-hairline btn-primary" href="./carte.html?pierre=espace">
-              <span>Ouvrir sa page spéciale →</span>
+            <a id="detail-special-link" class="btn-diegetic btn-orbit" href="./carte?pierre=espace#espace">
+              <span class="diegetic-spot"></span>
+              <span class="diegetic-label">Ouvrir sa page spéciale →</span>
             </a>
-            <button id="detail-back-btn" type="button" class="btn-hairline">
-              <span>← Retour aux vœux</span>
+            <button id="detail-back-btn" type="button" class="btn-spatial-trigger">
+              <span class="spatial-gem">←</span>
+              <span class="spatial-body">
+                <span class="spatial-title">Toutes les Pierres</span>
+                <span class="spatial-ray"></span>
+              </span>
             </button>
           </div>
         </article>
       </div>
     </div>
   </main>
-
-  <!-- Controles editoriaux discrets en bas a droite -->
-  <nav class="utility-rail" aria-label="Contrôles">
-    <button id="snow-btn" type="button" class="rail-link" aria-pressed="true">Neige</button>
-    <span class="rail-dot">·</span>
-    <button id="sound-btn" type="button" class="rail-link" aria-pressed="true">Son</button>
-    <span class="rail-dot">·</span>
-    <button id="replay-btn" type="button" class="rail-link">Rejouer</button>
-    <span class="rail-dot">·</span>
-    <a class="rail-link" href="https://minuit-a-labri.vercel.app/" target="_blank" rel="noopener noreferrer">L'Abri</a>
-  </nav>
 
   <script type="module" src="./js/app.js"></script>
 </body>

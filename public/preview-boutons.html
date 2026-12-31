@@ -3,50 +3,158 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Aperçu des styles · Boutons &amp; Arrivée 2027</title>
+  <title>Atelier Interactif · Boutons Vivants &amp; 3 Dernières Secondes</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=DM+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./css/preview-boutons.css" />
 </head>
 <body>
-  <div class="wrap">
-    <p class="tag">DIRECTION ARTISTIQUE · COMPARATIF INTERACTIF</p>
-    <h1>3 formats d'arrivée &amp; de boutons</h1>
-    <p class="lead">Clique sur chaque bouton pour tester son ressenti. Les feuilles CSS et JS externes respectent désormais la politique CSP stricte de Vercel.</p>
-    <div id="picked-banner" class="picked-banner">Clique sur A, B ou C pour prévisualiser la sélection.</div>
+  <canvas id="lab-sky" class="lab-sky" aria-hidden="true"></canvas>
 
-    <div class="grid">
-      <section class="sample" data-style-card="A">
-        <div>
-          <p class="tag">Style A · Horlogerie Or</p>
-          <h2 class="title">Minuit <em>ensemble</em></h2>
-          <p class="desc">Cadre rectangulaire fin, filets d'or et repères d'angle. Sobre, précis et intemporel.</p>
-        </div>
-        <div><button class="btn-a" type="button">Tester minuit</button></div>
-      </section>
-
-      <section class="sample" data-style-card="B">
-        <div>
-          <p class="tag">Style B · Flux Temporel Ambre</p>
-          <h2 class="title">Le Flux de <em>2027</em></h2>
-          <p class="desc">Inspiré de la ligne de temps dorée-ambre de L'Ancien : lueur chaude et étoile mystique.</p>
-        </div>
-        <div><button class="btn-b" type="button">Ouvrir le flux</button></div>
-      </section>
-
-      <section class="sample" data-style-card="C">
-        <div>
-          <p class="tag">Style C · Signature Épurée</p>
-          <h2 class="title">Sous les <em>lanternes</em></h2>
-          <p class="desc">Aucun cadre fermé : une simple ligne d'or sous une invitation calligraphique pour laisser respirer le lac et les montagnes.</p>
-        </div>
-        <div><button class="btn-c" type="button">Entrer dans la nuit <span>→</span></button></div>
-      </section>
+  <header class="lab-header">
+    <div class="lab-brand">
+      <span class="lab-diamond">◆</span>
+      <span class="lab-brand-title">Atelier d'Interactions · Minuit 2027</span>
     </div>
+    <a class="lab-return" href="./index.html">← Retour au Lac 3D</a>
+  </header>
 
-    <a class="back" href="./index.html">← Retour au site 3D</a>
-  </div>
+  <main class="lab-main">
+    <section class="lab-section">
+      <p class="lab-eyebrow">PARTIE I · 4 BOUTONS DIÉGÉTIQUES MAGNÉTIQUES (PASSE LA SOURIS &amp; CLIQUE)</p>
+      <h1 class="lab-h1">Les boutons comme <em>objets du monde</em></h1>
+      <p class="lab-lead">Chaque bouton réagit physiquement au curseur (attraction magnétique, reflet d'eau, orbite lumineuse ou braises de lanterne) pour faire corps avec le lac nocturne.</p>
+
+      <div class="spells-grid">
+        <!-- 01 : Onde du Lac -->
+        <article class="spell-stage" data-choice="01 · Onde du Lac">
+          <div class="spell-head">
+            <span class="spell-num">01</span>
+            <span class="spell-name">Onde du Lac (Reflet &amp; Vague)</span>
+          </div>
+          <p class="spell-copy">Verre d'obsidienne posé sur l'eau : un reflet doré suit ton doigt et une onde concentrique se propage à chaque pression.</p>
+          <div class="spell-demo">
+            <button type="button" class="btn-spell btn-lake-ripple" data-magnetic>
+              <span class="ripple-spot"></span>
+              <span class="ripple-wave"></span>
+              <span class="btn-label">Traverser le lac</span>
+              <span class="btn-glyph">〰</span>
+            </button>
+          </div>
+        </article>
+
+        <!-- 02 : Astrolabe & Comete -->
+        <article class="spell-stage" data-choice="02 · Comète Orbitale">
+          <div class="spell-head">
+            <span class="spell-num">02</span>
+            <span class="spell-name">Astrolabe &amp; Comète Orbitale</span>
+          </div>
+          <p class="spell-copy">Une comète d'or pur parcourt le contour en continu et accélère quand ta main approche, comme le cadran de minuit.</p>
+          <div class="spell-demo">
+            <button type="button" class="btn-spell btn-comet-orbit" data-magnetic>
+              <svg class="orbit-svg" viewBox="0 0 240 60" preserveAspectRatio="none" aria-hidden="true">
+                <rect x="1.5" y="1.5" width="237" height="57" rx="28.5" class="orbit-track" />
+                <rect x="1.5" y="1.5" width="237" height="57" rx="28.5" class="orbit-comet" />
+              </svg>
+              <span class="btn-label">Approcher minuit</span>
+            </button>
+          </div>
+        </article>
+
+        <!-- 03 : Lanterne Vivante -->
+        <article class="spell-stage" data-choice="03 · Flamme de Lanterne">
+          <div class="spell-head">
+            <span class="spell-num">03</span>
+            <span class="spell-name">Cœur de Lanterne Flottante</span>
+          </div>
+          <p class="spell-copy">Inspiré des lanternes qui se posent sur le lac : chaleur ambre interne qui respire comme une vraie flamme et libère des étincelles.</p>
+          <div class="spell-demo">
+            <button type="button" class="btn-spell btn-lantern-flame" data-magnetic>
+              <span class="flame-core"></span>
+              <span class="flame-dot"></span>
+              <span class="btn-label">Allumer un vœu</span>
+            </button>
+          </div>
+        </article>
+
+        <!-- 04 : Trait de Lumiere Spatial -->
+        <article class="spell-stage" data-choice="04 · Trait Spatial sans cadre">
+          <div class="spell-head">
+            <span class="spell-num">04</span>
+            <span class="spell-name">Trait de Lumière dans l'Espace</span>
+          </div>
+          <p class="spell-copy">Zéro boîte fermée : conçu pour apparaître directement à côté de l'autel ou au-dessus de l'eau, relié par un losange vibrant.</p>
+          <div class="spell-demo">
+            <button type="button" class="btn-spell btn-spatial-ray" data-magnetic>
+              <span class="ray-gem">◆</span>
+              <span class="ray-text">
+                <span class="btn-label">Ouvrir le sanctuaire</span>
+                <span class="ray-beam"></span>
+              </span>
+            </button>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- PARTIE II : LES 3 PROPOSITIONS POUR LES 3 DERNIERES SECONDES -->
+    <section class="lab-section">
+      <p class="lab-eyebrow">PARTIE II · LE CLIMAX DES 3 DERNIÈRES SECONDES (23:59:57 → 00:00:00)</p>
+      <h2 class="lab-h1">3 mises en scène pour <em>03 · 02 · 01</em></h2>
+      <p class="lab-lead">Clique sur <strong>« Simuler 03 → 00 »</strong> sur chaque carte pour tester le ressenti visuel et sonore (battement grave feutré, zéro clochette).</p>
+
+      <div class="finale-grid">
+        <article class="finale-card" data-finale="A">
+          <span class="spell-num">PROPOSITION A · RECOMMANDÉE</span>
+          <h3 class="finale-title">L'Inversion Gravitationnelle du Lac</h3>
+          <p class="spell-copy">À <strong>03</strong>, le son s'étouffe sur un battement cardiaque grave. La neige <strong>se fige net en l'air</strong>. À <strong>02 → 01</strong>, toutes les lanternes posées sur le lac <strong>s'élèvent ensemble vers les étoiles</strong> pendant que les chiffres se tracent en grands traits d'or reflétés dans l'eau. À <strong>00</strong>, onde de choc dorée sur le lac et embrasement de <strong>2027</strong> en traits de lumière.</p>
+          <div class="finale-preview-box" data-box="A">
+            <span class="finale-digit" data-digit="A">03</span>
+          </div>
+          <button type="button" class="btn-spell btn-lake-ripple" data-run-finale="A">
+            <span class="ripple-spot"></span>
+            <span class="btn-label">Simuler 03 → 00</span>
+          </button>
+        </article>
+
+        <article class="finale-card" data-finale="B">
+          <span class="spell-num">PROPOSITION B</span>
+          <h3 class="finale-title">L'Éclipse &amp; La Fente d'Or</h3>
+          <p class="spell-copy">À <strong>03</strong>, toute la vallée plonge dans une obscurité de velours. Un immense anneau d'astrolabe se referme autour de <strong>3 · 2 · 1</strong>. À <strong>00</strong>, un <strong>unique trait de lumière horizontale</strong> fend l'horizon entre les montagnes, tranche <code>2026</code> et le grave en <strong><code>2027</code></strong> avant que la couleur n'explose dans les nuages.</p>
+          <div class="finale-preview-box" data-box="B">
+            <span class="finale-digit" data-digit="B">03</span>
+          </div>
+          <button type="button" class="btn-spell btn-comet-orbit" data-run-finale="B">
+            <svg class="orbit-svg" viewBox="0 0 240 60" preserveAspectRatio="none" aria-hidden="true">
+              <rect x="1.5" y="1.5" width="237" height="57" rx="28.5" class="orbit-track" />
+              <rect x="1.5" y="1.5" width="237" height="57" rx="28.5" class="orbit-comet" />
+            </svg>
+            <span class="btn-label">Simuler 03 → 00</span>
+          </button>
+        </article>
+
+        <article class="finale-card" data-finale="C">
+          <span class="spell-num">PROPOSITION C</span>
+          <h3 class="finale-title">La Convergence des 6 Diamants</h3>
+          <p class="spell-copy">À <strong>03 → 02 → 01</strong>, six comètes colorées (saphir, or, rubis, améthyste, émeraude, ambre) s'échappent du sanctuaire et tourbillonnent en spirale serrée au-dessus du lac. À <strong>00</strong>, elles se percutent en un <strong>silence blanc d'une demi-seconde</strong> puis sculptent <strong>2027</strong> en traits incandescents.</p>
+          <div class="finale-preview-box" data-box="C">
+            <span class="finale-digit" data-digit="C">03</span>
+          </div>
+          <button type="button" class="btn-spell btn-lantern-flame" data-run-finale="C">
+            <span class="flame-core"></span>
+            <span class="flame-dot"></span>
+            <span class="btn-label">Simuler 03 → 00</span>
+          </button>
+        </article>
+      </div>
+    </section>
+
+    <div id="selection-toast" class="selection-toast" aria-live="polite">
+      Dis-moi ton numéro de bouton (<strong>01</strong>, <strong>02</strong>, <strong>03</strong> ou <strong>04</strong>) et ta mise en scène des 3 secondes (<strong>A</strong>, <strong>B</strong> ou <strong>C</strong>).
+    </div>
+  </main>
+
   <script type="module" src="./js/preview-boutons.js"></script>
 </body>
 </html>

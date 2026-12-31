@@ -11,7 +11,6 @@ import * as THREE from '../vendor/three/three.module.min.js';
 import { GLTFLoader } from '../vendor/three/loaders/GLTFLoader.js';
 import { WISHES, FIREWORK_PALETTE } from './config.js';
 import { buildCinematicNightEnv } from './bifrost-shaders.js';
-import { samplePointsFromPixels } from './text-sampler.js';
 
 /**
  * @brief Genere une texture Canvas douce (nuage, etincelle, petale, halo lanterne ou mandala mystique).
@@ -70,28 +69,6 @@ function createSoftSprite(kind) {
   const tex = new THREE.CanvasTexture(cvs);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
-}
-
-/**
- * @brief Echantillonne un texte ('2026', '2027') en constellation de points 3D pointilles.
- * @param {string} text Texte cible.
- * @param {number} maxPts Nombre maximal de points.
- * @return {Array<{x: number, y: number}>} Points centres.
- */
-function sampleSkyText3D(text, maxPts = 260) {
-  const cvs = document.createElement('canvas');
-  cvs.width = 480;
-  cvs.height = 140;
-  const ctx = cvs.getContext('2d', { willReadFrequently: true });
-  if (!ctx) return [];
-  ctx.fillStyle = '#FFFFFF';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.font = '700 108px "Cormorant Garamond", Georgia, serif';
-  ctx.fillText(text, 240, 72);
-  const data = ctx.getImageData(0, 0, 480, 140).data;
-  const pts = samplePointsFromPixels(data, 480, 140, { step: 5, alphaThreshold: 140, maxPoints: maxPts, seed: 2027 });
-  return pts.map((p) => ({ x: (p.x - 240) * 0.032, y: (72 - p.y) * 0.032 }));
 }
 
 /**
@@ -560,19 +537,7 @@ export function createScene3D2027(canvas, options = {}) {
   scene.add(new THREE.Points(petalGeo, petalMat));
   let petalsActive = false;
 
-  // Pointilles 3D « 2026 -> 2027 » au-dessus du lac et des montagnes
-  const pts2026 = sampleSkyText3D('2026', isMobileInit ? 150 : 250);
-  const pts2027 = sampleSkyText3D('2027', isMobileInit ? 150 : 250);
-  const maxDotCount = Math.max(pts2026.length, pts2027.length, 1);
-  const dotPos = new Float32Array(maxDotCount * 3);
-  const dotGeo = new THREE.BufferGeometry();
-  dotGeo.setAttribute('position', new THREE.BufferAttribute(dotPos, 3));
-  const dotMat = new THREE.PointsMaterial({
-    map: sparkTex, color: '#FFE08A', size: 0.30, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false,
-  });
-  const dotTextCloud = new THREE.Points(dotGeo, dotMat);
-  dotTextCloud.position.set(3.2, 8.2, -13.5);
-  scene.add(dotTextCloud);
+  // Calligraphie vectorielle en traits de lumiere geree par SVG (zero billes dotTextCloud !)
 
   // Feux d'artifice 3D
   const sparks = [];
@@ -718,7 +683,23 @@ export function createScene3D2027(canvas, options = {}) {
   let burstPower = 0;
   let scheduled = [];
   let autoTimer = 0;
-  let dotMode = 'NONE';
+  let lastFinalSec = 0;
+
+  /**
+   * @brief Lance le Climax des 3 dernieres secondes (03 -> 02 -> 01) : neige suspendue + envol des lanternes du lac !
+   */
+  const startFinalThree = () => {
+    sound?.unlock();
+    if (act === 'FINAL_THREE' || act === 'CELEBRATION') return;
+    if (reducedMotion) {
+      startCelebration();
+      return;
+    }
+    act = 'FINAL_THREE';
+    actTime = 0;
+    lastFinalSec = 4;
+    options.onActChange?.('FINAL_THREE');
+  };
 
   const setStoneRemoved = (stoneId) => {
     removedStoneId = stoneId || null;
@@ -798,26 +779,33 @@ export function createScene3D2027(canvas, options = {}) {
     act = 'CELEBRATION';
     actTime = 0;
     scheduled = [];
-    dotMode = '2026';
     sanctuaryCore.visible = false;
     removedStoneId = null;
     options.onActChange?.('CELEBRATION');
     sound?.playChime();
     releasePetals();
+    options.onYearStroke?.('2026');
 
-    scheduled.push({ at: 0.2, fn: () => explodeAt(new THREE.Vector3(3.2, 8.2, -13.5), '#FFD06A', 1.28, null) });
-    scheduled.push({ at: 2.1, fn: () => { dotMode = '2027'; explodeAt(new THREE.Vector3(3.2, 8.2, -13.5), '#58C4FF', 1.35, null); } });
+    scheduled.push({ at: 0.15, fn: () => explodeAt(new THREE.Vector3(3.2, 8.2, -13.5), '#FFD06A', 1.32, null) });
+    scheduled.push({
+      at: 2.05,
+      fn: () => {
+        options.onYearStroke?.('2027');
+        explodeAt(new THREE.Vector3(3.2, 8.2, -13.5), '#66C4FF', 1.4, null);
+      },
+    });
+    scheduled.push({ at: 4.1, fn: () => options.onYearStroke?.(null) });
     WISHES.slice(0, 5).forEach((wish, i) => {
       const tx = 1.0 + (i % 2 === 0 ? -4.2 : 6.4) + (i % 3) * 1.4;
       scheduled.push({
-        at: 4.3 + i * 2.0,
+        at: 4.4 + i * 2.0,
         fn: () => launch3D(tx, 9.0 + (i % 2) * 1.8, -14.0, wish.color, 1.1, wish.label),
       });
     });
     scheduled.push({
       at: 15.0,
       fn: () => {
-        dotMode = 'FADE';
+        options.onYearStroke?.(null);
         act = 'SANCTUARY';
         actTime = 0;
         lookBiasYaw = 0.04;
@@ -843,7 +831,7 @@ export function createScene3D2027(canvas, options = {}) {
     petalMat.opacity = 0;
     sanctuaryCore.visible = false;
     removedStoneId = null;
-    dotMode = 'NONE';
+    options.onYearStroke?.(null);
     lookBiasYaw = -0.12;
     lookBiasPitch = 0.08;
     act = reducedMotion ? 'SANCTUARY' : 'COUNTDOWN';
@@ -912,6 +900,15 @@ export function createScene3D2027(canvas, options = {}) {
 
     if (act === 'COUNTDOWN' && Date.now() >= new Date('2027-01-01T00:00:00').getTime()) {
       startCelebration();
+    } else if (act === 'FINAL_THREE') {
+      const secLeft = Math.max(1, Math.ceil(3.0 - actTime));
+      if (secLeft !== lastFinalSec && actTime < 3.0) {
+        lastFinalSec = secLeft;
+        options.onFinalThreeTick?.(secLeft);
+      }
+      if (actTime >= 3.0) {
+        startCelebration();
+      }
     } else if (act === 'CELEBRATION') {
       for (let i = scheduled.length - 1; i >= 0; i -= 1) {
         if (actTime >= scheduled[i].at) {
@@ -951,7 +948,12 @@ export function createScene3D2027(canvas, options = {}) {
     const uLanterns = alpineLake.uniforms.uLanterns.value;
     for (let i = 0; i < waterLanterns.length; i += 1) {
       const wl = waterLanterns[i];
-      if (!wl.onWater) {
+      if (act === 'FINAL_THREE') {
+        // Inversion gravitationnelle pendant les 3 dernieres secondes : les lanternes du lac s'elevent ensemble vers le ciel !
+        wl.onWater = false;
+        wl.holder.position.y += (0.85 + (i % 3) * 0.25) * dt;
+        wl.rippleStrength = 1.6;
+      } else if (!wl.onWater) {
         wl.holder.position.y -= wl.vy * dt;
         wl.holder.position.x += Math.sin(elapsed * 0.8 + wl.phase) * 0.18 * dt;
         if (wl.holder.position.y <= -0.12) {
@@ -1006,9 +1008,11 @@ export function createScene3D2027(canvas, options = {}) {
 
     snowPoints.visible = snowEnabled;
     if (snowEnabled) {
+      // Pendant les 3 dernieres secondes (FINAL_THREE), la neige se fige presque en suspension dans l'air !
+      const snowTimeScale = act === 'FINAL_THREE' ? 0.04 : 1.0;
       const sArr = snowGeo.attributes.position.array;
       for (let i = 0; i < snowCount; i += 1) {
-        sArr[i * 3 + 1] -= snowVel[i] * dt;
+        sArr[i * 3 + 1] -= snowVel[i] * dt * snowTimeScale;
         if (sArr[i * 3 + 1] < 0) sArr[i * 3 + 1] = 15.5;
       }
       snowGeo.attributes.position.needsUpdate = true;
@@ -1023,21 +1027,6 @@ export function createScene3D2027(canvas, options = {}) {
         if (pArr[i * 3 + 1] < 0.2) pArr[i * 3 + 1] = 10.5;
       }
       petalGeo.attributes.position.needsUpdate = true;
-    }
-
-    if (dotMode === '2026' || dotMode === '2027') {
-      dotMat.opacity = Math.min(0.95, dotMat.opacity + dt * 2.2);
-      const tgt = dotMode === '2026' ? pts2026 : pts2027;
-      const dArr = dotGeo.attributes.position.array;
-      for (let i = 0; i < maxDotCount; i += 1) {
-        const p = tgt[i % tgt.length];
-        dArr[i * 3] += (p.x - dArr[i * 3]) * Math.min(1, dt * 6.0);
-        dArr[i * 3 + 1] += (p.y - dArr[i * 3 + 1]) * Math.min(1, dt * 6.0);
-        dArr[i * 3 + 2] += (Math.sin(elapsed * 2 + i) * 0.1 - dArr[i * 3 + 2]) * Math.min(1, dt * 4.0);
-      }
-      dotGeo.attributes.position.needsUpdate = true;
-    } else if (dotMat.opacity > 0.01) {
-      dotMat.opacity = Math.max(0, dotMat.opacity - dt * 1.4);
     }
 
     for (let i = rockets.length - 1; i >= 0; i -= 1) {
@@ -1089,6 +1078,7 @@ export function createScene3D2027(canvas, options = {}) {
   rafId = window.requestAnimationFrame(tick);
 
   return {
+    startFinalThree,
     startCelebration,
     enterExplore,
     replay,
