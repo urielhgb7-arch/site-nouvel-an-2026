@@ -113,12 +113,29 @@ function bootstrap() {
     }
   };
 
+  // Horloge reelle en direct jusqu'au 1er janvier 2027 00:00:00 (ou 00:00:00 si depasse)
+  const targetMidnight = new Date('2027-01-01T00:00:00').getTime();
+  const formatRemaining = () => {
+    const diffMs = Math.max(0, targetMidnight - Date.now());
+    const totalSec = Math.floor(diffMs / 1000);
+    const hh = String(Math.floor(totalSec / 3600)).padStart(2, '0');
+    const mm = String(Math.floor((totalSec % 3600) / 60)).padStart(2, '0');
+    const ss = String(totalSec % 60).padStart(2, '0');
+    return `${hh}:${mm}:${ss}`;
+  };
+  if (countdownEl) countdownEl.textContent = formatRemaining();
+  window.setInterval(() => {
+    if (countdownEl && scene3d?.getAct() === 'COUNTDOWN') {
+      countdownEl.textContent = formatRemaining();
+    }
+  }, 500);
+
   const scene3d = createScene3D2027(canvas, {
     sound,
     reducedMotion,
     onActChange: syncActUi,
-    onCountdown: (sec) => {
-      if (countdownEl) countdownEl.textContent = `00:0${sec}`;
+    onCountdown: () => {
+      if (countdownEl) countdownEl.textContent = formatRemaining();
     },
     onWishChange: (label, color, xPct, yPct) => {
       wishFloat.textContent = label;

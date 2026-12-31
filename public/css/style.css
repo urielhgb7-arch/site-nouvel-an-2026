@@ -77,6 +77,22 @@ body {
   color: var(--ink-soft);
 }
 
+.love-badge {
+  position: fixed;
+  top: 20px;
+  right: 26px;
+  padding: 6px 14px;
+  border: 1px solid var(--gold-line);
+  background: rgba(6, 12, 26, 0.58);
+  backdrop-filter: blur(8px);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.24em;
+  color: var(--gold);
+  z-index: 4;
+  pointer-events: none;
+}
+
 .hud-layer {
   position: fixed;
   inset: 0;

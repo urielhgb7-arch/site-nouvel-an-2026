@@ -447,8 +447,9 @@ export function createScene3D2027(canvas, options = {}) {
   const raycaster = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
 
-  // Chargement PBR 3D (clairiere + hangar + sapins)
-  new GLTFLoader().load('/assets/scene-nouvel-an.glb', (gltf) => {
+  // Chargement PBR 3D (clairiere + hangar + sapins) + remplacement des sapins par nordic-spruce-hq.glb !
+  const gltfLoader = new GLTFLoader();
+  gltfLoader.load('/assets/scene-nouvel-an.glb', (gltf) => {
     gltf.scene.traverse((obj) => {
       if (obj.name.startsWith('Num_')) obj.visible = false;
       if (obj.isMesh && obj.material) {
@@ -468,6 +469,64 @@ export function createScene3D2027(canvas, options = {}) {
     });
     scene.add(gltf.scene);
     options.onReady?.();
+  });
+
+  // Charge le modele Blender sculpte des lanternes hexagonales (lantern-3d.glb)
+  gltfLoader.load('/assets/lantern-3d.glb', (gltf) => {
+    const lanternTpl = gltf.scene;
+    const spots = [
+      [-1.95, 3.32, -5.1],
+      [0.0, 3.38, -5.1],
+      [1.95, 3.32, -5.1],
+      [-1.5, 3.28, -6.9],
+      [1.5, 3.28, -6.9],
+    ];
+    lanterns.forEach((l, idx) => {
+      const clone = lanternTpl.clone(true);
+      clone.scale.setScalar(0.86);
+      clone.position.set(0, -0.58, 0);
+      l.group.add(clone);
+      if (spots[idx]) l.group.position.set(spots[idx][0], spots[idx][1] + 0.35, spots[idx][2]);
+    });
+  });
+
+  // Ajoute les epiceas boreaux sculptes haute qualite (nordic-spruce-hq.glb) en premier plan !
+  gltfLoader.load('/assets/nordic-spruce-hq.glb', (gltf) => {
+    const spruceTpl = gltf.scene;
+    const placements = [
+      [-6.8, -0.1, -3.8, 1.15, 0.4],
+      [6.9, -0.1, -3.6, 1.18, 1.8],
+      [-8.4, -0.1, -8.8, 1.32, 2.5],
+      [8.2, -0.1, -9.2, 1.28, 0.9],
+    ];
+    for (const [px, py, pz, sc, ry] of placements) {
+      const tree = spruceTpl.clone(true);
+      tree.position.set(px, py, pz);
+      tree.scale.setScalar(sc);
+      tree.rotation.y = ry;
+      scene.add(tree);
+    }
+  });
+
+  // Charge les 6 Pierres d'Infini taille emeraude sculptees sous Blender (infinity-stones.glb)
+  gltfLoader.load('/assets/infinity-stones.glb', (gltf) => {
+    const nameToId = {
+      Stone_Space: 'card-space',
+      Stone_Power: 'card-power',
+      Stone_Reality: 'card-reality',
+      Stone_Time: 'card-time',
+      Stone_Mind: 'card-mind',
+      Stone_Soul: 'card-soul',
+    };
+    gltf.scene.traverse((obj) => {
+      const id = nameToId[obj.name];
+      if (!id) return;
+      const orb = stoneOrbs.find((s) => s.id === id);
+      if (orb && obj.isMesh) {
+        orb.crystal.geometry = obj.geometry;
+        orb.crystal.scale.setScalar(0.92);
+      }
+    });
   });
 
   // Etat : 'COUNTDOWN' (auto des l'arrivee!) | 'CELEBRATION' | 'SANCTUARY' | 'EXPLORE'
@@ -679,12 +738,10 @@ export function createScene3D2027(canvas, options = {}) {
     actTime += dt;
 
     if (act === 'COUNTDOWN') {
-      const left = Math.max(0, Math.ceil(5.0 - actTime));
-      if (left !== lastCount && left > 0) {
-        lastCount = left;
-        options.onCountdown?.(left);
+      // Reste sur le decompte reel HH:MM:SS jusqu'au clic sur « Tester minuit » (ou minuit reel !)
+      if (Date.now() >= new Date('2027-01-01T00:00:00').getTime()) {
+        startCelebration();
       }
-      if (actTime >= 5.0) startCelebration();
     } else if (act === 'CELEBRATION') {
       for (let i = scheduled.length - 1; i >= 0; i -= 1) {
         if (actTime >= scheduled[i].at) {
