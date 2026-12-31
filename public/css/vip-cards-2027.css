@@ -1,0 +1,146 @@
+/**
+ * @file vip-cards-2027.css
+ * @brief Complement modulaire VIP 2027 : QR code scannable sur la carte, bouton Telecharger
+ *        exterieur, badges personnels et nuee de papillons flottants (respect 320px & reduced-motion).
+ */
+
+#card-holder {
+  margin-top: 30px;
+}
+
+.vip-tags-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin: 0 0 14px;
+}
+
+.vip-tag-chip {
+  font-size: 0.64rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  opacity: 0.82;
+  white-space: nowrap;
+}
+
+/* Pied de carte : Signature + sceau VOUH S1 a gauche, QR code scannable a droite */
+.vip-card-footer-qr {
+  width: 100%;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 14px;
+  text-align: left !important;
+  padding-top: 16px;
+}
+
+.vip-sig-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+
+.vip-qr-block {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.vip-qr-canvas {
+  width: 78px;
+  height: 78px;
+  border-radius: 10px;
+  background: #ffffff;
+  padding: 5px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28);
+  display: block;
+}
+
+.vip-qr-hint {
+  font-size: 0.56rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0.72;
+  white-space: nowrap;
+}
+
+/* Bouton Telecharger exterieur en bas de page */
+.da-btn-download {
+  border-color: var(--stone-accent, var(--gold));
+  background: rgba(255, 255, 255, 0.12);
+  font-weight: 600;
+}
+
+body[data-scene='day'] .da-btn-download {
+  background: #ffffff;
+  border-color: var(--stone-accent, #7c3aed);
+  color: #1f172a;
+}
+
+/* Positionnement des stickers Nano Banana die-cut (sans couvrir le QR code) */
+.vip-sticker-corner {
+  width: 82px;
+  height: 82px;
+  filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.36));
+}
+
+.vip-pos-mr {
+  top: 44%;
+  right: -34px;
+  transform: translateZ(38px) rotate(11deg);
+}
+
+/* Nuee de papillons en relief 3D pour violet-papillon */
+.vip-swarm-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4;
+  transform-style: preserve-3d;
+}
+
+.vip-swarm-item {
+  position: absolute;
+  object-fit: contain;
+  animation: vipButterflyFlutter 5.6s ease-in-out infinite;
+  filter: drop-shadow(0 6px 10px rgba(43, 20, 69, 0.28));
+}
+
+.vip-sw-1 { top: -24px; left: -24px; width: 64px; height: 64px; transform: translateZ(44px) rotate(-14deg); animation-delay: 0s; }
+.vip-sw-2 { top: -20px; right: -22px; width: 58px; height: 58px; transform: translateZ(42px) rotate(16deg); animation-delay: -1.1s; }
+.vip-sw-3 { top: 24%; left: -30px; width: 48px; height: 48px; transform: translateZ(38px) rotate(-22deg); animation-delay: -2.2s; }
+.vip-sw-4 { top: 36%; right: -28px; width: 52px; height: 52px; transform: translateZ(40px) rotate(18deg); animation-delay: -3.0s; }
+.vip-sw-5 { bottom: 26%; left: -26px; width: 46px; height: 46px; transform: translateZ(36px) rotate(-10deg); animation-delay: -1.7s; }
+.vip-sw-6 { bottom: 18%; right: -26px; width: 50px; height: 50px; transform: translateZ(38px) rotate(12deg); animation-delay: -4.1s; }
+
+@keyframes vipButterflyFlutter {
+  0%, 100% { margin-top: 0; }
+  50% { margin-top: -7px; }
+}
+
+@media (max-width: 540px) {
+  .vip-qr-canvas { width: 66px; height: 66px; padding: 4px; }
+  .vip-sticker-corner { width: 54px; height: 54px; }
+  .vip-pos-mr { top: 44%; right: -6px; }
+  .vip-swarm-item { width: 38px; height: 38px; }
+  .vip-sw-1 { top: -12px; left: -4px; }
+  .vip-sw-2 { top: -10px; right: -4px; }
+  .vip-sw-3 { top: 24%; left: -8px; }
+  .vip-sw-4 { top: 36%; right: -8px; }
+  .vip-sw-5 { bottom: 24%; left: -8px; }
+  .vip-sw-6 { bottom: 16%; right: -8px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vip-swarm-item { animation: none !important; }
+}

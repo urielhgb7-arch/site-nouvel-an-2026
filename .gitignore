@@ -12,3 +12,9 @@ blender/textures_env/
 blender/generated_1to1/
 __pycache__/
 *.pyc
+CARTES_2027_BROUILLON.md
+cartes.json
+cartes-2027.json
+.cards-keys.json
+LIENS.md
+liens.csv

@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Planche Finale · Système Duo VOUH (S1 Interlock + S9 Quadrant)</title>
+  <link id="live-favicon" rel="icon" type="image/svg+xml" href="./assets/favicon-vouh-s1-winter.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,500&family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/preview-logo-vouh.css" />
+</head>
+<body data-theme="night" data-render="25d" data-winter="off" data-palette="p1-carbon-ivory" data-ui-state="ideal">
+  <a class="skip-link" href="#main-content">Aller au contenu principal</a>
+
+  <header class="da-bar">
+    <div class="da-bar-inner">
+      <div class="da-title-block">
+        <p class="da-eyebrow">STAGE 1B · PLANCHE FINALE DUO VOUH · US-13</p>
+        <h1 class="da-heading">Système Duo VOUH : S1 Symbole &amp; S9 Sceau</h1>
+      </div>
+      <nav class="da-nav" aria-label="Navigation principale">
+        <a class="da-btn da-link-btn" href="./cartes-preview.html">Planche Cartes 3D</a>
+        <a class="da-btn da-link-btn" href="./index.html">Retour au Lac 3D</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main-content" class="board-wrap">
+    <p class="board-intro">
+      Planche de validation finale du système modulaire <strong>VOUH</strong> : <strong>[S1] Interlock</strong> assure la lisibilité maximale en favicon (<code>16px</code> / <code>32px</code>) et barre d'outils, tandis que <strong>[S9] Quadrant VO/UH</strong> porte le sceau complet 4 glyphes en avatar et hero 2.5D (gouttière élargie à <code>14</code> unités et extrusion calibrée à <code>dx +9, dy +9</code> pour zéro chevauchement).
+    </p>
+
+    <section class="control-dock" aria-label="Commandes de prévisualisation">
+      <div class="control-group" role="group" aria-labelledby="lbl-render">
+        <span id="lbl-render" class="control-label">Mode Rendu</span>
+        <div class="control-row">
+          <button type="button" class="da-btn" data-render-btn="25d" aria-pressed="true">2.5D Extrudé (Style e-freeshop)</button>
+          <button type="button" class="da-btn" data-render-btn="2d" aria-pressed="false">2D Plat (Universel)</button>
+        </div>
+      </div>
+
+      <div class="control-group" role="group" aria-labelledby="lbl-winter">
+        <span id="lbl-winter" class="control-label">Saison</span>
+        <div class="control-row">
+          <button type="button" id="winter-toggle-btn" class="da-btn da-btn-winter" aria-pressed="false">
+            <span class="winter-dot" aria-hidden="true"></span>
+            <span>Saison Hiver (Bonnet) : <strong id="winter-state-text">OFF</strong></span>
+          </button>
+        </div>
+      </div>
+
+      <div class="control-group" role="group" aria-labelledby="lbl-theme">
+        <span id="lbl-theme" class="control-label">Thème Page</span>
+        <div class="control-row">
+          <button type="button" class="da-btn" data-theme-btn="night" aria-pressed="true">Fond Nuit</button>
+          <button type="button" class="da-btn" data-theme-btn="day" aria-pressed="false">Fond Clair</button>
+        </div>
+      </div>
+
+      <div class="control-group control-group-wide" role="group" aria-labelledby="lbl-palette">
+        <span id="lbl-palette" class="control-label">Palettes Signature Non-IKEA (6 variantes)</span>
+        <div class="control-row">
+          <button type="button" class="da-btn" data-palette-btn="p1-carbon-ivory" aria-pressed="true">P1 · Carbone &amp; Ivoire Titane</button>
+          <button type="button" class="da-btn" data-palette-btn="p2-ivory-carmine" aria-pressed="false">P2 · Ivoire &amp; Carmin Chirurgical</button>
+          <button type="button" class="da-btn" data-palette-btn="p3-ivory-emerald" aria-pressed="false">P3 · Ivoire &amp; Émeraude Boréale</button>
+          <button type="button" class="da-btn" data-palette-btn="p4-obsidian-copper" aria-pressed="false">P4 · Obsidienne &amp; Cuivre Brûlé</button>
+          <button type="button" class="da-btn" data-palette-btn="p5-platinum-amethyst" aria-pressed="false">P5 · Platine &amp; Améthyste Nocturne</button>
+          <button type="button" class="da-btn" data-palette-btn="p6-glacier-cyan" aria-pressed="false">P6 · Glacier &amp; Cyan Polaire</button>
+        </div>
+      </div>
+
+      <div class="control-group control-group-wide" role="group" aria-labelledby="lbl-states">
+        <span id="lbl-states" class="control-label">États UI (5 états)</span>
+        <div class="control-row">
+          <button type="button" class="da-btn" data-state-btn="ideal" aria-pressed="true">Ideal</button>
+          <button type="button" class="da-btn" data-state-btn="empty" aria-pressed="false">Empty / Grille construction</button>
+          <button type="button" class="da-btn" data-state-btn="loading" aria-pressed="false">Loading / Tracé filaire</button>
+          <button type="button" class="da-btn" data-state-btn="edge" aria-pressed="false">Edge / 16px &amp; Monochrome</button>
+          <button type="button" class="da-btn" data-state-btn="success" aria-pressed="false">Success / Appliqué onglet</button>
+        </div>
+      </div>
+    </section>
+
+    <div id="live-status" class="live-status" role="status" aria-live="polite">
+      Rendu actif : 2.5D Extrudé · Saison Hiver OFF · Palette P1 Carbone &amp; Ivoire Titane · État Ideal.
+    </div>
+
+    <section aria-labelledby="duo-section-title">
+      <div class="section-head">
+        <h2 id="duo-section-title" class="section-title">I. Duo Complémentaire : [S1] Symbole Compact + [S9] Sceau Complet</h2>
+        <p class="section-sub">Comparaison directe des rôles : micro-tailles d'onglet sur S1, sceau 4 glyphes haute définition sur S9.</p>
+      </div>
+      <div id="proposals-grid" class="duo-grid"></div>
+    </section>
+
+    <section class="palettes-section" aria-labelledby="palettes-section-title">
+      <div class="section-head">
+        <h2 id="palettes-section-title" class="section-title">II. Comparatif Instantané des 6 Palettes Signature sur le Duo S1 + S9</h2>
+        <p class="section-sub">Aperçu simultané des 6 palettes sur leur fond signature sans cliquer. Clique sur une carte palette pour l'appliquer en haut.</p>
+      </div>
+      <div id="palettes-compare-grid" class="palettes-compare-grid"></div>
+    </section>
+  </main>
+
+  <footer class="da-footer">
+    <div class="da-footer-inner">
+      <p class="footer-spec">Planche Finale Duo VOUH · CSP stricte (0 style/script inline) · WCAG 2.2 AA · S1 dx+11 / S9 dx+9 / Favicon rx=22</p>
+      <p class="footer-note">Validation visuelle finale requise avant intégration dans public/index.html.</p>
+    </div>
+  </footer>
+
+  <script type="module" src="./js/preview-logo-vouh.js"></script>
+</body>
+</html>

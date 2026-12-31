@@ -1,0 +1,158 @@
+/**
+ * @file vouh-brand.css
+ * @brief Marque personnelle VOUH S1 (P5 Platine & Amethyste) avec bonnet de Noel anime
+ *        (balancement doux 60 fps, pompon scintillant, CSP strict, responsive 320px).
+ */
+
+.vouh-brand-pill {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 5px 12px 5px 6px;
+  min-height: 40px;
+  border-radius: 999px;
+  background: rgba(13, 10, 23, 0.72);
+  border: 1px solid rgba(157, 92, 255, 0.42);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(10px);
+  color: #f4f6fa;
+  text-decoration: none;
+  font-family: 'DM Sans', system-ui, sans-serif;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  line-height: 1;
+}
+
+.vouh-brand-icon-only {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.vouh-brand-center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 10px;
+}
+
+.vouh-carte-brand {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 8px;
+}
+
+.vouh-mark-svg {
+  width: 32px;
+  height: 32px;
+  display: block;
+  overflow: visible;
+  filter: drop-shadow(0 4px 10px rgba(157, 92, 255, 0.34));
+}
+
+.vouh-brand-lg .vouh-mark-svg {
+  width: 44px;
+  height: 44px;
+}
+
+.vouh-mark-label {
+  color: #f4f6fa;
+  white-space: nowrap;
+}
+
+/* Animation festive du bonnet de Noel (doux balancement + rebond du pompon) */
+.vouh-santa-hat {
+  transform-box: fill-box;
+  transform-origin: 35% 88%;
+  animation: vouhHatSway 3.4s ease-in-out infinite;
+}
+
+.vouh-hat-pom {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: vouhPomPulse 2.6s ease-in-out infinite;
+}
+
+.vouh-sparkle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: vouhSparkleTwinkle 2.8s ease-in-out infinite;
+}
+
+@keyframes vouhHatSway {
+  0%, 100% {
+    transform: rotate(-3deg) translateY(0);
+  }
+  45% {
+    transform: rotate(5.5deg) translateY(-1px);
+  }
+  72% {
+    transform: rotate(-1.5deg) translateY(0.5px);
+  }
+}
+
+@keyframes vouhPomPulse {
+  0%, 100% {
+    transform: scale(1) translate(0, 0);
+  }
+  45% {
+    transform: scale(1.14) translate(1px, -1px);
+  }
+}
+
+@keyframes vouhSparkleTwinkle {
+  0%, 100% {
+    opacity: 0.25;
+    transform: scale(0.7);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.18);
+  }
+}
+
+.da-brand-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* Sur tres petits ecrans, on garde uniquement l'icone pour ne jamais toucher le chrono */
+@media (max-width: 520px) {
+  .hud-top {
+    padding: 12px;
+    gap: 8px;
+  }
+
+  .hud-top .vouh-brand-pill {
+    padding: 4px;
+    min-width: 40px;
+    justify-content: center;
+  }
+
+  .hud-top .countdown-top {
+    left: 60px;
+    top: 12px;
+    transform: none;
+  }
+
+  .hud-top .vouh-mark-label {
+    display: none;
+  }
+
+  .hud-top .vouh-mark-svg {
+    width: 30px;
+    height: 30px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vouh-santa-hat,
+  .vouh-hat-pom,
+  .vouh-sparkle {
+    animation: none !important;
+  }
+}

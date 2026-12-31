@@ -63,11 +63,17 @@ export function createRenderer2D5(canvas, options = {}) {
     speed: 0.008 + (i % 5) * 0.003,
     isMusical: i < musicTrackCount,
     musicTrackIdx: i < musicTrackCount ? i : -1,
+    isMarked: false,
+    wishData: null,
     phase: i * 1.7,
     hue: 36 + (i % 4) * 4,
   }));
 
   const ripples = [];
+  const snowDrifts = [];
+  const snowPuffs = [];
+  let windGustBoost = 0;
+  let markedCount = 0;
   const fw = createFireworksPhysics({
     maxStars: isLite ? 480 : 1100,
     maxSmoke: 24,
@@ -120,18 +126,33 @@ export function createRenderer2D5(canvas, options = {}) {
     drawRidge(th * 0.96, th * 0.34, 3.2, '#132032', px * 18);
     drawRidge(th * 0.99, th * 0.22, 4.4, '#08101c', px * 32);
 
-    // Cabane en bois + sapins silhouette sur la berge gauche
+    // Cabane en bois + sapins courbes par le vent sur la berge gauche
     const bx = tw * 0.14 + px * 42;
+    const gust = 0.4 + 0.6 * Math.pow(0.5 + 0.5 * Math.sin(elapsed * 0.45), 2.0) + windGustBoost * 1.8;
     g.fillStyle = '#0c141d';
     for (let i = 0; i < 6; i += 1) {
-      const tx = bx - 80 + i * 38;
+      const tx = bx - 64 + i * 38;
       const tth = 88 + (i % 3) * 28;
+      const sway = (Math.sin(elapsed * 1.4 + i * 1.3) + 0.45) * gust * (8 + (i % 3) * 3);
       g.beginPath();
-      g.moveTo(tx, th);
-      g.lineTo(tx + 24, th - tth);
-      g.lineTo(tx + 48, th);
+      g.moveTo(tx + 24, th);
+      g.quadraticCurveTo(tx + 24 + sway * 0.35, th - tth * 0.5, tx + 24 + sway, th - tth);
+      g.lineTo(tx + 46 + sway * 0.25, th - tth * 0.28);
+      g.lineTo(tx + 42, th);
       g.closePath();
       g.fill();
+      for (let tier = 0; tier < 3; tier += 1) {
+        const ty = th - tth * (0.28 + tier * 0.24);
+        const tsx = tx + 24 + sway * (0.28 + tier * 0.32);
+        const span = 28 - tier * 6;
+        g.beginPath();
+        g.moveTo(tsx, ty - 18);
+        g.quadraticCurveTo(tsx - span * 0.7, ty + 2, tsx - span, ty + 14);
+        g.lineTo(tsx + span, ty + 14);
+        g.quadraticCurveTo(tsx + span * 0.7, ty + 2, tsx, ty - 18);
+        g.closePath();
+        g.fill();
+      }
     }
     g.fillStyle = '#1b1410';
     g.fillRect(bx - 10, th - 68, 128, 68);
@@ -229,6 +250,7 @@ export function createRenderer2D5(canvas, options = {}) {
     }
 
     fw.step(dt);
+    windGustBoost *= Math.pow(0.68, dt);
     const horizonY = Math.round(h * 0.58);
 
     // 1) Dessin ciel + montagnes + cabane + feux
@@ -260,7 +282,7 @@ export function createRenderer2D5(canvas, options = {}) {
       ctx.globalAlpha = 1;
     }
 
-    // 3) Berge courbe organique enneigee + 3 personnages + ponton
+    // 3) Berge courbe organique enneigee + neige rassemblee interactive + 3 personnages + ponton
     ctx.fillStyle = '#53687e';
     ctx.beginPath();
     ctx.moveTo(0, horizonY + 12);
@@ -268,6 +290,32 @@ export function createRenderer2D5(canvas, options = {}) {
     ctx.lineTo(0, h);
     ctx.closePath();
     ctx.fill();
+
+    // Bourrelets de neige deplaces/rassembles par le doigt
+    for (const d of snowDrifts) {
+      ctx.fillStyle = 'rgba(20, 32, 50, 0.42)';
+      ctx.beginPath();
+      ctx.ellipse(d.x, d.y + 3, 12, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(220, 234, 248, 0.66)';
+      ctx.beginPath();
+      ctx.ellipse(d.x, d.y - 4, 15, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    for (let i = snowPuffs.length - 1; i >= 0; i -= 1) {
+      const pf = snowPuffs[i];
+      pf.life -= dt;
+      if (pf.life <= 0) { snowPuffs.splice(i, 1); continue; }
+      pf.x += pf.vx * dt;
+      pf.y += pf.vy * dt;
+      pf.vy += 120 * dt;
+      ctx.globalAlpha = Math.max(0, pf.life);
+      ctx.fillStyle = '#eef5ff';
+      ctx.beginPath();
+      ctx.arc(pf.x, pf.y, pf.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
 
     // Ponton & 3 silhouettes
     const px = w * 0.14 + parallaxX * 42 + pierFocus * 45;
@@ -283,15 +331,16 @@ export function createRenderer2D5(canvas, options = {}) {
       ctx.fill();
     });
 
-    // 4) Lanternes derivantes + trainées verticales brisees
-    lanterns.forEach((l) => {
-      if (!l.isMusical) {
+    // 4) Lanternes derivantes + trainées verticales brisees + etiquettes marquees
+    const markedLabels = [];
+    lanterns.forEach((l, i) => {
+      if (!l.isMusical && !l.isMarked) {
         l.y -= l.speed * dt * 0.4;
         if (l.y < 0.59) l.y = 0.94;
       }
       const lx = l.x * w + parallaxX * 22;
       const ly = l.y * h;
-      const activeBoost = l.isMusical && musicPlaying && l.musicTrackIdx === activeMusicIdx ? 1.4 : 1.0;
+      const activeBoost = (l.isMusical && musicPlaying && l.musicTrackIdx === activeMusicIdx) || l.isMarked ? 1.45 : 1.0;
       const flick = (0.85 + 0.15 * Math.sin(elapsed * 7 + l.phase)) * activeBoost;
       const sc = 0.5 + (l.y - 0.58) * 1.9;
 
@@ -303,6 +352,15 @@ export function createRenderer2D5(canvas, options = {}) {
       ctx.arc(lx, ly, 28 * sc * flick, 0, Math.PI * 2);
       ctx.fill();
 
+      if (l.isMarked) {
+        ctx.strokeStyle = 'rgba(255, 224, 138, 0.9)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.ellipse(lx, ly + 4 * sc, 13 * sc, 5 * sc, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        if (l.wishData) markedLabels.push({ id: i, x: lx, y: ly - 24 * sc, wish: l.wishData });
+      }
+
       ctx.fillStyle = '#ffda8c';
       ctx.fillRect(lx - 5 * sc, ly - 10 * sc, 10 * sc, 12 * sc);
 
@@ -311,6 +369,7 @@ export function createRenderer2D5(canvas, options = {}) {
         ctx.fillRect(lx - (5 - k * 0.25) * sc + Math.sin(elapsed * 3 + k) * 2.5, ly + 4 + k * 6 * sc, (10 - k * 0.5) * sc, 2.5);
       }
     });
+    options.onLanternLabelsUpdate?.(markedLabels);
 
     // 5) Ondes au toucher
     for (let i = ripples.length - 1; i >= 0; i -= 1) {
@@ -341,10 +400,44 @@ export function createRenderer2D5(canvas, options = {}) {
     focusPier: () => { targetPierFocus = 1; },
     resetCamera: () => { targetPierFocus = 0; },
     focusCharacter: () => { targetPierFocus = 1; },
-    sendWishLantern: () => {
-      sound?.playWaterPlop(1.0);
-      fw.launchShell(5.5, 11.2, -22, { type: 'willow', palette: 0, scale: 1.05 });
-      targetPierFocus = 0;
+    sendWishLantern: (wishData, opts = {}) => {
+      if (!opts.silent) sound?.playWaterPlop(1.0);
+      const slotBase = musicTrackCount;
+      const idx = slotBase + (markedCount % Math.max(1, lanterns.length - slotBase));
+      markedCount += 1;
+      const l = lanterns[idx];
+      if (l) {
+        l.isMarked = true;
+        l.wishData = wishData || null;
+        l.x = 0.28 + ((idx - slotBase) % 3) * 0.09;
+        l.y = 0.72 + Math.floor((idx - slotBase) / 3) * 0.07;
+      }
+      if (!opts.silent) {
+        fw.launchShell(5.5, 11.2, -22, { type: 'willow', palette: 0, scale: 1.05 });
+        targetPierFocus = 0.85;
+      }
+      return idx;
+    },
+    clearMarkedLanterns: () => {
+      markedCount = 0;
+      lanterns.forEach((l) => { l.isMarked = false; l.wishData = null; });
+      options.onLanternLabelsUpdate?.([]);
+    },
+    focusMarkedLantern: () => { targetPierFocus = 0.9; },
+    triggerWindGust: () => { windGustBoost = 1.0; },
+    clearSnowTrails: () => { snowDrifts.length = 0; snowPuffs.length = 0; },
+    launchShellType: (type) => { fw.launchShell(2 + Math.random() * 6, 11.2, -22, { type, scale: 1.25 }); },
+    interactSnowAt: (cx, cy) => {
+      const horizonY = h * 0.58;
+      if (cx < w * 0.26 && cy > horizonY + 12) {
+        if (snowDrifts.length > 120) snowDrifts.shift();
+        snowDrifts.push({ x: cx, y: cy });
+        for (let k = 0; k < 3; k += 1) {
+          snowPuffs.push({ x: cx, y: cy, vx: (Math.random() - 0.5) * 40, vy: -35 - Math.random() * 45, r: 1.5 + Math.random() * 2, life: 0.7 });
+        }
+        return true;
+      }
+      return false;
     },
     celebrateFriendWish: (name) => {
       fw.spawnSparkText(name, { x: 4, y: 10.6, z: -22, palette: 0, holdSec: 4.5 });
@@ -360,12 +453,16 @@ export function createRenderer2D5(canvas, options = {}) {
     tapAt(cx, cy, handlers = {}) {
       sound?.unlock();
       for (const l of lanterns) {
-        if (!l.isMusical) continue;
+        if (!l.isMusical && !l.isMarked) continue;
         const lx = l.x * w + parallaxX * 22;
         const ly = l.y * h;
-        if (Math.hypot(cx - lx, cy - ly) < 28) {
+        if (Math.hypot(cx - lx, cy - ly) < 30) {
           sound?.playWaterPlop(0.9);
-          handlers.onMusicLanternClick?.(l.musicTrackIdx);
+          if (l.isMarked && l.wishData && handlers.onWishLanternClick) {
+            handlers.onWishLanternClick(l.wishData);
+          } else if (l.isMusical) {
+            handlers.onMusicLanternClick?.(l.musicTrackIdx);
+          }
           return;
         }
       }

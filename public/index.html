@@ -11,16 +11,18 @@
   <meta property="og:description" content="Dépose une lanterne de vœu sur l'eau miroir et partage une carte verticale pour 2027." />
   <meta property="og:image" content="https://site-nouvel-an-2026-sooty.vercel.app/assets/og-2027.jpg" />
   <meta name="twitter:card" content="summary_large_image" />
-  <link rel="icon" type="image/svg+xml" href="./assets/favicon-vouh-s1.svg" />
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon-vouh-s1-winter.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=DM+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./css/style.css" />
+  <link rel="stylesheet" href="./css/vouh-brand.css" />
 </head>
 <body>
   <!-- TEMPS 1 : Chargement SVG 12 lanternes sur le lac -->
   <div id="ny-loader" class="ny-loader" role="status" aria-live="polite">
     <div class="ny-loader-card">
+      <div data-vouh-brand="center" aria-hidden="true"></div>
       <svg id="ny-lake-svg" class="ny-lake-svg" viewBox="0 0 320 210" aria-hidden="true">
         <defs>
           <linearGradient id="ny-mtn-grad" x1="0" y1="0" x2="0" y2="1">
@@ -55,6 +57,7 @@
   <!-- TEMPS 2 : Choix musical sur le lac floute -->
   <div id="music-choice-modal" class="glass-modal" hidden role="dialog" aria-modal="true" aria-labelledby="music-choice-title">
     <div class="glass-sheet music-choice-dialog">
+      <div data-vouh-brand="center" aria-hidden="true"></div>
       <p class="eyebrow">VEILLÉE AU LAC · 2027</p>
       <h1 id="music-choice-title" class="sheet-title">Choisis ta musique pour entrer</h1>
       <p class="sheet-sub">Chaque titre anime une lanterne sur l’eau noire. Tu pourras en changer dans le dock.</p>
@@ -73,8 +76,12 @@
 
   <canvas id="scene-canvas" aria-label="Scène nocturne interactive du lac et des lanternes"></canvas>
 
+  <!-- Etiquettes projetees a cote des lanternes de voeux marquees (cliquables) -->
+  <div id="marked-lantern-labels" class="marked-lantern-labels" aria-live="polite"></div>
+
   <!-- Compte a rebours minimal en haut -->
   <header class="hud-top" aria-label="Compte à rebours vers 2027">
+    <a href="./index.html" data-vouh-brand="pill" aria-label="VOUH · Veillée au Lac 2027"></a>
     <div id="countdown-pill" class="countdown-top">
       <div class="chrono-cell">
         <span id="cd-hours" class="chrono-num" data-value="00">00</span>
@@ -127,10 +134,68 @@
             <span class="brass-rim" aria-hidden="true"></span>
             <span>Tester minuit (3s)</span>
           </button>
+          <button id="admin-open-lab-btn" type="button" class="dock-mini-btn">Ouvrir le Labo Admin</button>
         </div>
       </div>
     </div>
   </header>
+
+  <!-- Labo Admin prive (?admin=1 uniquement, invisible pour le public) -->
+  <div id="admin-lab-fab-wrap" class="admin-lab-fab-wrap" hidden>
+    <button id="admin-lab-fab" type="button" class="admin-lab-fab" aria-expanded="false" aria-controls="admin-lab-panel">
+      <span class="admin-dot" aria-hidden="true"></span>
+      <span>Labo</span>
+    </button>
+    <aside id="admin-lab-panel" class="admin-lab-panel" hidden aria-label="Laboratoire de tests privé">
+      <div class="admin-lab-head">
+        <span class="dock-label">Labo privé (?admin=1)</span>
+        <button id="admin-lab-close" type="button" class="dock-mini-btn" aria-label="Fermer le labo">✕</button>
+      </div>
+      <div class="admin-lab-grid">
+        <button id="lab-midnight-btn" type="button" class="dock-mini-btn">Minuit (3s)</button>
+        <button id="lab-wind-btn" type="button" class="dock-mini-btn">Rafale vent</button>
+        <button id="lab-wish-btn" type="button" class="dock-mini-btn">Vœu entrant</button>
+        <button id="lab-clear-snow-btn" type="button" class="dock-mini-btn">Rétablir neige</button>
+        <button id="lab-clear-lanterns-btn" type="button" class="dock-mini-btn">Effacer tests</button>
+        <button id="lab-next-song-btn" type="button" class="dock-mini-btn">Piste suiv.</button>
+      </div>
+      <div class="dock-section">
+        <span class="dock-label">Feux d’artifice</span>
+        <div id="lab-fw-types" class="admin-fw-types">
+          <button type="button" class="dock-mini-btn" data-shell="peony">Pivoine</button>
+          <button type="button" class="dock-mini-btn" data-shell="chrysanthemum">Chrys.</button>
+          <button type="button" class="dock-mini-btn" data-shell="willow">Saule</button>
+          <button type="button" class="dock-mini-btn" data-shell="palm">Palmier</button>
+          <button type="button" class="dock-mini-btn" data-shell="crackle">Crépit.</button>
+          <button type="button" class="dock-mini-btn" data-shell="ring">Anneau</button>
+          <button type="button" class="dock-mini-btn" data-shell="double">Double</button>
+        </div>
+      </div>
+      <div class="dock-section">
+        <span class="dock-label">Expériences préservées</span>
+        <div class="admin-lab-links">
+          <a class="admin-link" href="./cartes-preview.html">6 Pierres d’Infinité (Shadowbox) →</a>
+          <a class="admin-link" href="./carte.html">Cartes VIP privées →</a>
+          <a class="admin-link" href="./preview-boutons.html">Atelier boutons →</a>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Mini capsule musique flottante tactile -->
+  <div class="music-mini-wrap">
+    <button id="music-mini-btn" type="button" class="music-mini-btn" aria-expanded="false" aria-controls="music-mini-pop" aria-label="Choisir la musique du lac">
+      <span id="music-mini-dot" class="music-mini-dot" aria-hidden="true"></span>
+      <span id="music-mini-label" class="music-mini-label">Musique</span>
+    </button>
+    <div id="music-mini-pop" class="music-mini-pop" hidden>
+      <div class="dock-section-head">
+        <span class="dock-label">Musique</span>
+        <button id="music-mini-next" type="button" class="dock-mini-btn" aria-label="Piste suivante">Suiv. →</button>
+      </div>
+      <div id="music-mini-list" class="playlist-tracks"></div>
+    </div>
+  </div>
 
   <!-- Toast musical discret -->
   <div id="track-toast" class="track-toast" role="status" aria-live="polite" hidden></div>
@@ -268,6 +333,7 @@
     </div>
   </div>
 
+  <script type="module" src="./js/vouh-brand.js"></script>
   <script type="module" src="./js/app.js"></script>
 </body>
 </html>

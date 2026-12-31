@@ -3,17 +3,23 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Page Spéciale · Carte 2027</title>
+  <title>Carte Privée 2027 · VOUH</title>
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon-vouh-s1-winter.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./css/cartes-preview.css" />
+  <link rel="stylesheet" href="./css/vip-cards-2027.css" />
+  <link rel="stylesheet" href="./css/vouh-brand.css" />
 </head>
 <body data-scene="night">
   <canvas id="special-bg-canvas" class="special-bg-canvas" aria-hidden="true"></canvas>
 
   <div class="special-shell">
     <header class="special-top">
+      <div class="vouh-carte-brand">
+        <a href="./index.html" data-vouh-brand="pill" aria-label="VOUH · Retour à l'accueil"></a>
+      </div>
       <div id="wrapped-dots" class="wrapped-dots" role="tablist" aria-label="Étapes de la carte"></div>
     </header>
 
@@ -28,11 +34,13 @@
     </main>
 
     <footer class="special-bottom">
-      <a class="da-btn" href="./cartes-preview.html">Toutes les 6 cartes (DA)</a>
-      <a class="da-btn" href="./index.html">← Retour au Lac &amp; Sanctuaire 3D</a>
+      <button id="download-card-btn" type="button" class="da-btn da-btn-download" hidden>Télécharger la carte ↓</button>
+      <a id="da-gallery-link" class="da-btn" href="./cartes-preview.html">Toutes les 6 cartes (DA)</a>
+      <a id="return-lake-link" class="da-btn" href="./index.html">← Retour au Lac 3D</a>
     </footer>
   </div>
 
+  <script type="module" src="./js/vouh-brand.js"></script>
   <script type="module" src="./js/carte-speciale.js"></script>
 </body>
 </html>

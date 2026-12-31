@@ -24,20 +24,43 @@ import {
 } from './wish-link.js';
 
 /**
- * @brief Detecte automatiquement le meilleur mode de rendu (3d, 2d5 ou lite) selon l'appareil.
- * @return {'3d'|'2d5'|'lite'} Mode recommande.
+ * @brief Calcule un score de capacite materielle/reseau pour choisir automatiquement 3d, 2d5 ou lite.
+ * @return {'3d'|'2d5'|'lite'} Mode recommande sans blocage utilisateur.
  */
 function detectBestRenderMode() {
   const saved = window.localStorage?.getItem('veillee-mode');
   if (saved === '3d' || saved === '2d5' || saved === 'lite') return saved;
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return 'lite';
+
+  const conn = /** @type {{saveData?: boolean, effectiveType?: string}|undefined} */ (navigator.connection);
+  if (conn?.saveData || conn?.effectiveType === 'slow-2g' || conn?.effectiveType === '2g') return 'lite';
+
   const testCvs = document.createElement('canvas');
-  const gl = testCvs.getContext('webgl2') || testCvs.getContext('webgl');
+  const gl2 = testCvs.getContext('webgl2');
+  const gl = gl2 || testCvs.getContext('webgl');
   if (!gl) return '2d5';
-  const lowMem = (navigator.deviceMemory || 8) <= 2;
-  const lowCpu = (navigator.hardwareConcurrency || 8) <= 2;
-  const tinyPhone = window.innerWidth <= 380 && lowMem;
-  if (tinyPhone || (lowMem && lowCpu)) return 'lite';
-  return '3d';
+
+  let score = gl2 ? 40 : 24;
+  const mem = Number(navigator.deviceMemory || 4);
+  const cpu = Number(navigator.hardwareConcurrency || 4);
+  score += mem >= 8 ? 25 : mem >= 4 ? 16 : 6;
+  score += cpu >= 8 ? 25 : cpu >= 4 ? 16 : 6;
+  if (conn?.effectiveType === '3g') score -= 18;
+  if (window.innerWidth * (window.devicePixelRatio || 1) > 2200) score -= 6;
+
+  try {
+    const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+    if (dbg) {
+      const renderer = String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || '').toLowerCase();
+      if (/swiftshader|llvmpipe|software|mesa offscreen/.test(renderer)) return '2d5';
+    }
+  } catch {
+    // Extension WebGL optionnelle selon le navigateur.
+  }
+
+  if (score >= 62) return '3d';
+  if (score >= 38) return '2d5';
+  return 'lite';
 }
 
 /**
@@ -119,6 +142,18 @@ function bootstrap() {
   const dockPanel = document.getElementById('dock-panel');
   const adminSection = document.getElementById('admin-section');
   const adminPreviewBtn = document.getElementById('admin-preview-midnight');
+  const adminOpenLabBtn = document.getElementById('admin-open-lab-btn');
+  const adminLabWrap = document.getElementById('admin-lab-fab-wrap');
+  const adminLabFab = document.getElementById('admin-lab-fab');
+  const adminLabPanel = document.getElementById('admin-lab-panel');
+  const adminLabClose = document.getElementById('admin-lab-close');
+  const markedLabelsEl = document.getElementById('marked-lantern-labels');
+  const musicMiniBtn = document.getElementById('music-mini-btn');
+  const musicMiniDot = document.getElementById('music-mini-dot');
+  const musicMiniLabel = document.getElementById('music-mini-label');
+  const musicMiniPop = document.getElementById('music-mini-pop');
+  const musicMiniList = document.getElementById('music-mini-list');
+  const musicMiniNext = document.getElementById('music-mini-next');
   const playlistTracksEl = document.getElementById('playlist-tracks');
   const playlistNextBtn = document.getElementById('playlist-next-btn');
   const trackToastEl = document.getElementById('track-toast');
@@ -161,6 +196,24 @@ function bootstrap() {
   const recCloseBtn = document.getElementById('rec-close-btn');
 
   if (adminSection) adminSection.hidden = !isAdmin;
+  if (adminLabWrap) adminLabWrap.hidden = !isAdmin;
+
+  const MARKED_KEY = 'veillee-marked-lanterns';
+  const loadSavedWishes = () => {
+    try {
+      const parsed = JSON.parse(window.localStorage?.getItem(MARKED_KEY) || '[]');
+      return Array.isArray(parsed) ? parsed.map(normalizeWish).filter(Boolean).slice(-5) : [];
+    } catch {
+      return [];
+    }
+  };
+  const saveMarkedWish = (w) => {
+    const clean = normalizeWish(w);
+    if (!clean) return;
+    const prev = loadSavedWishes().filter((it) => !(it.to === clean.to && it.from === clean.from));
+    prev.push(clean);
+    window.localStorage?.setItem(MARKED_KEY, JSON.stringify(prev.slice(-5)));
+  };
 
   let activeEngine = null;
   let currentMode = detectBestRenderMode();
@@ -168,6 +221,53 @@ function bootstrap() {
   let lastCreatedWish = null;
   let incomingWish = decodeWishFromHash(window.location.hash);
   let hintDismissed = false;
+  let activeWishInModal = null;
+
+  const openWishCardView = (wish) => {
+    const clean = normalizeWish(wish);
+    if (!clean || !recModal) return;
+    activeWishInModal = clean;
+    if (recTo) recTo.textContent = clean.to;
+    if (recMsg) recMsg.textContent = `« ${clean.msg} »`;
+    if (recFrom) recFrom.textContent = `De la part de ${clean.from}`;
+    recCardDisplay?.setAttribute('data-theme', clean.theme);
+    if (recSealedView) recSealedView.hidden = true;
+    if (recUnfoldedView) recUnfoldedView.hidden = false;
+    recModal.hidden = false;
+  };
+
+  const renderMarkedLabels = (labels) => {
+    if (!markedLabelsEl) return;
+    const list = Array.isArray(labels) ? labels : [];
+    const seen = new Set();
+    for (const item of list) {
+      const key = String(item.id);
+      seen.add(key);
+      let btn = markedLabelsEl.querySelector(`[data-lid="${key}"]`);
+      if (!btn) {
+        btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'lantern-tag';
+        btn.dataset.lid = key;
+        btn.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          const idx = Number(btn.dataset.lid);
+          activeEngine?.focusMarkedLantern?.(idx);
+          const payload = btn._wishData;
+          if (payload) openWishCardView(payload);
+        });
+        markedLabelsEl.appendChild(btn);
+      }
+      btn._wishData = item.wish;
+      const wanted = `✦ ${item.wish.to}`;
+      if (btn.textContent !== wanted) btn.textContent = wanted;
+      btn.style.left = `${Math.round(item.x)}px`;
+      btn.style.top = `${Math.round(item.y)}px`;
+    }
+    markedLabelsEl.querySelectorAll('.lantern-tag').forEach((node) => {
+      if (!seen.has(node.getAttribute('data-lid') || '')) node.remove();
+    });
+  };
 
   const dismissHint = () => {
     if (hintDismissed) return;
@@ -187,6 +287,9 @@ function bootstrap() {
     duckVolume: 0.08,
     onTrackChange: ({ index, track, playing }) => {
       playlistUi.setActiveIndex(index);
+      miniPlaylistUi.setActiveIndex(index);
+      if (musicMiniDot) musicMiniDot.classList.toggle('is-playing', Boolean(playing));
+      if (musicMiniLabel) musicMiniLabel.textContent = playing ? track.title : 'Musique';
       activeEngine?.setActiveMusicTrack(index, playing);
       if (playing) playlistUi.showToast(track.title, track.artist || '');
     },
@@ -207,7 +310,25 @@ function bootstrap() {
       playlist.nextTrack().catch(() => {});
     },
   });
+  const miniPlaylistUi = createPlaylistMenuUi({
+    toggleBtn: null,
+    popover: null,
+    trackListEl: musicMiniList,
+    nextBtn: musicMiniNext,
+    toastEl: null,
+    onSelectTrack: (idx) => {
+      applySoundState(true);
+      playlist.playIndex(idx).catch(() => {});
+      if (musicMiniPop) musicMiniPop.hidden = true;
+      musicMiniBtn?.setAttribute('aria-expanded', 'false');
+    },
+    onNextTrack: () => {
+      applySoundState(true);
+      playlist.nextTrack().catch(() => {});
+    },
+  });
   playlistUi.renderTracks(DEFAULT_NEW_YEAR_TRACKS, 0);
+  miniPlaylistUi.renderTracks(DEFAULT_NEW_YEAR_TRACKS, 0);
 
   // Chargement en 2 temps (12 lanternes SVG + modale choix musical)
   const loader = initLoader2027({
@@ -241,7 +362,16 @@ function bootstrap() {
       reducedMotion,
       musicTrackCount: DEFAULT_NEW_YEAR_TRACKS.length,
       onLoadProgress: (r) => loader.setProgress(r),
-      onReady: () => loader.markSceneReady(),
+      onReady: () => {
+        loader.markSceneReady();
+        // Restaure les lanternes marquees (voeux envoyes ou recus)
+        const saved = loadSavedWishes();
+        if (incomingWish && !saved.some((s) => s.to === incomingWish.to && s.from === incomingWish.from)) {
+          saved.push(incomingWish);
+        }
+        saved.forEach((w) => activeEngine?.sendWishLantern?.(w, { silent: true }));
+      },
+      onLanternLabelsUpdate: renderMarkedLabels,
       onActChange: (act) => {
         if (finalThreeStage) finalThreeStage.hidden = act !== 'FINAL_THREE';
         if (act === 'FINAL_THREE') playlist.setDucking(true);
@@ -295,7 +425,10 @@ function bootstrap() {
       lx = ev.clientX;
       ly = ev.clientY;
       dist += Math.hypot(dx, dy);
-      activeEngine?.addDragLook(dx, dy);
+      // Glisser sur la berge enneigee rassemble/creuse la neige (comme Minuit a l'Abri)
+      if (!activeEngine?.interactSnowAt?.(ev.clientX, ev.clientY, dx, dy)) {
+        activeEngine?.addDragLook(dx, dy);
+      }
     });
     freshCanvas.addEventListener('pointerup', (ev) => {
       if (!dragging) return;
@@ -306,6 +439,7 @@ function bootstrap() {
             applySoundState(true);
             playlist.playIndex(tIdx, { crossfadeMs: 650 }).catch(() => {});
           },
+          onWishLanternClick: (wishData) => openWishCardView(wishData),
         });
       }
     });
@@ -364,11 +498,70 @@ function bootstrap() {
     applySoundState(!sound.isEnabled());
   });
 
-  // Bouton admin STRICTEMENT reserve a ?admin=1
+  // Mini capsule musique flottante
+  musicMiniBtn?.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    dismissHint();
+    if (!musicMiniPop) return;
+    const willOpen = musicMiniPop.hidden;
+    musicMiniPop.hidden = !willOpen;
+    musicMiniBtn.setAttribute('aria-expanded', String(willOpen));
+    if (willOpen) {
+      playlist.ensureManifest().then((list) => {
+        if (list.length > 0) {
+          playlistUi.renderTracks(list, playlist.getCurrentIndex());
+          miniPlaylistUi.renderTracks(list, playlist.getCurrentIndex());
+        }
+      });
+    }
+  });
+
+  // Bouton & Labo Admin STRICTEMENT reserves a ?admin=1
+  const toggleAdminLab = (open) => {
+    if (!adminLabPanel || !adminLabFab) return;
+    adminLabPanel.hidden = !open;
+    adminLabFab.setAttribute('aria-expanded', String(open));
+  };
   adminPreviewBtn?.addEventListener('click', () => {
     dockPanel.hidden = true;
     dockToggleBtn?.setAttribute('aria-expanded', 'false');
     activeEngine?.startFinalThree();
+  });
+  adminOpenLabBtn?.addEventListener('click', () => {
+    dockPanel.hidden = true;
+    dockToggleBtn?.setAttribute('aria-expanded', 'false');
+    toggleAdminLab(true);
+  });
+  adminLabFab?.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    if (adminLabPanel) toggleAdminLab(adminLabPanel.hidden);
+  });
+  adminLabClose?.addEventListener('click', () => toggleAdminLab(false));
+  document.getElementById('lab-midnight-btn')?.addEventListener('click', () => { toggleAdminLab(false); activeEngine?.startFinalThree(); });
+  document.getElementById('lab-wind-btn')?.addEventListener('click', () => activeEngine?.triggerWindGust?.());
+  document.getElementById('lab-clear-snow-btn')?.addEventListener('click', () => activeEngine?.clearSnowTrails?.());
+  document.getElementById('lab-clear-lanterns-btn')?.addEventListener('click', () => {
+    window.localStorage?.removeItem(MARKED_KEY);
+    activeEngine?.clearMarkedLanterns?.();
+  });
+  document.getElementById('lab-next-song-btn')?.addEventListener('click', () => { applySoundState(true); playlist.nextTrack().catch(() => {}); });
+  document.getElementById('lab-wish-btn')?.addEventListener('click', () => {
+    toggleAdminLab(false);
+    incomingWish = normalizeWish({
+      to: 'Maya',
+      from: 'Uriel',
+      msg: 'Que 2027 t’apporte des nuits calmes, de grandes joies et beaucoup de lumière.',
+      theme: 'or',
+    });
+    if (incomingWish) {
+      activeEngine?.sendWishLantern?.(incomingWish);
+      if (recSealedView) recSealedView.hidden = false;
+      if (recUnfoldedView) recUnfoldedView.hidden = true;
+      if (recModal) recModal.hidden = false;
+    }
+  });
+  document.querySelectorAll('#lab-fw-types [data-shell]').forEach((btn) => {
+    btn.addEventListener('click', () => activeEngine?.launchShellType?.(btn.getAttribute('data-shell')));
   });
 
   // Composition de carte de voeu
@@ -417,6 +610,7 @@ function bootstrap() {
     });
     if (!clean) return;
     lastCreatedWish = clean;
+    saveMarkedWish(clean);
     liveCard?.classList.add('is-folding');
     activeEngine?.sendWishLantern(clean);
 
@@ -449,34 +643,42 @@ function bootstrap() {
   recOpenBtn?.addEventListener('click', () => {
     if (!incomingWish) return;
     sound.unlock();
-    if (recTo) recTo.textContent = incomingWish.to;
-    if (recMsg) recMsg.textContent = `« ${incomingWish.msg} »`;
-    if (recFrom) recFrom.textContent = `De la part de ${incomingWish.from}`;
-    recCardDisplay?.setAttribute('data-theme', incomingWish.theme);
-    if (recSealedView) recSealedView.hidden = true;
-    if (recUnfoldedView) recUnfoldedView.hidden = false;
+    saveMarkedWish(incomingWish);
+    activeEngine?.sendWishLantern?.(incomingWish, { silent: true });
+    openWishCardView(incomingWish);
     activeEngine?.celebrateFriendWish(incomingWish.to);
   });
 
   recReplyBtn?.addEventListener('click', () => {
     if (recModal) recModal.hidden = true;
-    if (wishTo && incomingWish) wishTo.value = incomingWish.from;
+    const targetWish = activeWishInModal || incomingWish;
+    if (wishTo && targetWish) wishTo.value = targetWish.from;
     syncLivePreview();
     openComposer();
   });
 
   recPngBtn?.addEventListener('click', () => {
-    if (incomingWish) exportWishCard1080x1920(incomingWish);
+    const targetWish = activeWishInModal || incomingWish;
+    if (targetWish) exportWishCard1080x1920(targetWish);
   });
 
   recCloseBtn?.addEventListener('click', () => {
     if (recModal) recModal.hidden = true;
   });
 
+  document.addEventListener('click', (ev) => {
+    if (musicMiniPop && !musicMiniPop.hidden && !musicMiniPop.contains(/** @type {Node} */ (ev.target)) && !musicMiniBtn?.contains(/** @type {Node} */ (ev.target))) {
+      musicMiniPop.hidden = true;
+      musicMiniBtn?.setAttribute('aria-expanded', 'false');
+    }
+  });
+
   window.addEventListener('keydown', (ev) => {
     if (ev.key === 'Escape') {
       if (wishModal && !wishModal.hidden) { wishModal.hidden = true; activeEngine?.resetCamera(); }
       if (dockPanel && !dockPanel.hidden) { dockPanel.hidden = true; dockToggleBtn?.setAttribute('aria-expanded', 'false'); }
+      if (musicMiniPop && !musicMiniPop.hidden) { musicMiniPop.hidden = true; musicMiniBtn?.setAttribute('aria-expanded', 'false'); }
+      if (adminLabPanel && !adminLabPanel.hidden) toggleAdminLab(false);
     }
   });
 }

@@ -146,38 +146,76 @@ function buildBotanicalSpruce(frondMat, barkMat, seed) {
     return (s - 1) / 2147483646;
   };
   const g = new THREE.Group();
-  const h = 6.2 + rnd() * 2.1;
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.22, h, 8), barkMat);
-  trunk.position.y = h * 0.5;
-  g.add(trunk);
+  const h = 6.2 + rnd() * 2.3;
+  // Tronc legerement courbe et incline par le vent dominant (jamais un baton droit !)
+  const leanX = 0.28 + rnd() * 0.48;
+  const leanZ = (rnd() - 0.5) * 0.34;
+  const curvePts = [
+    new THREE.Vector3(0, 0, 0),
+    new THREE.Vector3(leanX * 0.14 + (rnd() - 0.5) * 0.16, h * 0.28, leanZ * 0.25),
+    new THREE.Vector3(leanX * 0.48 + (rnd() - 0.5) * 0.22, h * 0.62, leanZ * 0.62),
+    new THREE.Vector3(leanX, h, leanZ),
+  ];
+  const trunkCurve = new THREE.CatmullRomCurve3(curvePts);
+  const trunkGeo = new THREE.TubeGeometry(trunkCurve, 12, 0.14, 7, false);
+  // Effiler le tronc vers la cime
+  const tp = trunkGeo.attributes.position;
+  for (let i = 0; i < tp.count; i += 1) {
+    const ty = tp.getY(i);
+    const u = Math.min(1, Math.max(0, ty / h));
+    const ctr = trunkCurve.getPoint(u);
+    const taper = 1.38 * (1 - u * 0.72);
+    tp.setXYZ(i, ctr.x + (tp.getX(i) - ctr.x) * taper, ty, ctr.z + (tp.getZ(i) - ctr.z) * taper);
+  }
+  trunkGeo.computeVertexNormals();
+  g.add(new THREE.Mesh(trunkGeo, barkMat));
 
   const boughGeo = new THREE.PlaneGeometry(1.0, 1.0);
   boughGeo.translate(0, 0.45, 0);
   for (let t = 0; t < 13; t += 1) {
     const u = t / 12;
-    const y = 0.78 + u * (h - 0.96);
-    const reach = (2.15 * Math.pow(1 - u * 0.84, 0.78) + 0.34) * (0.9 + rnd() * 0.2);
+    const pt = trunkCurve.getPoint(Math.min(0.98, 0.12 + u * 0.85));
+    const reach = (2.25 * Math.pow(1 - u * 0.82, 0.76) + 0.34) * (0.88 + rnd() * 0.24);
     const count = Math.max(4, Math.round(9 - u * 4.5));
     const phase = t * 2.39996 + rnd() * 0.4;
     for (let k = 0; k < count; k += 1) {
       const m = new THREE.Mesh(boughGeo, frondMat);
-      m.position.y = y;
+      m.position.set(pt.x, pt.y, pt.z);
       m.scale.set(reach * 0.92, reach, 1);
       m.rotation.order = 'YXZ';
-      m.rotation.y = phase + (k / count) * Math.PI * 2 + (rnd() - 0.5) * 0.25;
-      m.rotation.x = Math.PI * 0.52 + (1 - u) * 0.16 + (rnd() - 0.5) * 0.1;
+      const az = phase + (k / count) * Math.PI * 2 + (rnd() - 0.5) * 0.28;
+      m.rotation.y = az;
+      // Branches basses alourdies par la neige, legerement asymetriques sous le vent
+      const windDroop = Math.cos(az) * 0.11;
+      m.rotation.x = Math.PI * 0.56 + (1 - u) * 0.24 + windDroop + (rnd() - 0.5) * 0.12;
       g.add(m);
     }
   }
+  g.userData = {
+    baseLeanZ: -(0.025 + rnd() * 0.035),
+    baseLeanX: (rnd() - 0.5) * 0.025,
+    windPhase: rnd() * Math.PI * 2,
+    stiffness: 0.75 + rnd() * 0.55,
+  };
   return g;
 }
 
 /**
- * @brief Construit la rive organique courbe (neige seche -> neige mouillee assombrie -> lisere glace fine -> rochers ancres).
- * @return {THREE.Group} Berge organique realiste.
+ * @brief Construit la rive organique courbe + toile de neige interactive qu'on peut pousser/rassembler.
+ * @return {{ group: THREE.Group, snowMesh: THREE.Mesh, pushSnowAt: (wx: number, wz: number, dx: number, dz: number) => void, clearSnow: () => void }}
  */
 function buildOrganicShoreline() {
   const group = new THREE.Group();
+
+  // Toile interactive de deplacement de neige (creux sombre + bourrelets clairs rassembles)
+  const snowCvs = document.createElement('canvas');
+  snowCvs.width = 512;
+  snowCvs.height = 512;
+  const sCtx = snowCvs.getContext('2d');
+  sCtx.fillStyle = '#808080';
+  sCtx.fillRect(0, 0, 512, 512);
+  const snowOverlayTex = new THREE.CanvasTexture(snowCvs);
+  snowOverlayTex.colorSpace = THREE.SRGBColorSpace;
 
   // Terrain neige courbe qui descend doucement sous l'eau (evite toute arête droite !)
   const geo = new THREE.PlaneGeometry(24, 58, 36, 84);
@@ -227,7 +265,63 @@ function buildOrganicShoreline() {
     metalness: 0.04,
     envMapIntensity: 0.16,
   });
-  group.add(new THREE.Mesh(geo, bankMat));
+  // Overlay snow displacement layer slightly above the mesh (additive/multiply feel via soft canvas alpha)
+  const snowOverlayMat = new THREE.MeshBasicMaterial({
+    map: snowOverlayTex,
+    transparent: true,
+    opacity: 0.85,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+  });
+  sCtx.clearRect(0, 0, 512, 512);
+  snowOverlayTex.needsUpdate = true;
+
+  const snowMesh = new THREE.Mesh(geo, bankMat);
+  const snowOverlayMesh = new THREE.Mesh(geo, snowOverlayMat);
+  snowOverlayMesh.position.y = 0.014;
+  group.add(snowMesh, snowOverlayMesh);
+
+  const pushSnowAt = (wx, wz, dx = 0, dz = 0) => {
+    const bankX = shorelineXAtZ(wz);
+    const u = (wx - (bankX - 15.5)) / 17.5;
+    const v = (wz + 39) / 58;
+    if (u < 0 || u > 1 || v < 0 || v > 1) return;
+    const cx = u * 512;
+    const cy = v * 512;
+    // Sillon sombre au passage du doigt
+    const groove = sCtx.createRadialGradient(cx, cy, 1, cx, cy, 11);
+    groove.addColorStop(0, 'rgba(26, 42, 66, 0.56)');
+    groove.addColorStop(1, 'rgba(26, 42, 66, 0)');
+    sCtx.fillStyle = groove;
+    sCtx.beginPath();
+    sCtx.arc(cx, cy, 11, 0, Math.PI * 2);
+    sCtx.fill();
+
+    // Bourrelet de neige clair pousse devant et sur les cotes
+    const mag = Math.hypot(dx, dz) || 1;
+    const nx = dx / mag;
+    const nz = -dz / mag;
+    for (const [ox, oy, rad, alp] of [
+      [nx * 8.5, nz * 8.5, 13, 0.44],
+      [-nz * 8, nx * 8, 9, 0.3],
+      [nz * 8, -nx * 8, 9, 0.3],
+    ]) {
+      const mound = sCtx.createRadialGradient(cx + ox, cy + oy, 1, cx + ox, cy + oy, rad);
+      mound.addColorStop(0, `rgba(226, 238, 252, ${alp})`);
+      mound.addColorStop(1, 'rgba(226, 238, 252, 0)');
+      sCtx.fillStyle = mound;
+      sCtx.beginPath();
+      sCtx.arc(cx + ox, cy + oy, rad, 0, Math.PI * 2);
+      sCtx.fill();
+    }
+    snowOverlayTex.needsUpdate = true;
+  };
+
+  const clearSnow = () => {
+    sCtx.clearRect(0, 0, 512, 512);
+    snowOverlayTex.needsUpdate = true;
+  };
 
   // Rochers sombres mouilles strictement ancres sur la ligne de berge (zero pierre sur l'eau !)
   const rockMat = new THREE.MeshStandardMaterial({ color: '#1b222c', roughness: 0.68, metalness: 0.05, envMapIntensity: 0.22 });
@@ -250,7 +344,7 @@ function buildOrganicShoreline() {
     group.add(cap);
   });
 
-  return group;
+  return { group, snowMesh, pushSnowAt, clearSnow };
 }
 
 /**
@@ -798,12 +892,37 @@ export function createScene3D2027(canvas, options = {}) {
   mtnGeo.setIndex(mtnIdx);
   scene.add(new THREE.Mesh(mtnGeo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: true })));
 
-  // Berge organique courbe + ponton bois propre
-  const shore = buildOrganicShoreline();
+  // Berge organique courbe (avec neige interactive) + ponton bois propre
+  const shoreObj = buildOrganicShoreline();
   const pier = buildWoodenPier();
-  scene.add(shore, pier);
+  scene.add(shoreObj.group, pier);
 
-  // Sapins botaniques ultra-mats sur la berge gauche + foret lointaine
+  // Particules de poudre de neige soulevees quand on glisse/rassemble la neige
+  const puffCount = isLite ? 40 : 90;
+  const puffPos = new Float32Array(puffCount * 3);
+  const puffVel = Array.from({ length: puffCount }, () => ({ vx: 0, vy: 0, vz: 0, life: 0 }));
+  for (let i = 0; i < puffCount; i += 1) puffPos[i * 3 + 1] = -999;
+  const puffGeo = new THREE.BufferGeometry();
+  puffGeo.setAttribute('position', new THREE.BufferAttribute(puffPos, 3));
+  scene.add(new THREE.Points(puffGeo, new THREE.PointsMaterial({
+    map: sparkTex, color: '#eef5ff', size: 0.16, transparent: true, opacity: 0.85, depthWrite: false,
+  })));
+  let puffCursor = 0;
+  const emitSnowPuff = (wx, wy, wz, count = 4) => {
+    for (let k = 0; k < count; k += 1) {
+      const idx = puffCursor % puffCount;
+      puffCursor += 1;
+      puffPos[idx * 3] = wx + (Math.random() - 0.5) * 0.25;
+      puffPos[idx * 3 + 1] = wy + 0.08 + Math.random() * 0.1;
+      puffPos[idx * 3 + 2] = wz + (Math.random() - 0.5) * 0.25;
+      puffVel[idx].vx = (Math.random() - 0.5) * 0.9;
+      puffVel[idx].vy = 0.55 + Math.random() * 0.95;
+      puffVel[idx].vz = (Math.random() - 0.5) * 0.9;
+      puffVel[idx].life = 0.65 + Math.random() * 0.45;
+    }
+  };
+
+  // Sapins botaniques ultra-mats courbes par le vent sur la berge gauche + foret lointaine
   const frondMat = new THREE.MeshStandardMaterial({
     map: createPineFrondTexture(),
     alphaTest: 0.34,
@@ -829,11 +948,13 @@ export function createScene3D2027(canvas, options = {}) {
     [22.5, 0.0, -45.5, 1.38, 95],
     [25.2, 0.0, -48.0, 1.16, 99],
   ];
+  const swayingTrees = [];
   forestSpecs.forEach(([fx, fy, fz, sc, sd]) => {
     const tr = buildBotanicalSpruce(frondMat, barkMat, sd);
     tr.position.set(fx, fy, fz);
     tr.scale.setScalar(sc);
     scene.add(tr);
+    swayingTrees.push(tr);
   });
 
   // 3 personnages hivernaux proches sur le ponton (2 adultes + 1 enfant) avec gestuelle complete
@@ -1062,20 +1183,74 @@ export function createScene3D2027(canvas, options = {}) {
     dragPitch = 0;
   };
 
-  const sendWishLantern = (wishData) => {
-    sound?.playWaterPlop(1.05);
-    const lObj = lanterns[musicTrackCount % lanterns.length];
+  const sendWishLantern = (wishData, optionsLocal = {}) => {
+    if (!optionsLocal.silent) sound?.playWaterPlop(1.05);
+    const slotBase = musicTrackCount;
+    const markedExisting = lanterns.findIndex((ln, idx) => idx >= slotBase && ln.wishData && ln.wishData.to === wishData.to && ln.wishData.from === wishData.from);
+    const targetIdx = markedExisting >= 0 ? markedExisting : (slotBase + (markedLanternsCount % Math.max(1, lanterns.length - slotBase)));
+    if (markedExisting < 0) markedLanternsCount += 1;
+
+    const lObj = lanterns[targetIdx];
     if (lObj) {
-      lObj.x = 2.4;
-      lObj.z = -2.3;
-      lObj.speed = 0.55;
+      const slotOffset = (targetIdx - slotBase);
+      lObj.x = 2.45 + (slotOffset % 3) * 1.15;
+      lObj.z = -2.25 - Math.floor(slotOffset / 3) * 1.45 - (slotOffset % 2) * 0.45;
+      lObj.speed = 0.06;
+      lObj.isMarked = true;
       lObj.wishData = wishData;
       lObj.group.position.set(lObj.x, LAKE_Y, lObj.z);
+      if (!lObj.sealRing) {
+        const ring = new THREE.Mesh(
+          new THREE.TorusGeometry(0.28 * lObj.scale, 0.018 * lObj.scale, 8, 24),
+          new THREE.MeshBasicMaterial({ color: '#ffe08a', transparent: true, opacity: 0.9 }),
+        );
+        ring.rotation.x = Math.PI * 0.5;
+        ring.position.y = 0.03 * lObj.scale;
+        lObj.group.add(ring);
+        lObj.sealRing = ring;
+      }
+      lObj.sealRing.visible = true;
       addWake(lObj.x, lObj.z, 1.65);
+      // Glissement lateral vers la lanterne marquee pour montrer le voeu juste a cote
+      if (!optionsLocal.silent) {
+        camGoalPos.set(lObj.x + 1.55, 1.42, lObj.z + 3.25);
+        lookBiasYaw = 0.44;
+        lookBiasPitch = -0.14;
+        dragYaw = 0;
+        dragPitch = 0;
+        fw.launchShell(6.2, 11.4, -22, { type: 'willow', palette: 0, scale: 1.05 });
+      }
     }
-    fw.launchShell(6.2, 11.4, -22, { type: 'willow', palette: 0, scale: 1.05 });
-    resetCamera();
+    return targetIdx;
   };
+
+  const clearMarkedLanterns = () => {
+    markedLanternsCount = 0;
+    lanterns.forEach((l) => {
+      l.isMarked = false;
+      l.wishData = null;
+      if (l.sealRing) l.sealRing.visible = false;
+    });
+    options.onLanternLabelsUpdate?.([]);
+  };
+
+  const focusMarkedLantern = (lanternIdx) => {
+    const lObj = lanterns[lanternIdx];
+    if (!lObj) return;
+    camGoalPos.set(lObj.x + 1.55, 1.42, lObj.z + 3.25);
+    lookBiasYaw = 0.44;
+    lookBiasPitch = -0.14;
+    dragYaw = 0;
+    dragPitch = 0;
+  };
+
+  const triggerWindGust = () => {
+    windGustBoost = 1.0;
+  };
+
+  let windGustBoost = 0;
+  let markedLanternsCount = 0;
+  const projVec = new THREE.Vector3();
 
   const celebrateFriendWish = (friendName) => {
     fw.launchShell(2.5, 11.5, -21, { type: 'chrysanthemum', palette: 1, scale: 1.25 });
@@ -1194,10 +1369,39 @@ export function createScene3D2027(canvas, options = {}) {
       ch.breath.position.y = (0.86 + br * 0.08) * ch.scale;
     });
 
-    // Lanternes en papier & 220 points lointains
+    // Balancement organique des sapins sous les coups de vent (enracines au sol)
+    windGustBoost *= Math.pow(0.68, dt);
+    const gustEnv = 0.35 + 0.65 * Math.pow(0.5 + 0.5 * Math.sin(elapsed * 0.42), 2.2) + windGustBoost * 1.9;
+    swayingTrees.forEach((tr) => {
+      const ud = tr.userData;
+      const wave = Math.sin(elapsed * 1.35 * ud.stiffness + ud.windPhase)
+        + 0.45 * Math.sin(elapsed * 3.1 + ud.windPhase * 1.7);
+      tr.rotation.z = ud.baseLeanZ - (0.022 + 0.032 * wave) * gustEnv;
+      tr.rotation.x = ud.baseLeanX + Math.cos(elapsed * 0.9 + ud.windPhase) * 0.018 * gustEnv;
+    });
+
+    // Poudre de neige interactive qui retombe
+    const pfArr = puffGeo.attributes.position.array;
+    let pfDirty = false;
+    for (let i = 0; i < puffCount; i += 1) {
+      const pv = puffVel[i];
+      if (pv.life > 0) {
+        pv.life -= dt;
+        pfArr[i * 3] += pv.vx * dt;
+        pfArr[i * 3 + 1] += pv.vy * dt;
+        pfArr[i * 3 + 2] += pv.vz * dt;
+        pv.vy -= 2.4 * dt;
+        if (pv.life <= 0) pfArr[i * 3 + 1] = -999;
+        pfDirty = true;
+      }
+    }
+    if (pfDirty) puffGeo.attributes.position.needsUpdate = true;
+
+    // Lanternes en papier & 220 points lointains (+ etiquettes projetees des lanternes marquees)
     const uLant = lake.uniforms.uLanterns.value;
+    const markedLabels = [];
     lanterns.forEach((l, i) => {
-      if (!l.isMusical) {
+      if (!l.isMusical && !l.isMarked) {
         l.z -= l.speed * dt;
         l.x += Math.sin(elapsed * 0.45 + l.phase) * 0.08 * dt;
         if (l.z < -42) {
@@ -1205,15 +1409,34 @@ export function createScene3D2027(canvas, options = {}) {
           l.x = 2.6 + Math.random() * 3.8;
         }
       } else {
-        l.z = l.z + Math.sin(elapsed * 0.5 + l.phase) * 0.02 * dt;
+        l.z = l.z + Math.sin(elapsed * 0.5 + l.phase) * 0.015 * dt;
       }
-      const flick = 0.86 + 0.14 * Math.sin(elapsed * 7.2 + l.phase) + (l.isMusical && musicPlaying && l.musicTrackIdx === activeMusicIdx ? 0.28 : 0);
+      const markBoost = l.isMarked ? 0.34 + 0.14 * Math.sin(elapsed * 3.2 + l.phase) : 0;
+      const flick = 0.86 + 0.14 * Math.sin(elapsed * 7.2 + l.phase)
+        + (l.isMusical && musicPlaying && l.musicTrackIdx === activeMusicIdx ? 0.28 : 0)
+        + markBoost;
       l.paperMat.uniforms.uFlicker.value = flick;
       l.flame.scale.setScalar(0.88 + 0.22 * Math.sin(elapsed * 11 + l.phase));
       l.group.position.set(l.x, LAKE_Y + Math.sin(elapsed * 1.9 + l.phase) * 0.015, l.z);
       l.group.rotation.z = Math.sin(elapsed * 1.2 + l.phase) * 0.035;
-      uLant[i].set(l.x, LAKE_Y, l.z, flick * (l.isMusical && musicPlaying && l.musicTrackIdx === activeMusicIdx ? 1.55 : 1.0));
+      if (l.sealRing && l.isMarked) {
+        l.sealRing.scale.setScalar(1.0 + 0.08 * Math.sin(elapsed * 2.8 + l.phase));
+      }
+      uLant[i].set(l.x, LAKE_Y, l.z, flick * (l.isMarked ? 1.45 : (l.isMusical && musicPlaying && l.musicTrackIdx === activeMusicIdx ? 1.55 : 1.0)));
+
+      if (l.isMarked && l.wishData) {
+        projVec.set(l.x, LAKE_Y + 0.62 * l.scale, l.z).project(camera);
+        if (projVec.z < 1 && projVec.z > -1) {
+          markedLabels.push({
+            id: i,
+            x: (projVec.x * 0.5 + 0.5) * width,
+            y: (-projVec.y * 0.5 + 0.5) * height,
+            wish: l.wishData,
+          });
+        }
+      }
     });
+    if (options.onLanternLabelsUpdate) options.onLanternLabelsUpdate(markedLabels);
 
     const fArr = farGeo.attributes.position.array;
     for (let i = 0; i < farCount; i += 1) {
@@ -1333,6 +1556,28 @@ export function createScene3D2027(canvas, options = {}) {
     resetCamera,
     focusCharacter,
     sendWishLantern,
+    clearMarkedLanterns,
+    focusMarkedLantern,
+    triggerWindGust,
+    clearSnowTrails: () => shoreObj.clearSnow(),
+    launchShellType: (type) => {
+      fw.launchShell(2.5 + Math.random() * 6, 11.2 + Math.random() * 2.4, -22, { type, scale: 1.25 });
+    },
+    interactSnowAt: (cx, cy, dx, dy) => {
+      ndc.x = (cx / width) * 2 - 1;
+      ndc.y = -(cy / height) * 2 + 1;
+      raycaster.setFromCamera(ndc, camera);
+      const hits = raycaster.intersectObject(shoreObj.snowMesh, false);
+      if (hits.length > 0) {
+        const pt = hits[0].point;
+        if (pt.x < shorelineXAtZ(pt.z) + 0.08) {
+          shoreObj.pushSnowAt(pt.x, pt.z, dx, dy);
+          emitSnowPuff(pt.x, pt.y, pt.z, 3);
+          return true;
+        }
+      }
+      return false;
+    },
     celebrateFriendWish,
     setActiveMusicTrack(idx, playing) {
       activeMusicIdx = idx;
@@ -1355,18 +1600,30 @@ export function createScene3D2027(canvas, options = {}) {
         return;
       }
 
-      // 2) Appui sur une lanterne musicale ou de voeu
+      // 2) Appui sur une lanterne musicale ou de voeu marquee
       const lHits = raycaster.intersectObjects(lanternGroup.children, true);
       const found = lHits.find((h) => typeof h.object.userData?.lanternIdx === 'number');
       if (found) {
         const lObj = lanterns[found.object.userData.lanternIdx];
         addWake(lObj.x, lObj.z, 1.45);
         sound?.playWaterPlop(0.9);
-        if (lObj.isMusical && handlers.onMusicLanternClick) {
+        if (lObj.isMarked && lObj.wishData && handlers.onWishLanternClick) {
+          focusMarkedLantern(found.object.userData.lanternIdx);
+          handlers.onWishLanternClick(lObj.wishData);
+        } else if (lObj.isMusical && handlers.onMusicLanternClick) {
           handlers.onMusicLanternClick(lObj.musicTrackIdx);
         } else {
           fw.launchShell(lObj.x, 11.2, lObj.z - 5, { type: 'chrysanthemum', scale: 1.05 });
         }
+        return;
+      }
+
+      // 3) Appui sur la neige -> rassemble un peu de neige et projette quelques flocons
+      const snowHits = raycaster.intersectObject(shoreObj.snowMesh, false);
+      if (snowHits.length > 0 && snowHits[0].point.x < shorelineXAtZ(snowHits[0].point.z) + 0.08) {
+        const sp = snowHits[0].point;
+        shoreObj.pushSnowAt(sp.x, sp.z, 0, -1);
+        emitSnowPuff(sp.x, sp.y, sp.z, 7);
         return;
       }
 

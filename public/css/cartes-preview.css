@@ -521,8 +521,52 @@ body[data-scene='day'] .da-btn {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sb-card {
-    animation: none !important;
-    transform: none !important;
-  }
+  .sb-card { animation: none !important; transform: none !important; }
+  .sb-dl-btn, .sb-page-link, .vip-sticker-corner, .vip-bf-pair { transition: none !important; }
+}
+
+/* THEMES VIP 2027 (9 styles neutres, CSP strict, 320px safe) */
+.vip-theme-violet-papillon { --vip-bg: #f4ecfd; --vip-surface: #ece0fa; --vip-ink: #2b1445; --gem-color: #7c3aed; --edge-color: #8e6bc4; }
+.vip-theme-love-clair { --vip-bg: #fff8f2; --vip-surface: #fcece6; --vip-ink: #3a1a22; --gem-color: #b8455a; --edge-color: #e2bfb9; }
+.vip-theme-rouge-bleu { --vip-bg: #0e1a36; --vip-surface: #24142e; --vip-ink: #faf5f0; --gem-color: #ff5a79; --edge-color: #4a0e22; }
+.vip-theme-rose-violet-vip { --vip-bg: #21102e; --vip-surface: #32143b; --vip-ink: #fff3fa; --gem-color: #f472b6; --edge-color: #5c1b4e; }
+.vip-theme-unedy-emeraude { --vip-bg: #071a15; --vip-surface: #0c2e24; --vip-ink: #effdf6; --gem-color: #10b981; --edge-color: #083529; }
+.vip-theme-multivers-doux { --vip-bg: #141838; --vip-surface: #221b42; --vip-ink: #f6f2ff; --gem-color: #c084fc; --edge-color: #3b2870; }
+.vip-theme-bleu-wave { --vip-bg: #061229; --vip-surface: #0b1d40; --vip-ink: #f2f7ff; --gem-color: #38bdf8; --edge-color: #0a2654; }
+.vip-theme-bleu-ete { --vip-bg: #0b2545; --vip-surface: #10325c; --vip-ink: #f0f9ff; --gem-color: #22d3ee; --edge-color: #083058; }
+.vip-theme-bleu-cyber { --vip-bg: #050d1c; --vip-surface: #0a1a36; --vip-ink: #ecf7ff; --gem-color: #38bdf8; --edge-color: #0d2b59; }
+.vip-stage { max-width: 500px; }
+.vip-stage .sb-surface { background: linear-gradient(165deg, var(--vip-bg), var(--vip-surface)); }
+.vip-stage .sb-card { color: var(--vip-ink); }
+.vip-stage .sb-content { padding: 8px 34px 34px; }
+.vip-stage .sb-footer { flex-direction: column; align-items: center; gap: 12px; text-align: center; }
+.vip-stage .sb-dl-btn, .vip-stage .sb-page-link, .vip-vouh-seal-badge { white-space: nowrap; }
+.vip-card-light .sb-surface { border-color: rgba(43, 20, 69, 0.22); }
+.vip-cyber-frame .sb-inner-frame { border-style: dashed; opacity: 0.42; }
+.vip-unedy-seal .sb-inner-frame { border-color: #10b981; opacity: 0.4; }
+.vip-surface-backdrop { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.48; }
+.vip-backdrop-scrim { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(5, 11, 24, 0.42), rgba(5, 11, 24, 0.72)); }
+.vip-sticker-corner { width: 68px; height: 68px; object-fit: contain; transform: translateZ(34px); }
+.vip-pos-tr { top: -18px; right: -18px; transform: translateZ(34px) rotate(10deg); }
+.vip-pos-tl { top: -18px; left: -18px; transform: translateZ(34px) rotate(-10deg); }
+.vip-pos-br { bottom: -22px; right: -22px; transform: translateZ(30px) rotate(-8deg); }
+.vip-pos-bl { bottom: -22px; left: -22px; transform: translateZ(30px) rotate(8deg); }
+.vip-bf-pair { position: absolute; top: 14px; inset-inline: 10px; display: flex; justify-content: space-between; pointer-events: none; transform: translateZ(36px); z-index: 4; }
+.vip-bf-pair .sb-sticker { position: static; width: 60px; height: 60px; object-fit: contain; }
+.vip-sig-wrap { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 10px; }
+.vip-vouh-seal-badge { font-size: 0.62rem; letter-spacing: 0.14em; padding: 3px 9px; border: 1px solid currentColor; border-radius: 999px; opacity: 0.78; }
+.special-bottom { margin-top: 48px; padding-bottom: 18px; position: relative; z-index: 5; }
+.sb-body, .vip-msg-line { overflow-wrap: anywhere; }
+.vip-msg-line { margin: 0 0 8px; }
+.vip-msg-gap { margin: 0; height: 10px; }
+@media (max-width: 540px) {
+  .special-shell { padding: 14px 10px 26px; }
+  .vip-stage { max-width: 100%; }
+  .vip-stage .sb-content { padding: 6px 20px 28px; }
+  .vip-sticker-corner, .vip-bf-pair .sb-sticker { width: 48px; height: 48px; }
+  .vip-pos-tr { top: -10px; right: 2px; }
+  .vip-pos-tl { top: -10px; left: 2px; }
+  .vip-pos-br { bottom: -16px; right: 2px; }
+  .vip-pos-bl { bottom: -16px; left: 2px; }
+  .special-bottom { margin-top: 38px; }
 }
