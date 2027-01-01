@@ -316,6 +316,38 @@ export function shorelineXAtZ(z) {
 }
 
 /**
+ * @brief Source unique de verite altimetrique de la berge neigeuse gauche (incluant la plateforme de l'abri).
+ * @param {number} wx Coordonnee X monde.
+ * @param {number} z Coordonnee Z monde.
+ * @return {number} Hauteur Y exacte du sol enneige ou du fond proche.
+ */
+function shoreYAt(wx, z) {
+  const bankX = shorelineXAtZ(z);
+  const d = wx - bankX;
+  let wy;
+  if (d < -1.2) {
+    wy = LAKE_Y + 0.22 + Math.sin(wx * 0.25 + z * 0.18) * 0.18 + Math.min(1.8, (-d - 1.2) * 0.08);
+  } else if (d < 0.08) {
+    const k = (d + 1.2) / 1.28;
+    wy = LAKE_Y + 0.22 + (0.012 - 0.22) * k * k;
+  } else if (d < 0.34) {
+    wy = LAKE_Y + 0.008;
+  } else {
+    wy = LAKE_Y - (d - 0.34) * 0.48;
+  }
+  // Plateforme nivelee sous l'abri bois (-4.35, -2.5) et depart du ponton : zero neige dans le plancher !
+  const pdx = Math.max(0, Math.abs(wx - (-4.35)) - 2.6);
+  const pdz = Math.max(0, Math.abs(z - (-2.5)) - 2.35);
+  const pDist = Math.hypot(pdx, pdz);
+  if (pDist < 1.5 && d < 0.1) {
+    const blend = Math.max(0, Math.min(1, pDist / 1.5));
+    const smooth = blend * blend * (3 - 2 * blend);
+    wy = 0.08 + (wy - 0.08) * smooth;
+  }
+  return wy;
+}
+
+/**
  * @brief Cree un epicea boreal botanique ultra-mat.
  * @param {THREE.Material} frondMat Materiau aiguilles alpha-cutout.
  * @param {THREE.Material} barkMat Materiau ecorce mate.
@@ -334,13 +366,13 @@ function buildBotanicalSpruce(frondMat, barkMat, seed) {
   const leanX = 0.28 + rnd() * 0.48;
   const leanZ = (rnd() - 0.5) * 0.34;
   const curvePts = [
-    new THREE.Vector3(0, 0, 0),
+    new THREE.Vector3(0, -0.85, 0),
     new THREE.Vector3(leanX * 0.14 + (rnd() - 0.5) * 0.16, h * 0.28, leanZ * 0.25),
     new THREE.Vector3(leanX * 0.48 + (rnd() - 0.5) * 0.22, h * 0.62, leanZ * 0.62),
     new THREE.Vector3(leanX, h, leanZ),
   ];
   const trunkCurve = new THREE.CatmullRomCurve3(curvePts);
-  const trunkGeo = new THREE.TubeGeometry(trunkCurve, 12, 0.14, 7, false);
+  const trunkGeo = new THREE.TubeGeometry(trunkCurve, 12, 0.18, 7, false);
   // Effiler le tronc vers la cime
   const tp = trunkGeo.attributes.position;
   for (let i = 0; i < tp.count; i += 1) {
@@ -366,7 +398,7 @@ function buildBotanicalSpruce(frondMat, barkMat, seed) {
   boughGeo.computeVertexNormals();
   for (let t = 0; t < 16; t += 1) {
     const u = t / 15;
-    const pt = trunkCurve.getPoint(Math.min(0.985, 0.10 + u * 0.88));
+    const pt = trunkCurve.getPoint(Math.min(0.985, 0.08 + u * 0.90));
     const reach = (2.38 * Math.pow(1 - u * 0.80, 0.72) + 0.38) * (0.88 + rnd() * 0.24);
     const count = Math.max(5, Math.round(9 - u * 3.8));
     const phase = t * 2.39996 + rnd() * 0.4;
@@ -437,19 +469,15 @@ function buildOrganicShoreline() {
     const u = (lx + 12) / 24;
     const wx = THREE.MathUtils.lerp(bankX - 15.5, bankX + 2.0, u);
     const distFromBank = wx - bankX;
-    let wy = LAKE_Y + 0.22;
+    const wy = shoreYAt(wx, z);
     if (distFromBank < -1.2) {
-      wy = LAKE_Y + 0.22 + Math.sin(wx * 0.25 + z * 0.18) * 0.18 + Math.min(1.8, (-distFromBank - 1.2) * 0.08);
       tmp.copy(drySnow);
     } else if (distFromBank < 0.08) {
       const k = (distFromBank + 1.2) / 1.28;
-      wy = THREE.MathUtils.lerp(LAKE_Y + 0.22, LAKE_Y + 0.012, k * k);
       tmp.copy(drySnow).lerp(wetSnow, k * 0.92);
     } else if (distFromBank < 0.34) {
-      wy = LAKE_Y + 0.008;
       tmp.copy(wetSnow).lerp(iceRim, 0.52);
     } else {
-      wy = LAKE_Y - (distFromBank - 0.34) * 0.48;
       tmp.copy(darkBank);
     }
     pos.setXYZ(i, wx, wy, z);
@@ -529,17 +557,18 @@ function buildOrganicShoreline() {
 
   const rockZs = [-16.2, -14.2, -12.1, -9.8, -7.8, -5.6, -4.1, -1.6, 0.4, 2.1, 3.6, 5.2, 6.4];
   rockZs.forEach((rz, idx) => {
-    const bx = shorelineXAtZ(rz) - 0.24 - (idx % 3) * 0.36;
-    const sc = 0.62 + (idx % 4) * 0.28;
+    const bx = shorelineXAtZ(rz) - 0.34 - (idx % 3) * 0.36;
+    const sc = 0.62 + (idx % 4) * 0.24;
+    const by = Math.max(LAKE_Y - 0.02, shoreYAt(bx, rz) - 0.06);
     const rMesh = new THREE.Mesh(rockGeo, idx % 3 === 0 ? warmStoneMat : rockMat);
     rMesh.scale.set(sc * 1.28, sc * 0.56, sc * 0.96);
-    rMesh.position.set(bx, LAKE_Y + 0.015, rz);
+    rMesh.position.set(bx, by, rz);
     rMesh.rotation.set(idx * 0.4, idx * 1.2, 0.1);
     group.add(rMesh);
 
     const cap = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 7, 0, Math.PI * 2, 0, Math.PI * 0.46), snowCapMat);
     cap.scale.set(sc * 1.16, sc * 0.34, sc * 0.86);
-    cap.position.set(bx - 0.04, LAKE_Y + 0.13 * sc, rz);
+    cap.position.set(bx - 0.04, by + 0.12 * sc, rz);
     group.add(cap);
   });
 
@@ -619,13 +648,10 @@ function buildAlpineTimberShelter() {
   const eaveY = 2.48;
   const ridgeY = 3.68;
 
-  // Plancher en planches + givre discret
+  // Plancher en planches propres (leger givre peripherique sans ensevelir le banc ni le bois)
   const deck = new THREE.Mesh(new THREE.BoxGeometry(W + 0.35, 0.14, D + 0.35), darkBeamMat);
   deck.position.y = floorY;
   g.add(deck);
-  const deckSnow = new THREE.Mesh(new THREE.BoxGeometry(W + 0.15, 0.03, D + 0.15), snowMat);
-  deckSnow.position.y = floorY + 0.085;
-  g.add(deckSnow);
 
   // 6 poteaux ronds en bois massif sur socles de pierre
   const postXs = [-W * 0.45, 0, W * 0.45];
@@ -721,9 +747,9 @@ function buildAlpineTimberShelter() {
   });
   g.add(benchTop);
 
-  // Eclairage interieur doux et rebond de neige frais fidele a la photo OG
-  const roofRim = new THREE.DirectionalLight('#dcebff', 0.45);
-  roofRim.position.set(2, 6, 4);
+  // Eclairage interieur local doux et rebond de neige frais sur le toit (sans eclabousser le massif)
+  const roofRim = new THREE.PointLight('#dcebff', 1.6, 9.5, 2.0);
+  roofRim.position.set(1.6, 4.9, 2.6);
   const woodFill = new THREE.PointLight('#ffd6a1', 3.8, 7.5, 1.8);
   woodFill.position.set(0.4, 1.95, 0.35);
   g.add(roofRim, woodFill);
@@ -1416,8 +1442,31 @@ export function createScene3D2027(canvas, options = {}) {
     const sideAz = Math.exp(-Math.pow(((ang - 0.6 + Math.PI * 3) % (Math.PI * 2)) - Math.PI, 2) * 3.2);
     const profile = Math.pow(v, 0.85) * Math.sin(v * Math.PI * 0.88 + 0.12);
     const crag = ridgeNoise(wx * 0.52, wz * 0.52);
-    const macro = 10.5 + heroAz * 20.5 + secAz * 13.5 + sideAz * 10.0 + Math.sin(ang * 5.0 + 0.4) * 4.8 + Math.cos(ang * 11.0 - 0.8) * 3.2;
+    const macro = 13.5 + heroAz * 20.5 + secAz * 13.5 + sideAz * 10.0 + Math.sin(ang * 5.0 + 0.4) * 4.6 + Math.cos(ang * 11.0 - 0.8) * 3.0;
     return -1.6 + profile * macro * (0.45 + crag * 0.94);
+  };
+
+  /**
+   * @brief Trouve un point strictement sec et ancre sur le pied du massif alpin (jamais dans le lac).
+   * @param {number} ang Azimut autour du centre du lac (4, -14).
+   * @param {number} minY Altitude minimale exigee au-dessus du lac.
+   * @param {number} [extraR] Recul supplementaire vers l'amont du versant.
+   * @return {{ x: number, y: number, z: number, r: number }} Position monde ancree.
+   */
+  const findDryMtnPoint = (ang, minY, extraR = 0) => {
+    let baseR = 50.0;
+    for (let r = 50.0; r <= 72.0; r += 0.25) {
+      const wx = 4 + Math.cos(ang) * r;
+      const wz = -14 + Math.sin(ang) * r;
+      if (mtnHeightAt(wx, wz) >= minY) {
+        baseR = r;
+        break;
+      }
+    }
+    const finalR = Math.min(76.0, baseR + extraR);
+    const x = 4 + Math.cos(ang) * finalR;
+    const z = -14 + Math.sin(ang) * finalR;
+    return { x, y: mtnHeightAt(x, z), z, r: finalR };
   };
 
   for (let ri = 0; ri <= rSegs; ri += 1) {
@@ -1433,10 +1482,11 @@ export function createScene3D2027(canvas, options = {}) {
       mtnVerts.push(wx, wy, wz);
       mtnUvs.push(u, v);
 
-      // Coloration realiste : sapins sombres en bas -> granit -> couloirs enneiges lumineux
-      const alt = Math.max(0, (wy - 0.5) / 22.0);
+      // Coloration realiste : lisere neigeux au bord du lac -> sapins sombres -> granit -> couloirs enneiges
+      const alt = Math.max(0, (wy - 0.1) / 22.0);
       const snowMix = Math.max(0, Math.min(1, (alt - 0.16) * 1.48 + (crag - 0.54) * 0.90));
-      if (alt < 0.16) cTmp.copy(cForest).lerp(cRock, alt / 0.16);
+      if (alt < 0.055) cTmp.copy(cSnow).lerp(cForest, alt / 0.055);
+      else if (alt < 0.18) cTmp.copy(cForest).lerp(cRock, (alt - 0.055) / 0.125);
       else cTmp.copy(cRock).lerp(cSnow, snowMix * 0.88).lerp(cPeak, Math.pow(Math.max(0, alt - 0.42), 1.35) * 0.78);
       mtnCols.push(cTmp.r, cTmp.g, cTmp.b);
     }
@@ -1521,6 +1571,24 @@ export function createScene3D2027(canvas, options = {}) {
   };
   activeBall.mesh.visible = false;
   scene.add(activeBall.mesh);
+  const travelRingMat = new THREE.MeshBasicMaterial({
+    color: '#f1f4f8',
+    transparent: true,
+    opacity: 0,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const travelRing = new THREE.Mesh(new THREE.RingGeometry(0.28, 0.36, 36), travelRingMat);
+  travelRing.rotation.x = -Math.PI * 0.5;
+  travelRing.visible = false;
+  scene.add(travelRing);
+  let travelRingAge = 99;
+  const showTravelMarker = (wx, wy, wz) => {
+    travelRing.position.set(wx, wy + 0.04, wz);
+    travelRing.scale.setScalar(0.5);
+    travelRing.visible = true;
+    travelRingAge = 0;
+  };
   const thrownBalls = [];
   const icePatchTex = createIcePatchTexture();
   const icePatchGeo = new THREE.PlaneGeometry(1, 1);
@@ -1590,34 +1658,30 @@ export function createScene3D2027(canvas, options = {}) {
   });
   const barkMat = new THREE.MeshStandardMaterial({ color: '#1e1611', roughness: 0.95, metalness: 0.0 });
   const leftBankSpecs = [
-    [-7.6, -4.4, 1.18, 11],
-    [-6.2, -9.2, 1.28, 22],
-    [-9.8, -10.8, 1.38, 33],
-    [-5.0, -14.2, 1.22, 44],
-    [-8.6, 1.8, 1.12, 55],
-    [-6.4, -17.5, 1.26, 66],
-    [-8.6, -1.8, 1.15, 15],
-    [-8.2, -6.8, 1.35, 29],
-    [-5.4, -20.5, 1.12, 41],
-    [-11.8, -16.4, 1.44, 17],
-    [-12.6, -23.0, 1.36, 23],
-    [-7.8, -26.5, 1.30, 31],
+    [-10.6, -3.4, 1.24, 11],
+    [-10.2, 2.4, 1.16, 55],
+    [-10.8, -8.2, 1.32, 29],
+    [-6.8, -9.8, 1.22, 22],
+    [-12.2, -13.6, 1.40, 33],
+    [-5.2, -14.8, 1.18, 44],
+    [-7.2, -18.4, 1.26, 66],
+    [-12.4, -19.2, 1.38, 17],
+    [-5.6, -22.2, 1.12, 41],
+    [-9.4, -25.4, 1.30, 31],
+    [-13.2, -26.8, 1.36, 23],
+    [-8.6, 6.2, 1.15, 15],
   ];
   const forestSpecs = leftBankSpecs.map(([fx, fz, sc, sd]) => {
-    // Clamp strictement sur la berge enneigee gauche : ZERO tronc dans l'eau du lac !
-    const safeX = Math.min(fx, shorelineXAtZ(fz) - 1.45);
-    return [safeX, 0.22, fz, sc, sd];
+    // Clamp berge gauche + altitude reelle shoreYAt (zero tronc enterre, zero branche dans l'abri)
+    const safeX = Math.min(fx, shorelineXAtZ(fz) - 1.65);
+    return [safeX, shoreYAt(safeX, fz) - 0.14, fz, sc, sd];
   });
-  // Couronne forestiere 360° posee STRICTEMENT sur le massif alpin (rad >= 52.0, y = mtnHeightAt)
+  // Couronne forestiere 360° ancree EXCLUSIVEMENT sur sol alpin sec (mtnHeightAt >= LAKE_Y + 0.55)
   const ringTotal = isLite ? 32 : 48;
   for (let i = 0; i < ringTotal; i += 1) {
-    const frac = i / ringTotal;
-    const ang = frac * Math.PI * 2;
-    const rad = 52.6 + (i % 4) * 2.2;
-    const fx = 4 + Math.cos(ang) * rad;
-    const fz = -14 + Math.sin(ang) * rad;
-    const groundY = Math.max(LAKE_Y + 0.02, mtnHeightAt(fx, fz) - 0.68);
-    forestSpecs.push([fx, groundY, fz, 1.15 + (i % 5) * 0.18, 101 + i * 7]);
+    const ang = (i / ringTotal) * Math.PI * 2;
+    const pt = findDryMtnPoint(ang, LAKE_Y + 0.55, (i % 3) * 0.45);
+    forestSpecs.push([pt.x, pt.y - 0.42, pt.z, 1.12 + (i % 5) * 0.16, 101 + i * 7]);
   }
   const swayingTrees = [];
   forestSpecs.forEach(([fx, fy, fz, sc, sd]) => {
@@ -1628,34 +1692,28 @@ export function createScene3D2027(canvas, options = {}) {
     swayingTrees.push(tr);
   });
 
-  // Rochers ancres STRICTEMENT sur la terre ferme du pied de montagne (rad >= 51.2, jamais en plein lac)
+  // Rochers ancres STRICTEMENT sur la berge seche du massif (zero rocher flottant sur le lac)
   const sideRockMat = new THREE.MeshStandardMaterial({ color: '#2b3442', roughness: 0.95, metalness: 0.0, envMapIntensity: 0.06, bumpMap: alpineRockTex, bumpScale: 0.25 });
   const sideSnowMat = new THREE.MeshStandardMaterial({ color: '#cbd9ea', roughness: 0.94, metalness: 0.0, envMapIntensity: 0.08 });
   const shoreAngles = [0.22, 0.72, 1.18, 1.72, 5.55, 5.88];
   shoreAngles.forEach((ang, idx) => {
-    const rad = 51.4 + (idx % 2) * 1.1;
-    const rx = 4 + Math.cos(ang) * rad;
-    const rz = -14 + Math.sin(ang) * rad;
-    const ry = Math.max(LAKE_Y + 0.12, mtnHeightAt(rx, rz));
-    const rs = 1.05 + (idx % 3) * 0.28;
+    const pt = findDryMtnPoint(ang, LAKE_Y + 0.22, (idx % 2) * 0.65);
+    const rs = 1.05 + (idx % 3) * 0.26;
     const rk = new THREE.Mesh(new THREE.DodecahedronGeometry(rs, 0), sideRockMat);
     rk.scale.set(1.4, 0.48, 1.05);
-    rk.position.set(rx, ry, rz);
+    rk.position.set(pt.x, pt.y - 0.04, pt.z);
     rk.rotation.set(idx * 0.2, idx * 1.1, idx * 0.15);
     const cap = new THREE.Mesh(new THREE.SphereGeometry(rs * 0.66, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.40), sideSnowMat);
     cap.scale.set(1.32, 0.34, 0.98);
-    cap.position.set(rx, ry + 0.26 * rs, rz);
+    cap.position.set(pt.x, pt.y + 0.22 * rs, pt.z);
     scene.add(rk, cap);
   });
-  // Balise bois + lanterne posee sur la berge montagneuse cote est (rad = 51.8, sol ferme)
-  const postAng = 6.08;
-  const postX = 4 + Math.cos(postAng) * 51.8;
-  const postZ = -14 + Math.sin(postAng) * 51.8;
-  const postY = Math.max(LAKE_Y + 0.2, mtnHeightAt(postX, postZ));
+  // Balise bois + lanterne posee sur la terre ferme du pied est (zero poteau en pleine eau)
+  const eastPt = findDryMtnPoint(6.08, LAKE_Y + 0.45, 0.45);
   const eastPost = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 2.2, 8), barkMat);
-  eastPost.position.set(postX, postY + 1.0, postZ);
+  eastPost.position.set(eastPt.x, eastPt.y + 0.95, eastPt.z);
   const eastLantern = buildPaperLantern('#ffcf76', 1.15, lanternTex);
-  eastLantern.group.position.set(postX, postY + 2.25, postZ);
+  eastLantern.group.position.set(eastPt.x, eastPt.y + 2.2, eastPt.z);
   scene.add(eastPost, eastLantern.group);
 
   // Charge les VRAIES 6 Pierres 3D (infinity-stones.glb) habillees avec tes photos detourees (stone-*.png) — SANS halo flou !
@@ -1668,7 +1726,7 @@ export function createScene3D2027(canvas, options = {}) {
     { slug: 'ame', nodeName: 'Stone_Soul', color: '#ff8c28' },
   ];
   const shelterStonesGroup = new THREE.Group();
-  shelterStonesGroup.position.set(-3.45, 1.80, -2.42);
+  shelterStonesGroup.position.set(-3.35, 1.85, -2.42);
   const ringMatA = new THREE.MeshBasicMaterial({ color: '#d8e4f2', transparent: true, opacity: 0.42 });
   const ringMatB = new THREE.MeshBasicMaterial({ color: '#9fb4cc', transparent: true, opacity: 0.24 });
   const lifeRing1 = new THREE.Mesh(new THREE.TorusGeometry(0.92, 0.006, 6, 72), ringMatA);
@@ -1740,12 +1798,12 @@ export function createScene3D2027(canvas, options = {}) {
     // Repli automatique sur les photos detourees stone-*.png deja affichees.
   });
 
-  // 3 personnages hivernaux places logiquement devant l'arete exacte du ponton (PIER_END_X = 2.29)
+  // 3 personnages hivernaux bien separes devant l'arete exacte du ponton (PIER_END_X = 2.29)
   const woolTex = createWoolFabricTexture();
   const characters = [
-    buildAnimatedCharacter({ id: 0, coat: '#341f24', beanie: '#231e1c', scarf: '#b89460', scale: 1.02, x: 1.62, z: -2.02 }, lanternTex, mistTex, woolTex),
-    buildAnimatedCharacter({ id: 1, coat: '#1e2e3f', beanie: '#6e5845', scarf: '#cbd5e1', scale: 0.96, x: 1.56, z: -2.92 }, lanternTex, mistTex, woolTex),
-    buildAnimatedCharacter({ id: 2, coat: '#4f3728', beanie: '#8c3f3b', scarf: '#ded2ba', scale: 0.70, x: 0.72, z: -2.48 }, lanternTex, mistTex, woolTex),
+    buildAnimatedCharacter({ id: 0, coat: '#341f24', beanie: '#231e1c', scarf: '#b89460', scale: 1.02, x: 1.78, z: -2.14 }, lanternTex, mistTex, woolTex),
+    buildAnimatedCharacter({ id: 1, coat: '#1e2e3f', beanie: '#6e5845', scarf: '#cbd5e1', scale: 0.96, x: 1.08, z: -2.86 }, lanternTex, mistTex, woolTex),
+    buildAnimatedCharacter({ id: 2, coat: '#4f3728', beanie: '#8c3f3b', scarf: '#ded2ba', scale: 0.70, x: 0.36, z: -2.12 }, lanternTex, mistTex, woolTex),
   ];
   characters.forEach((c) => scene.add(c.root));
 
@@ -1778,8 +1836,8 @@ export function createScene3D2027(canvas, options = {}) {
       o.userData = { lanternIdx: i, musicTrackIdx: isMusical ? i : -1 };
     });
     const frac = isMusical ? (i / Math.max(1, musicTrackCount - 1)) : Math.random();
-    const x = isMusical ? (2.3 + frac * 6.8) : (2.4 + Math.random() * 14.0);
-    const z = isMusical ? (-1.8 - frac * 11.5 - Math.sin(frac * Math.PI) * 1.6) : (-4.5 - Math.random() * 28.0);
+    const x = isMusical ? (3.05 + frac * 6.5) : (3.15 + Math.random() * 13.5);
+    const z = isMusical ? (-1.85 - frac * 11.5 - Math.sin(frac * Math.PI) * 1.6) : (-4.5 - Math.random() * 26.0);
     lObj.group.position.set(x, LAKE_Y, z);
     lanternGroup.add(lObj.group);
     lanterns.push({
@@ -2244,6 +2302,14 @@ export function createScene3D2027(canvas, options = {}) {
     applySolarAtmosphere(false);
     shoreObj.fadeSnowTrails();
 
+    if (travelRingAge < 1.1) {
+      travelRingAge += dt;
+      const p = Math.min(1, travelRingAge / 1.1);
+      travelRing.scale.setScalar(0.55 + p * 1.45);
+      travelRingMat.opacity = (1 - p) * 0.72;
+      if (p >= 1) travelRing.visible = false;
+    }
+
     // Boules de neige lancees (gravite, rebond neige ou plouf dans le lac !)
     for (let i = thrownBalls.length - 1; i >= 0; i -= 1) {
       const tb = thrownBalls[i];
@@ -2677,12 +2743,25 @@ export function createScene3D2027(canvas, options = {}) {
         return;
       }
 
-      // 3) Appui sur la neige -> rassemble un peu de neige et projette quelques flocons
-      const snowHits = raycaster.intersectObject(shoreObj.snowMesh, false);
-      if (snowHits.length > 0 && snowHits[0].point.x < shorelineXAtZ(snowHits[0].point.z) + 0.08) {
-        const sp = snowHits[0].point;
-        shoreObj.pushSnowAt(sp.x, sp.z, 0, -1);
-        emitSnowPuff(sp.x, sp.y, sp.z, 7);
+      // 3) Clic sur le ponton, l'abri ou la berge enneigee -> deplacement fluide vers l'endroit choisi !
+      const walkHits = raycaster.intersectObjects([pier, shelterObj, shoreObj.snowMesh], true);
+      const validWalk = walkHits.find((h) => {
+        const pt = h.point;
+        if (pt.y > 0.9 || pt.y < LAKE_Y - 0.1) return false;
+        const isGroundSnow = h.object === shoreObj.snowMesh;
+        return !isGroundSnow || pt.x < shorelineXAtZ(pt.z) + 0.08;
+      });
+      if (validWalk) {
+        const sp = validWalk.point;
+        const gx = Math.max(-7.8, Math.min(4.2, sp.x));
+        const gz = Math.max(-14.0, Math.min(10.5, sp.z));
+        const gy = Math.max(1.58, sp.y + 1.56);
+        camGoalPos.set(gx, gy, gz);
+        showTravelMarker(sp.x, Math.max(LAKE_Y + 0.04, sp.y), sp.z);
+        if (validWalk.object === shoreObj.snowMesh) {
+          shoreObj.pushSnowAt(sp.x, sp.z, 0, -1);
+          emitSnowPuff(sp.x, sp.y, sp.z, 5);
+        }
         return;
       }
 
