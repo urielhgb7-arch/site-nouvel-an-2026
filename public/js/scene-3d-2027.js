@@ -1676,13 +1676,21 @@ export function createScene3D2027(canvas, options = {}) {
     const safeX = Math.min(fx, shorelineXAtZ(fz) - 1.65);
     return [safeX, shoreYAt(safeX, fz) - 0.14, fz, sc, sd];
   });
-  // Couronne forestiere 360° ancree EXCLUSIVEMENT sur sol alpin sec (mtnHeightAt >= LAKE_Y + 0.55)
-  const ringTotal = isLite ? 32 : 48;
+  // Couronne forestiere 360° dense en 2 etages sur sol alpin sec (mur d'epiceas fidele au concept art Nano Banana v33 !)
+  const ringTotal = isLite ? 48 : 92;
+  const upperSpecs = [];
   for (let i = 0; i < ringTotal; i += 1) {
     const ang = (i / ringTotal) * Math.PI * 2;
-    const pt = findDryMtnPoint(ang, LAKE_Y + 0.55, (i % 3) * 0.45);
-    forestSpecs.push([pt.x, pt.y - 0.42, pt.z, 1.12 + (i % 5) * 0.16, 101 + i * 7]);
+    const pt = findDryMtnPoint(ang, LAKE_Y + 0.45, (i % 3) * 0.42);
+    forestSpecs.push([pt.x, pt.y - 0.55, pt.z, 1.05 + (i % 5) * 0.14, 101 + i * 7]);
   }
+  const upperTotal = isLite ? 32 : 76;
+  for (let i = 0; i < upperTotal; i += 1) {
+    const ang = ((i + 0.5) / upperTotal) * Math.PI * 2;
+    const pt = findDryMtnPoint(ang, LAKE_Y + 2.85, (i % 4) * 0.85);
+    upperSpecs.push([pt.x, pt.y - 0.65, pt.z, 0.92 + (i % 5) * 0.15, 301 + i * 11]);
+  }
+  const allSpruceSpecs = [...forestSpecs, ...upperSpecs];
   const swayingTrees = [];
   forestSpecs.forEach(([fx, fy, fz, sc, sd]) => {
     const tr = buildBotanicalSpruce(frondMat, barkMat, sd);
@@ -1690,6 +1698,69 @@ export function createScene3D2027(canvas, options = {}) {
     tr.scale.setScalar(sc);
     scene.add(tr);
     swayingTrees.push(tr);
+  });
+
+  // Charge le vrai epicea 3D sculpte dans Blender 5.3 (realistic-spruce.glb) et l'instancie en 3 draw calls !
+  const spruceInstGroup = new THREE.Group();
+  scene.add(spruceInstGroup);
+  const spruceLoader = new GLTFLoader();
+  spruceLoader.load('/assets/realistic-spruce.glb', (gltf) => {
+    const parts = { bark: null, needles: null, snow: null };
+    gltf.scene.traverse((o) => {
+      if (!o.isMesh) return;
+      const n = (o.name || '').toLowerCase();
+      if (n.includes('bark')) parts.bark = o;
+      else if (n.includes('needle')) parts.needles = o;
+      else if (n.includes('snow')) parts.snow = o;
+    });
+    if (!parts.bark || !parts.needles || !parts.snow) return;
+
+    const barkInstMat = new THREE.MeshStandardMaterial({
+      color: '#34271e',
+      bumpMap: alpineRockTex,
+      bumpScale: 0.14,
+      roughness: 0.96,
+      metalness: 0.0,
+      envMapIntensity: 0.04,
+    });
+    const needleInstMat = new THREE.MeshStandardMaterial({
+      color: '#173b26',
+      roughness: 0.92,
+      metalness: 0.0,
+      envMapIntensity: 0.14,
+      side: THREE.DoubleSide,
+    });
+    const snowInstMat = new THREE.MeshStandardMaterial({
+      color: '#e9f1fa',
+      roughness: 0.85,
+      metalness: 0.0,
+      envMapIntensity: 0.24,
+    });
+
+    const count = allSpruceSpecs.length;
+    const bInst = new THREE.InstancedMesh(parts.bark.geometry, barkInstMat, count);
+    const nInst = new THREE.InstancedMesh(parts.needles.geometry, needleInstMat, count);
+    const sInst = new THREE.InstancedMesh(parts.snow.geometry, snowInstMat, count);
+    const dummy = new THREE.Object3D();
+    allSpruceSpecs.forEach(([fx, fy, fz, sc, sd], i) => {
+      dummy.position.set(fx, fy, fz);
+      dummy.rotation.set(Math.sin(sd) * 0.03, (sd * 2.39996) % (Math.PI * 2), Math.cos(sd) * 0.03);
+      const hStretch = 0.92 + (sd % 7) * 0.045;
+      dummy.scale.set(sc * 0.92, sc * hStretch, sc * 0.92);
+      dummy.updateMatrix();
+      bInst.setMatrixAt(i, dummy.matrix);
+      nInst.setMatrixAt(i, dummy.matrix);
+      sInst.setMatrixAt(i, dummy.matrix);
+    });
+    bInst.instanceMatrix.needsUpdate = true;
+    nInst.instanceMatrix.needsUpdate = true;
+    sInst.instanceMatrix.needsUpdate = true;
+    spruceInstGroup.add(bInst, nInst, sInst);
+
+    // Masque les anciens sapins plats une fois la vraie foret 3D Blender chargee
+    swayingTrees.forEach((tr) => { tr.visible = false; });
+  }, undefined, () => {
+    // Repli automatique sur les sapins proceduraux deja affiches.
   });
 
   // Rochers ancres STRICTEMENT sur la berge seche du massif (zero rocher flottant sur le lac)
