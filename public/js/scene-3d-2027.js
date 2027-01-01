@@ -543,24 +543,24 @@ function buildOrganicShoreline() {
     group.add(cap);
   });
 
-  // 64 galets de riviere sombres & lisses immerges dans les hauts-fonds transparents (effet photo OG !)
+  // 48 galets de riviere sombres & lisses strictement immerges sous les hauts-fonds pres de la rive
   let pSeed = 4099;
   const pRnd = () => {
     pSeed = (pSeed * 16807) % 2147483647;
     return (pSeed - 1) / 2147483646;
   };
-  for (let i = 0; i < 64; i += 1) {
+  for (let i = 0; i < 48; i += 1) {
     const pz = -16.5 + pRnd() * 24.5;
-    const distOut = -0.35 + pRnd() * 2.95;
+    const distOut = -0.15 + pRnd() * 1.15;
     const px = shorelineXAtZ(pz) + distOut;
-    const sx = 0.42 + pRnd() * 0.95;
-    const sy = 0.18 + pRnd() * 0.24;
-    const sz = 0.38 + pRnd() * 0.82;
+    const sx = 0.28 + pRnd() * 0.52;
+    const sy = 0.10 + pRnd() * 0.14;
+    const sz = 0.26 + pRnd() * 0.48;
     const pm = new THREE.Mesh(pebbleGeo, i % 3 === 0 ? warmStoneMat : wetPebbleMat);
     pm.scale.set(sx, sy, sz);
-    const depth = Math.max(0.02, distOut * 0.12);
-    pm.position.set(px, LAKE_Y - depth + sy * 0.14, pz);
-    pm.rotation.set(pRnd() * 0.5, pRnd() * Math.PI * 2, pRnd() * 0.4);
+    const depth = Math.max(0.08, distOut * 0.16 + 0.06);
+    pm.position.set(px, LAKE_Y - depth, pz);
+    pm.rotation.set(pRnd() * 0.35, pRnd() * Math.PI * 2, pRnd() * 0.35);
     group.add(pm);
   }
 
@@ -1370,11 +1370,11 @@ export function createScene3D2027(canvas, options = {}) {
   const starMat = new THREE.PointsMaterial({ color: '#e6f0ff', size: 0.34, transparent: true, opacity: 0.82 });
   scene.add(new THREE.Points(starGeo, starMat));
 
-  // Disque solaire reel + halo (suit l'heure locale)
+  // Disque solaire reel + halo lumineux (suit l'heure locale : bien visible le matin a 10h53 !)
   const sunSprite = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: celestialTex, color: '#ffe5a8', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false,
+    map: celestialTex, color: '#fff2cf', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false,
   }));
-  sunSprite.scale.set(16.0, 16.0, 1);
+  sunSprite.scale.set(22.0, 22.0, 1);
   scene.add(sunSprite);
 
   // Lune douce derriere les sommets
@@ -1404,6 +1404,22 @@ export function createScene3D2027(canvas, options = {}) {
   const cPeak = new THREE.Color('#f0f6ff');
   const cTmp = new THREE.Color();
 
+  // Source unique de verite altimetrique du massif alpin (partagee avec les sapins et rochers de berge)
+  const mtnHeightAt = (wx, wz) => {
+    const dx = wx - 4;
+    const dz = wz + 14;
+    const radius = Math.hypot(dx, dz);
+    const v = Math.max(0, Math.min(1, (radius - 50) / 36));
+    const ang = ((Math.atan2(dz, dx) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+    const heroAz = Math.exp(-Math.pow(((ang - 5.22 + Math.PI * 3) % (Math.PI * 2)) - Math.PI, 2) * 3.8);
+    const secAz = Math.exp(-Math.pow(((ang - 4.48 + Math.PI * 3) % (Math.PI * 2)) - Math.PI, 2) * 4.5);
+    const sideAz = Math.exp(-Math.pow(((ang - 0.6 + Math.PI * 3) % (Math.PI * 2)) - Math.PI, 2) * 3.2);
+    const profile = Math.pow(v, 0.85) * Math.sin(v * Math.PI * 0.88 + 0.12);
+    const crag = ridgeNoise(wx * 0.52, wz * 0.52);
+    const macro = 10.5 + heroAz * 20.5 + secAz * 13.5 + sideAz * 10.0 + Math.sin(ang * 5.0 + 0.4) * 4.8 + Math.cos(ang * 11.0 - 0.8) * 3.2;
+    return -1.6 + profile * macro * (0.45 + crag * 0.94);
+  };
+
   for (let ri = 0; ri <= rSegs; ri += 1) {
     const v = ri / rSegs; // 0 = pied dans le lac -> 1 = crete eloignee
     const radius = 50 + v * 36;
@@ -1412,14 +1428,8 @@ export function createScene3D2027(canvas, options = {}) {
       const ang = u * Math.PI * 2;
       const wx = 4 + Math.cos(ang) * radius;
       const wz = -14 + Math.sin(ang) * radius;
-      // Grand sommet alpin escarpe a droite/nord-est fidele a la photo OG + chaines 360° tout autour
-      const heroAz = Math.exp(-Math.pow(((ang - 5.22 + Math.PI * 3) % (Math.PI * 2)) - Math.PI, 2) * 3.8);
-      const secAz = Math.exp(-Math.pow(((ang - 4.48 + Math.PI * 3) % (Math.PI * 2)) - Math.PI, 2) * 4.5);
-      const sideAz = Math.exp(-Math.pow(((ang - 0.6 + Math.PI * 3) % (Math.PI * 2)) - Math.PI, 2) * 3.2);
-      const profile = Math.pow(v, 0.85) * Math.sin(v * Math.PI * 0.88 + 0.12);
       const crag = ridgeNoise(wx * 0.52, wz * 0.52);
-      const macro = 10.5 + heroAz * 20.5 + secAz * 13.5 + sideAz * 10.0 + Math.sin(ang * 5.0 + 0.4) * 4.8 + Math.cos(ang * 11.0 - 0.8) * 3.2;
-      const wy = -1.6 + profile * macro * (0.45 + crag * 0.94);
+      const wy = mtnHeightAt(wx, wz);
       mtnVerts.push(wx, wy, wz);
       mtnUvs.push(u, v);
 
@@ -1549,12 +1559,18 @@ export function createScene3D2027(canvas, options = {}) {
     scene.background.setRGB(st.fog[0], st.fog[1], st.fog[2]);
     scene.fog.color.setRGB(st.fog[0], st.fog[1], st.fog[2]);
     hemi.intensity = st.hemiInt;
+    hemi.groundColor.setRGB(
+      0.06 + (1 - st.twilight) * 0.48,
+      0.09 + (1 - st.twilight) * 0.54,
+      0.14 + (1 - st.twilight) * 0.62,
+    );
     moonLight.color.setRGB(st.lightCol[0], st.lightCol[1], st.lightCol[2]);
     moonLight.intensity = st.sunInt > 0.15 ? st.sunInt : 0.72;
+    shelterGlow.intensity = 11.5 * (0.28 + st.twilight * 0.72);
     const primaryPos = st.sunInt > 0.2 ? st.sunPos : st.moonPos;
     moonLight.position.set(primaryPos.x, Math.max(4, primaryPos.y), primaryPos.z);
     sunSprite.position.set(st.sunPos.x, st.sunPos.y, st.sunPos.z);
-    sunSprite.material.opacity = st.sunVisible ? Math.min(0.95, st.sunInt * 0.62) : 0;
+    sunSprite.material.opacity = st.sunVisible ? Math.min(1.0, 0.42 + st.sunInt * 0.32) : 0;
     moonSprite.position.set(st.moonPos.x, st.moonPos.y, st.moonPos.z);
     moonSprite.material.opacity = st.moonAlpha * 0.78;
     starMat.opacity = st.starAlpha;
@@ -1563,7 +1579,7 @@ export function createScene3D2027(canvas, options = {}) {
     options.onSolarStateChange?.(st);
   };
 
-  // Sapins botaniques ultra-mats courbes par le vent sur la berge gauche + foret lointaine
+  // Sapins botaniques strictement ancres sur la berge gauche (terre ferme) et sur le pied du massif alpin (rad >= 52)
   const frondMat = new THREE.MeshStandardMaterial({
     map: createPineFrondTexture(),
     alphaTest: 0.34,
@@ -1573,36 +1589,35 @@ export function createScene3D2027(canvas, options = {}) {
     envMapIntensity: 0.06,
   });
   const barkMat = new THREE.MeshStandardMaterial({ color: '#1e1611', roughness: 0.95, metalness: 0.0 });
-  const forestSpecs = [
-    // Berge gauche (cadrage hero autour de l'abri comme l'image OG)
-    [-7.6, 0.25, -4.4, 1.18, 11],
-    [-6.2, 0.3, -9.2, 1.28, 22],
-    [-9.8, 0.4, -10.8, 1.38, 33],
-    [-4.2, 0.22, -14.2, 1.22, 44],
-    [-8.6, 0.2, 1.8, 1.12, 55],
-    [-6.0, 0.22, -17.5, 1.26, 66],
-    [-8.6, 0.26, -1.8, 1.15, 15],
-    [-8.2, 0.34, -6.8, 1.35, 29],
-    [-3.1, 0.16, -20.5, 1.12, 41],
-    [-11.8, 0.32, -16.4, 1.44, 17],
-    [-12.6, 0.26, -23.0, 1.36, 23],
-    [-5.8, 0.18, -26.5, 1.30, 31],
-    [-10.4, 0.15, -31.0, 1.42, 37],
-    [-6.8, 0.12, -37.2, 1.34, 43],
-    // Couronne forestiere 360° continue (nord, est/droite, sud/arriere)
+  const leftBankSpecs = [
+    [-7.6, -4.4, 1.18, 11],
+    [-6.2, -9.2, 1.28, 22],
+    [-9.8, -10.8, 1.38, 33],
+    [-5.0, -14.2, 1.22, 44],
+    [-8.6, 1.8, 1.12, 55],
+    [-6.4, -17.5, 1.26, 66],
+    [-8.6, -1.8, 1.15, 15],
+    [-8.2, -6.8, 1.35, 29],
+    [-5.4, -20.5, 1.12, 41],
+    [-11.8, -16.4, 1.44, 17],
+    [-12.6, -23.0, 1.36, 23],
+    [-7.8, -26.5, 1.30, 31],
   ];
-  const ringTotal = isLite ? 28 : 42;
+  const forestSpecs = leftBankSpecs.map(([fx, fz, sc, sd]) => {
+    // Clamp strictement sur la berge enneigee gauche : ZERO tronc dans l'eau du lac !
+    const safeX = Math.min(fx, shorelineXAtZ(fz) - 1.45);
+    return [safeX, 0.22, fz, sc, sd];
+  });
+  // Couronne forestiere 360° posee STRICTEMENT sur le massif alpin (rad >= 52.0, y = mtnHeightAt)
+  const ringTotal = isLite ? 32 : 48;
   for (let i = 0; i < ringTotal; i += 1) {
     const frac = i / ringTotal;
     const ang = frac * Math.PI * 2;
-    // Laisse une belle ouverture lacustre vers la face nord (hero mountain massif) et evite le nez de la camera au sud
-    const diffNorth = Math.abs(((ang - 4.78 + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
-    const rad = diffNorth < 0.34 ? 48.0 : (ang > 0.25 && ang < 2.35 ? 36.0 + (i % 3) * 4.5 : 42.0 + (i % 4) * 3.0);
+    const rad = 52.6 + (i % 4) * 2.2;
     const fx = 4 + Math.cos(ang) * rad;
     const fz = -14 + Math.sin(ang) * rad;
-    // Evite de poser un sapin dans le ponton, l'abri ou devant la camera
-    if (fx > -8.5 && fx < 12.0 && fz > -8.5 && fz < 12.0) continue;
-    forestSpecs.push([fx, 0.0, fz, 1.02 + (i % 5) * 0.14, 101 + i * 7]);
+    const groundY = Math.max(LAKE_Y + 0.02, mtnHeightAt(fx, fz) - 0.68);
+    forestSpecs.push([fx, groundY, fz, 1.15 + (i % 5) * 0.18, 101 + i * 7]);
   }
   const swayingTrees = [];
   forestSpecs.forEach(([fx, fy, fz, sc, sd]) => {
@@ -1613,32 +1628,35 @@ export function createScene3D2027(canvas, options = {}) {
     swayingTrees.push(tr);
   });
 
-  // Elements de berge ancres au pied des rives est & sud (jamais de gros rochers isoles au milieu du lac)
+  // Rochers ancres STRICTEMENT sur la terre ferme du pied de montagne (rad >= 51.2, jamais en plein lac)
   const sideRockMat = new THREE.MeshStandardMaterial({ color: '#2b3442', roughness: 0.95, metalness: 0.0, envMapIntensity: 0.06, bumpMap: alpineRockTex, bumpScale: 0.25 });
   const sideSnowMat = new THREE.MeshStandardMaterial({ color: '#cbd9ea', roughness: 0.94, metalness: 0.0, envMapIntensity: 0.08 });
-  const sideRocks = [
-    [32.5, -36.0, 1.05], [37.0, -28.0, 1.25], [38.5, -14.0, 0.95],
-    [28.0, 14.5, 1.15], [-4.5, 18.0, 1.1], [-18.5, 11.5, 1.0],
-  ];
-  sideRocks.forEach(([rx, rz, rs], idx) => {
+  const shoreAngles = [0.22, 0.72, 1.18, 1.72, 5.55, 5.88];
+  shoreAngles.forEach((ang, idx) => {
+    const rad = 51.4 + (idx % 2) * 1.1;
+    const rx = 4 + Math.cos(ang) * rad;
+    const rz = -14 + Math.sin(ang) * rad;
+    const ry = Math.max(LAKE_Y + 0.12, mtnHeightAt(rx, rz));
+    const rs = 1.05 + (idx % 3) * 0.28;
     const rk = new THREE.Mesh(new THREE.DodecahedronGeometry(rs, 0), sideRockMat);
     rk.scale.set(1.4, 0.48, 1.05);
-    rk.position.set(rx, LAKE_Y + 0.08 * rs, rz);
+    rk.position.set(rx, ry, rz);
     rk.rotation.set(idx * 0.2, idx * 1.1, idx * 0.15);
     const cap = new THREE.Mesh(new THREE.SphereGeometry(rs * 0.66, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.40), sideSnowMat);
     cap.scale.set(1.32, 0.34, 0.98);
-    cap.position.set(rx, LAKE_Y + 0.30 * rs, rz);
+    cap.position.set(rx, ry + 0.26 * rs, rz);
     scene.add(rk, cap);
   });
-  // Balise bois + lanterne posee logiquement sur un ilot rocheux cote est
-  const eastIsland = new THREE.Mesh(new THREE.DodecahedronGeometry(1.45, 0), sideRockMat);
-  eastIsland.scale.set(1.4, 0.36, 1.2);
-  eastIsland.position.set(36.8, LAKE_Y + 0.12, -19.5);
-  const eastPost = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 1.55, 8), barkMat);
-  eastPost.position.set(36.8, LAKE_Y + 0.92, -19.5);
-  const eastLantern = buildPaperLantern('#ffcf76', 0.95, lanternTex);
-  eastLantern.group.position.set(36.8, LAKE_Y + 1.82, -19.5);
-  scene.add(eastIsland, eastPost, eastLantern.group);
+  // Balise bois + lanterne posee sur la berge montagneuse cote est (rad = 51.8, sol ferme)
+  const postAng = 6.08;
+  const postX = 4 + Math.cos(postAng) * 51.8;
+  const postZ = -14 + Math.sin(postAng) * 51.8;
+  const postY = Math.max(LAKE_Y + 0.2, mtnHeightAt(postX, postZ));
+  const eastPost = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 2.2, 8), barkMat);
+  eastPost.position.set(postX, postY + 1.0, postZ);
+  const eastLantern = buildPaperLantern('#ffcf76', 1.15, lanternTex);
+  eastLantern.group.position.set(postX, postY + 2.25, postZ);
+  scene.add(eastPost, eastLantern.group);
 
   // Charge les VRAIES 6 Pierres 3D (infinity-stones.glb) habillees avec tes photos detourees (stone-*.png) — SANS halo flou !
   const STONE_SPECS = [
@@ -2121,7 +2139,7 @@ export function createScene3D2027(canvas, options = {}) {
           item.fn();
         }
       }
-    } else if (act === 'AMBIENT' && !reducedMotion) {
+    } else if (act === 'AMBIENT' && !reducedMotion && lake.uniforms.uTwilight.value > 0.36) {
       ambientFwTimer += dt;
       if (ambientFwTimer >= 4.4) {
         ambientFwTimer = 0;
@@ -2497,6 +2515,7 @@ export function createScene3D2027(canvas, options = {}) {
     rafId = window.requestAnimationFrame(tick);
   };
 
+  applySolarAtmosphere(true);
   resize();
   window.addEventListener('resize', resize);
   rafId = window.requestAnimationFrame(tick);

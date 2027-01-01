@@ -20,8 +20,8 @@ const KEYFRAMES = [
   { h: 0.0,  zenith: [0.014, 0.028, 0.064], horizon: [0.065, 0.115, 0.195], fog: [0.027, 0.058, 0.118], sunInt: 0.0,  hemiInt: 0.52, starAlpha: 0.85, twilight: 0.94, lightCol: [0.70, 0.80, 0.94] },
   { h: 5.5,  zenith: [0.022, 0.038, 0.090], horizon: [0.160, 0.180, 0.280], fog: [0.055, 0.085, 0.165], sunInt: 0.10, hemiInt: 0.58, starAlpha: 0.65, twilight: 0.82, lightCol: [0.78, 0.80, 0.96] },
   { h: 7.0,  zenith: [0.160, 0.290, 0.520], horizon: [0.920, 0.560, 0.420], fog: [0.460, 0.370, 0.420], sunInt: 1.05, hemiInt: 0.92, starAlpha: 0.10, twilight: 0.35, lightCol: [1.00, 0.78, 0.56] },
-  { h: 9.0,  zenith: [0.220, 0.440, 0.720], horizon: [0.680, 0.800, 0.920], fog: [0.560, 0.680, 0.820], sunInt: 1.55, hemiInt: 1.25, starAlpha: 0.00, twilight: 0.06, lightCol: [1.00, 0.96, 0.88] },
-  { h: 12.5, zenith: [0.180, 0.420, 0.740], horizon: [0.720, 0.840, 0.940], fog: [0.600, 0.720, 0.850], sunInt: 1.85, hemiInt: 1.40, starAlpha: 0.00, twilight: 0.00, lightCol: [1.00, 0.98, 0.94] },
+  { h: 9.0,  zenith: [0.220, 0.490, 0.850], horizon: [0.780, 0.890, 0.980], fog: [0.660, 0.780, 0.910], sunInt: 2.25, hemiInt: 1.52, starAlpha: 0.00, twilight: 0.00, lightCol: [1.00, 0.95, 0.84] },
+  { h: 12.5, zenith: [0.200, 0.480, 0.860], horizon: [0.800, 0.910, 0.990], fog: [0.680, 0.800, 0.920], sunInt: 2.45, hemiInt: 1.62, starAlpha: 0.00, twilight: 0.00, lightCol: [1.00, 0.97, 0.90] },
   { h: 16.5, zenith: [0.190, 0.360, 0.640], horizon: [0.840, 0.660, 0.520], fog: [0.520, 0.480, 0.500], sunInt: 1.40, hemiInt: 1.08, starAlpha: 0.00, twilight: 0.18, lightCol: [1.00, 0.86, 0.64] },
   { h: 18.0, zenith: [0.100, 0.160, 0.340], horizon: [0.940, 0.440, 0.280], fog: [0.360, 0.220, 0.260], sunInt: 0.75, hemiInt: 0.76, starAlpha: 0.18, twilight: 0.52, lightCol: [1.00, 0.64, 0.42] },
   { h: 19.5, zenith: [0.036, 0.068, 0.175], horizon: [0.220, 0.240, 0.380], fog: [0.095, 0.120, 0.220], sunInt: 0.14, hemiInt: 0.60, starAlpha: 0.56, twilight: 0.78, lightCol: [0.74, 0.78, 0.94] },
@@ -84,7 +84,7 @@ export function computeSolarState(overrideHour = null) {
   };
   if (hour < 6.5) sunPos.y = -4 + (hour - 5.7) * 5.2;
   else if (hour > 18.5) sunPos.y = -4 + (19.3 - hour) * 5.2;
-  else sunPos.y = 2.0 + sunElev * 30.0;
+  else sunPos.y = 4.0 + sunElev * 24.5;
 
   // Arc lunaire nocturne (oppose au soleil)
   const nightHour = hour < 12 ? hour + 24 : hour;
