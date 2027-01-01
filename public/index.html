@@ -224,42 +224,101 @@
     </button>
   </main>
 
-  <!-- Carte laterale revelee au clic d'une Pierre 3D sous l'abri (avec QR code scannable & navigation) -->
-  <aside id="stone-side-panel" class="stone-side-panel" hidden aria-live="polite" aria-label="Carte révélée par la pierre">
-    <div class="glass-sheet stone-card-sheet">
-      <div class="sheet-head">
-        <div>
-          <p id="stone-card-kicker" class="eyebrow">BONNE ANNÉE 2027 · MEILLEURS VŒUX</p>
-          <h2 id="stone-card-title" class="sheet-title"></h2>
-        </div>
-        <button id="stone-card-close" type="button" class="icon-bare-btn" aria-label="Fermer la carte">✕</button>
+  <!-- Experience plein ecran en 3 etapes (chemin initiatique -> grande carte collector) au clic d'une Pierre 3D -->
+  <div id="stone-side-panel" class="stone-side-panel" hidden role="dialog" aria-modal="true" aria-label="Chemin et grande carte révélée par la pierre">
+    <div class="stone-journey-topbar">
+      <div class="stone-step-pills" role="tablist" aria-label="Étapes de révélation">
+        <button id="stone-pill-1" type="button" class="stone-step-pill is-active" data-step="1">01 · Chemin</button>
+        <button id="stone-pill-2" type="button" class="stone-step-pill" data-step="2">02 · Passage</button>
+        <button id="stone-pill-3" type="button" class="stone-step-pill" data-step="3">03 · Carte</button>
       </div>
-      <div class="stone-card-visual">
-        <img id="stone-card-gem" class="stone-card-gem" alt="" width="56" height="56" />
-        <img id="stone-card-sticker" class="stone-card-sticker" alt="" width="68" height="68" />
-      </div>
-      <p id="stone-card-theme" class="stone-card-theme"></p>
-      <p id="stone-card-body" class="stone-card-body"></p>
-      <p id="stone-card-sign" class="stone-card-sign"></p>
-      <div class="stone-nav-row">
-        <button id="stone-prev-btn" type="button" class="editorial-btn" aria-label="Pierre précédente">←</button>
-        <span id="stone-counter" class="stone-counter">1 / 6</span>
-        <button id="stone-next-btn" type="button" class="editorial-btn" aria-label="Pierre suivante">→</button>
-      </div>
-      <div class="stone-qr-box">
-        <img id="stone-card-qr" class="qr-img" alt="QR code pour ouvrir et télécharger la carte" width="108" height="108" />
-        <span class="stone-qr-hint">Scanne pour ouvrir &amp; télécharger la carte</span>
-      </div>
-      <div class="share-buttons">
-        <button id="stone-card-dl-btn" type="button" class="cta-editorial cta-editorial--sm">
-          <span>Télécharger 1080×1920</span>
-        </button>
-        <a id="stone-card-page-link" class="editorial-btn" href="./carte.html">
-          <span>Page spéciale →</span>
-        </a>
-      </div>
+      <button id="stone-card-close" type="button" class="stone-close-fab" aria-label="Fermer et revenir au lac">✕</button>
     </div>
-  </aside>
+
+    <div class="stone-journey-stage">
+      <!-- ETAPE 01 : Chemin lumineux & chapitre 1 -->
+      <section id="stone-step-1" class="stone-journey-step is-active">
+        <svg class="stone-path-svg" viewBox="0 0 360 56" aria-hidden="true">
+          <path class="stone-path-track" d="M 18 28 Q 95 6, 180 28 T 342 28" />
+          <path class="stone-path-glow stone-path-glow--half" d="M 18 28 Q 95 6, 180 28 T 342 28" />
+          <circle cx="18" cy="28" r="4.5" class="stone-path-node is-lit" />
+          <circle cx="180" cy="28" r="4.5" class="stone-path-node" />
+          <circle cx="342" cy="28" r="4.5" class="stone-path-node" />
+        </svg>
+        <img id="stone-journey-img-1" class="stone-journey-gem" alt="" width="118" height="118" />
+        <p id="stone-step-1-label" class="eyebrow stone-step-eyebrow"></p>
+        <h2 id="stone-step-1-title" class="stone-step-headline"></h2>
+        <button id="stone-to-step-2" type="button" class="cta-editorial stone-journey-cta">
+          <span>Continuer le chemin →</span>
+        </button>
+      </section>
+
+      <!-- ETAPE 02 : Ouverture & chapitre 2 -->
+      <section id="stone-step-2" class="stone-journey-step" hidden>
+        <svg class="stone-path-svg" viewBox="0 0 360 56" aria-hidden="true">
+          <path class="stone-path-track" d="M 18 28 Q 95 6, 180 28 T 342 28" />
+          <path class="stone-path-glow stone-path-glow--full" d="M 18 28 Q 95 6, 180 28 T 342 28" />
+          <circle cx="18" cy="28" r="4.5" class="stone-path-node is-lit" />
+          <circle cx="180" cy="28" r="5.5" class="stone-path-node is-lit" />
+          <circle cx="342" cy="28" r="4.5" class="stone-path-node" />
+        </svg>
+        <div class="stone-journey-duo">
+          <img id="stone-journey-img-2" class="stone-journey-gem" alt="" width="106" height="106" />
+          <img id="stone-journey-sticker-2" class="stone-journey-sticker" alt="" width="102" height="102" />
+        </div>
+        <p id="stone-step-2-label" class="eyebrow stone-step-eyebrow"></p>
+        <h2 id="stone-step-2-title" class="stone-step-headline"></h2>
+        <div class="stone-step-actions">
+          <button id="stone-back-step-1" type="button" class="editorial-btn">← Retour</button>
+          <button id="stone-to-step-3" type="button" class="cta-editorial stone-journey-cta">
+            <span>Révéler la grande carte →</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- ETAPE 03 : GRANDE CARTE COLLECTOR PLEIN ECRAN -->
+      <section id="stone-step-3" class="stone-journey-step stone-journey-step--card" hidden>
+        <article class="grand-collector-card" aria-live="polite">
+          <div class="grand-card-inner-frame" aria-hidden="true"></div>
+          <img id="stone-card-sticker" class="grand-card-sticker" alt="" width="112" height="112" />
+          <div class="grand-card-gem-wrap">
+            <img id="stone-card-gem" class="grand-card-gem" alt="" width="118" height="118" />
+          </div>
+          <p id="stone-card-kicker" class="eyebrow grand-card-kicker">BONNE ANNÉE 2027 · MEILLEURS VŒUX</p>
+          <p id="stone-card-recipient" class="grand-card-recipient"></p>
+          <h2 id="stone-card-title" class="grand-card-title"></h2>
+          <p id="stone-card-theme" class="stone-card-theme"></p>
+          <p id="stone-card-body" class="grand-card-body"></p>
+          <div class="grand-card-footer">
+            <div class="grand-card-sig-block">
+              <p id="stone-card-sign" class="grand-card-sign"></p>
+              <button id="stone-replay-path" type="button" class="stone-replay-link">← Revoir le chemin</button>
+            </div>
+            <div class="stone-qr-box grand-card-qr-box">
+              <img id="stone-card-qr" class="qr-img" alt="QR code pour ouvrir et télécharger la carte" width="96" height="96" />
+              <span class="stone-qr-hint">Scanner &amp; télécharger</span>
+            </div>
+          </div>
+        </article>
+
+        <div class="grand-card-controls">
+          <div class="stone-nav-row">
+            <button id="stone-prev-btn" type="button" class="editorial-btn" aria-label="Pierre précédente">←</button>
+            <span id="stone-counter" class="stone-counter">1 / 6</span>
+            <button id="stone-next-btn" type="button" class="editorial-btn" aria-label="Pierre suivante">→</button>
+          </div>
+          <div class="share-buttons">
+            <button id="stone-card-dl-btn" type="button" class="cta-editorial cta-editorial--sm">
+              <span>Télécharger 1080×1920</span>
+            </button>
+            <a id="stone-card-page-link" class="editorial-btn" href="./carte.html">
+              <span>Page spéciale →</span>
+            </a>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
 
   <!-- Panneau lateral de composition de voeu (laisse la lanterne 100% nette et visible juste a cote !) -->
   <div id="wish-composer-modal" class="wish-side-overlay" hidden role="dialog" aria-modal="false" aria-labelledby="wish-composer-title">

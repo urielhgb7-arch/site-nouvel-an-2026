@@ -185,11 +185,12 @@ function bootstrap() {
   const sharePngBtn = document.getElementById('share-png-btn');
   const shareFeedback = document.getElementById('share-feedback');
 
-  // Carte laterale revelee au clic d'une Pierre 3D sous l'abri
+  // Experience plein ecran en 3 etapes (chemin initiatique -> grande carte collector)
   const stoneSidePanel = document.getElementById('stone-side-panel');
   const stoneCardClose = document.getElementById('stone-card-close');
   const stoneCardTitle = document.getElementById('stone-card-title');
   const stoneCardKicker = document.getElementById('stone-card-kicker');
+  const stoneCardRecipient = document.getElementById('stone-card-recipient');
   const stoneCardGem = /** @type {HTMLImageElement|null} */ (document.getElementById('stone-card-gem'));
   const stoneCardSticker = /** @type {HTMLImageElement|null} */ (document.getElementById('stone-card-sticker'));
   const stoneCardTheme = document.getElementById('stone-card-theme');
@@ -201,6 +202,23 @@ function bootstrap() {
   const stonePrevBtn = document.getElementById('stone-prev-btn');
   const stoneNextBtn = document.getElementById('stone-next-btn');
   const stoneCounterEl = document.getElementById('stone-counter');
+  const stoneStep1 = document.getElementById('stone-step-1');
+  const stoneStep2 = document.getElementById('stone-step-2');
+  const stoneStep3 = document.getElementById('stone-step-3');
+  const stonePill1 = document.getElementById('stone-pill-1');
+  const stonePill2 = document.getElementById('stone-pill-2');
+  const stonePill3 = document.getElementById('stone-pill-3');
+  const stoneJourneyImg1 = /** @type {HTMLImageElement|null} */ (document.getElementById('stone-journey-img-1'));
+  const stoneJourneyImg2 = /** @type {HTMLImageElement|null} */ (document.getElementById('stone-journey-img-2'));
+  const stoneJourneySticker2 = /** @type {HTMLImageElement|null} */ (document.getElementById('stone-journey-sticker-2'));
+  const stoneStep1Label = document.getElementById('stone-step-1-label');
+  const stoneStep1Title = document.getElementById('stone-step-1-title');
+  const stoneStep2Label = document.getElementById('stone-step-2-label');
+  const stoneStep2Title = document.getElementById('stone-step-2-title');
+  const stoneToStep2 = document.getElementById('stone-to-step-2');
+  const stoneToStep3 = document.getElementById('stone-to-step-3');
+  const stoneBackStep1 = document.getElementById('stone-back-step-1');
+  const stoneReplayPath = document.getElementById('stone-replay-path');
 
   // Lanterne recue
   const recModal = document.getElementById('received-lantern-modal');
@@ -639,18 +657,47 @@ function bootstrap() {
 
   let activeStoneIdx = 0;
   let activeStoneCard = null;
+  let activeStoneStep = 1;
   const SLUG_TO_WISH_THEME = { espace: 'neige', esprit: 'or', realite: 'feu', pouvoir: 'feu', temps: 'aurore', ame: 'or' };
 
-  const openStoneCard = (card) => {
+  const setStoneJourneyStep = (step) => {
+    activeStoneStep = Math.max(1, Math.min(3, step));
+    const views = [stoneStep1, stoneStep2, stoneStep3];
+    const pills = [stonePill1, stonePill2, stonePill3];
+    views.forEach((v, i) => {
+      if (!v) return;
+      const on = i + 1 === activeStoneStep;
+      v.hidden = !on;
+      v.classList.toggle('is-active', on);
+    });
+    pills.forEach((p, i) => {
+      if (!p) return;
+      p.classList.toggle('is-active', i + 1 === activeStoneStep);
+      p.classList.toggle('is-done', i + 1 < activeStoneStep);
+    });
+  };
+
+  const openStoneCard = (card, startStep = 1) => {
     if (!card || !stoneSidePanel) return;
     const foundIdx = SPECIAL_CARDS_2027.findIndex((c) => c.slug === card.slug);
     activeStoneIdx = foundIdx >= 0 ? foundIdx : 0;
     activeStoneCard = card;
+    const gemSrc = `./assets/stones/stone-${card.slug}.png`;
+    const stickerSrc = `./assets/stickers/sticker-${card.slug}.png`;
     stoneSidePanel.style.setProperty('--active-gem', card.gemHex);
-    if (stoneCardKicker) stoneCardKicker.textContent = 'BONNE ANNÉE 2027 · MEILLEURS VŒUX';
+    stoneSidePanel.setAttribute('data-theme', card.theme);
+    if (stoneJourneyImg1) { stoneJourneyImg1.src = gemSrc; stoneJourneyImg1.alt = card.stoneLabel; }
+    if (stoneJourneyImg2) { stoneJourneyImg2.src = gemSrc; stoneJourneyImg2.alt = card.stoneLabel; }
+    if (stoneJourneySticker2) { stoneJourneySticker2.src = stickerSrc; stoneJourneySticker2.alt = card.styleName; }
+    if (stoneStep1Label) stoneStep1Label.textContent = card.chapters?.[0]?.label || '01 · Le souvenir';
+    if (stoneStep1Title) stoneStep1Title.textContent = card.chapters?.[0]?.headline || card.title;
+    if (stoneStep2Label) stoneStep2Label.textContent = card.chapters?.[1]?.label || '02 · Le passage';
+    if (stoneStep2Title) stoneStep2Title.textContent = card.chapters?.[1]?.headline || card.stoneLabel;
+    if (stoneCardKicker) stoneCardKicker.textContent = card.kicker || 'BONNE ANNÉE 2027 · MEILLEURS VŒUX';
+    if (stoneCardRecipient) stoneCardRecipient.textContent = card.recipient || '';
     if (stoneCardTitle) stoneCardTitle.textContent = card.title;
-    if (stoneCardGem) { stoneCardGem.src = `./assets/stones/stone-${card.slug}.png`; stoneCardGem.alt = card.stoneLabel; }
-    if (stoneCardSticker) { stoneCardSticker.src = `./assets/stickers/sticker-${card.slug}.png`; stoneCardSticker.alt = card.styleName; }
+    if (stoneCardGem) { stoneCardGem.src = gemSrc; stoneCardGem.alt = card.stoneLabel; }
+    if (stoneCardSticker) { stoneCardSticker.src = stickerSrc; stoneCardSticker.alt = card.styleName; }
     if (stoneCardTheme) stoneCardTheme.textContent = `${card.stoneLabel} · ${card.styleName}`;
     if (stoneCardBody) stoneCardBody.textContent = `« ${card.body} »`;
     if (stoneCardSign) stoneCardSign.textContent = card.signature;
@@ -658,20 +705,41 @@ function bootstrap() {
     const targetUrl = `https://site-nouvel-an-2026-sooty.vercel.app/carte.html?stone=${encodeURIComponent(card.slug)}`;
     if (stoneCardPageLink) stoneCardPageLink.href = `./carte.html?stone=${encodeURIComponent(card.slug)}`;
     if (stoneCardQr) stoneCardQr.src = renderQrDataUrl(targetUrl, 136);
+    setStoneJourneyStep(startStep);
     stoneSidePanel.hidden = false;
   };
 
+  stoneToStep2?.addEventListener('click', () => setStoneJourneyStep(2));
+  stoneToStep3?.addEventListener('click', () => setStoneJourneyStep(3));
+  stoneBackStep1?.addEventListener('click', () => setStoneJourneyStep(1));
+  stoneReplayPath?.addEventListener('click', () => setStoneJourneyStep(1));
+  [stonePill1, stonePill2, stonePill3].forEach((btn, i) => {
+    btn?.addEventListener('click', () => setStoneJourneyStep(i + 1));
+  });
+
   stonePrevBtn?.addEventListener('click', () => {
     const nextIdx = (activeStoneIdx - 1 + SPECIAL_CARDS_2027.length) % SPECIAL_CARDS_2027.length;
-    openStoneCard(SPECIAL_CARDS_2027[nextIdx]);
+    openStoneCard(SPECIAL_CARDS_2027[nextIdx], 3);
   });
   stoneNextBtn?.addEventListener('click', () => {
     const nextIdx = (activeStoneIdx + 1) % SPECIAL_CARDS_2027.length;
-    openStoneCard(SPECIAL_CARDS_2027[nextIdx]);
+    openStoneCard(SPECIAL_CARDS_2027[nextIdx], 3);
   });
   stoneCardClose?.addEventListener('click', () => {
     if (stoneSidePanel) stoneSidePanel.hidden = true;
     activeEngine?.resetCamera?.();
+  });
+  window.addEventListener('keydown', (ev) => {
+    if (!stoneSidePanel || stoneSidePanel.hidden) return;
+    if (ev.key === 'Escape') { stoneSidePanel.hidden = true; activeEngine?.resetCamera?.(); }
+    if (ev.key === 'ArrowRight' && activeStoneStep < 3) setStoneJourneyStep(activeStoneStep + 1);
+    else if (ev.key === 'ArrowRight') {
+      const nextIdx = (activeStoneIdx + 1) % SPECIAL_CARDS_2027.length;
+      openStoneCard(SPECIAL_CARDS_2027[nextIdx], 3);
+    } else if (ev.key === 'ArrowLeft' && activeStoneStep === 3) {
+      const prevIdx = (activeStoneIdx - 1 + SPECIAL_CARDS_2027.length) % SPECIAL_CARDS_2027.length;
+      openStoneCard(SPECIAL_CARDS_2027[prevIdx], 3);
+    }
   });
   stoneCardDlBtn?.addEventListener('click', () => {
     if (!activeStoneCard) return;
