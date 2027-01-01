@@ -1901,12 +1901,16 @@ export function createScene3D2027(canvas, options = {}) {
   ];
   characters.forEach((c) => scene.add(c.root));
 
-  // Remplace les 3 personnages proceduraux par public/assets/blender-winter-humans.glb (PBR laine mate, cuir, peau naturelle & ombres contact)
+  // Remplace les 3 personnages proceduraux par public/assets/blender-winter-humans.glb (Armatures 18 os + 3 actions Blender + PBR laine CC0)
   assetLoader.load('/assets/blender-winter-humans.glb', (gltf) => {
-    const names = ['Human_Adult_A', 'Human_Adult_B', 'Human_Child'];
-    names.forEach((n, idx) => {
+    const specs = [
+      { name: 'Human_Adult_A', clipName: 'PlaceLantern', yaw: Math.PI * 0.50, holdsLantern: true },
+      { name: 'Human_Adult_B', clipName: 'WatchLakeIdle', yaw: Math.PI * 0.42, holdsLantern: false },
+      { name: 'Human_Child',   clipName: 'ChildWonder', yaw: Math.PI * 0.46, holdsLantern: true },
+    ];
+    specs.forEach(({ name, clipName, yaw, holdsLantern }, idx) => {
       const ch = characters[idx];
-      const src = gltf.scene.getObjectByName(n);
+      const src = gltf.scene.getObjectByName(name);
       if (!ch || !src) return;
       const keep = new Set([ch.heldLantern.group, ch.faceGlow, ch.breath]);
       ch.torso.children.slice().forEach((child) => {
@@ -1914,13 +1918,19 @@ export function createScene3D2027(canvas, options = {}) {
       });
       ch.hip.remove(ch.legL, ch.legR);
       ch.hip.position.y = 0;
-      const clone = src.clone(true);
-      clone.traverse((m) => {
+      ch.torso.rotation.set(0, 0, 0);
+      ch.root.rotation.y = yaw;
+      ch.baseYaw = yaw;
+      ch.holdsLantern = holdsLantern;
+
+      // Ne pas cloner un SkinnedMesh : deplace directement l'armature unique dans ch.torso
+      src.traverse((m) => {
         if (!m.isMesh || !m.geometry) return;
         const mn = (m.name || '').toLowerCase();
         applyBoxUVs(m.geometry, mn.includes('knit') || mn.includes('scarf') ? 3.8 : 2.8);
         m.castShadow = true;
         m.receiveShadow = true;
+        m.frustumCulled = false;
         const origCol = m.material?.color?.clone() || new THREE.Color('#2a2a30');
         if (mn.includes('skin')) {
           m.material = new THREE.MeshStandardMaterial({
@@ -1932,13 +1942,11 @@ export function createScene3D2027(canvas, options = {}) {
             roughness: 0.72, metalness: 0.04, envMapIntensity: 0.38,
           });
         } else if (mn.includes('knit') || mn.includes('scarf')) {
-          // Maille tricotee photo CC0 Poly Haven (knitted_fleece)
           m.material = new THREE.MeshStandardMaterial({
             color: origCol, normalMap: pbrKnit.normalMap, normalScale: new THREE.Vector2(1.15, 1.15),
             roughnessMap: pbrKnit.roughnessMap, roughness: 0.96, metalness: 0.0, envMapIntensity: 0.38,
           });
         } else {
-          // Drap de laine d'hiver photo CC0 Poly Haven (wool_boucle)
           m.material = new THREE.MeshStandardMaterial({
             color: origCol, normalMap: pbrWool.normalMap, normalScale: new THREE.Vector2(1.05, 1.05),
             roughnessMap: pbrWool.roughnessMap, roughness: 0.95, metalness: 0.0, envMapIntensity: 0.36,
@@ -1946,7 +1954,8 @@ export function createScene3D2027(canvas, options = {}) {
         }
         m.userData = { characterId: ch.id };
       });
-      // Ombre de contact douce sous les bottes pour un ancrage physique net sur les planches
+
+      // Ombre de contact douce sous les bottes (pieds ancres strictement sur les planches)
       const footShadow = new THREE.Mesh(
         new THREE.PlaneGeometry(0.68 * ch.scale, 0.56 * ch.scale),
         new THREE.MeshBasicMaterial({ map: contactShadowTex, color: '#05080f', transparent: true, opacity: 0.55, depthWrite: false }),
@@ -1954,8 +1963,29 @@ export function createScene3D2027(canvas, options = {}) {
       footShadow.rotation.x = -Math.PI * 0.5;
       footShadow.position.set(0, 0.012, 0.04 * ch.scale);
       ch.root.add(footShadow);
-      ch.torso.add(clone);
+      ch.torso.add(src);
       ch.isBlenderHuman = true;
+
+      // Memorise l'os Lantern_Socket pour suivre la position des mains TOUT en gardant la lanterne verticale (gravite!)
+      const sock = src.getObjectByName('Lantern_Socket');
+      ch.lanternSocket = sock || null;
+      if (!holdsLantern) {
+        ch.heldLantern.group.visible = false;
+      } else {
+        ch.root.add(ch.heldLantern.group);
+        ch.heldLantern.group.rotation.set(0, 0, 0);
+      }
+
+      // AnimationMixer Three.js pilotant la vraie animation squelettique exportee par Blender
+      const clip = (gltf.animations || []).find((a) => a.name === clipName) || gltf.animations?.[idx];
+      if (clip) {
+        const mixer = new THREE.AnimationMixer(src);
+        const action = mixer.clipAction(clip);
+        action.play();
+        ch.mixer = mixer;
+        ch.action = action;
+        ch.clipDuration = clip.duration || 10.0;
+      }
     });
   }, undefined, () => { /* repli silencieux */ });
 
@@ -2392,46 +2422,50 @@ export function createScene3D2027(canvas, options = {}) {
       st.gem.rotation.x = Math.sin(elapsed * 0.7 + idx) * 0.18;
     });
 
-    // Animation logique au bord exact du ponton (pieds ancres a y = 0.28, jamais dans le vide ni enfonces)
+    const sockWorld = new THREE.Vector3();
+    // Animation squelettique Blender (AnimationMixer) : pieds strictement fixes au sol, zero glissement, vrais genoux/bras/tete !
     characters.forEach((ch) => {
-      const cycle = ((elapsed + ch.cyclePhase) % 14.0) / 14.0;
-      const isEdge = ch.id < 2;
-      const walkOff = isEdge
-        ? (cycle < 0.2 ? (cycle / 0.2) * 0.22 : (cycle > 0.85 ? (1 - (cycle - 0.85) / 0.15) * 0.22 : 0.22))
-        : (cycle < 0.2 ? (cycle / 0.2) * 0.16 : 0.16);
-      const kneel = isEdge && cycle > 0.22 && cycle < 0.72 ? Math.sin(((cycle - 0.22) / 0.5) * Math.PI) : 0;
-      const px = Math.min(PIER_END_X - 0.28, ch.baseX + walkOff);
-      ch.root.rotation.y = Math.PI * 0.5;
-      ch.root.position.set(px, 0.28, ch.baseZ);
       const br = (Math.sin(elapsed * 1.4 + ch.id * 2.1) * 0.5 + 0.5);
-      // Flexion anatomique : hanches/genoux pour procedural, ou ancrage plat y=0 pour GLB Blender
       if (ch.isBlenderHuman) {
+        ch.root.position.set(ch.baseX, 0.28, ch.baseZ);
+        ch.root.rotation.y = ch.baseYaw ?? Math.PI * 0.5;
         ch.hip.position.y = 0;
-        ch.torso.rotation.x = kneel * 0.24;
-        ch.heldLantern.group.position.set(0, (0.98 - kneel * 0.24) * ch.scale, (0.42 + kneel * 0.08) * ch.scale);
-        ch.faceGlow.position.set(0, 1.38 * ch.scale, 0.48 * ch.scale);
-        ch.breath.position.y = 1.62 * ch.scale + br * 0.06 * ch.scale;
+        ch.torso.rotation.set(0, 0, 0);
+        if (ch.mixer && !reducedMotion) ch.mixer.update(dt);
+        if (ch.lanternSocket && ch.holdsLantern) {
+          ch.lanternSocket.getWorldPosition(sockWorld);
+          ch.root.worldToLocal(sockWorld);
+          ch.heldLantern.group.position.set(sockWorld.x, sockWorld.y - 0.14 * ch.scale, sockWorld.z);
+          ch.heldLantern.group.rotation.set(0, 0, 0);
+        }
+        if (ch.id === 0 && ch.action) {
+          const frac = (ch.action.time % (ch.clipDuration || 10.0)) / (ch.clipDuration || 10.0);
+          ch.heldLantern.group.visible = frac < 0.56 || frac > 0.90;
+          if (frac >= 0.55 && frac < 0.62 && !ch.releasedThisCycle) {
+            ch.releasedThisCycle = true;
+            addWake(PIER_END_X + 0.34, ch.baseZ, 1.35);
+          } else if (frac < 0.15) {
+            ch.releasedThisCycle = false;
+          }
+        }
+        ch.faceGlow.position.set(0, 1.35 * ch.scale, 0.44 * ch.scale);
+        ch.faceGlow.intensity = ch.heldLantern.group.visible ? 2.6 : 0.85;
+        ch.breath.material.opacity = br * 0.34;
+        ch.breath.position.set(0, 1.62 * ch.scale + br * 0.06 * ch.scale, (0.24 + br * 0.26) * ch.scale);
       } else {
+        const cycle = ((elapsed + ch.cyclePhase) % 14.0) / 14.0;
+        const kneel = ch.id === 0 && cycle > 0.22 && cycle < 0.72 ? Math.sin(((cycle - 0.22) / 0.5) * Math.PI) : 0;
+        ch.root.rotation.y = Math.PI * 0.5;
+        ch.root.position.set(ch.baseX, 0.28, ch.baseZ);
         ch.hip.position.y = (0.80 - kneel * 0.14) * ch.scale;
         ch.legL.rotation.x = kneel * 0.18;
         ch.legR.rotation.x = -kneel * 0.18;
         ch.torso.rotation.x = kneel * 0.58;
         ch.armL.rotation.x = -0.58 - kneel * 0.82;
         ch.armR.rotation.x = -0.58 - kneel * 0.82;
-        ch.breath.position.y = 0.86 * ch.scale + br * 0.06 * ch.scale;
+        ch.breath.material.opacity = br * 0.34;
+        ch.breath.position.set(0, 0.86 * ch.scale + br * 0.06 * ch.scale, (0.24 + br * 0.26) * ch.scale);
       }
-      ch.heldLantern.group.visible = isEdge ? cycle < 0.5 : true;
-      ch.faceGlow.intensity = ch.heldLantern.group.visible ? 2.6 : 0.75;
-      if (isEdge && cycle >= 0.48 && !ch.releasedThisCycle) {
-        ch.releasedThisCycle = true;
-        // Pose exacte juste au-dela du bord du ponton dans l'eau
-        addWake(PIER_END_X + 0.34, ch.baseZ, 1.25);
-      } else if (cycle < 0.1) {
-        ch.releasedThisCycle = false;
-      }
-      // Buee de respiration periodique
-      ch.breath.material.opacity = br * 0.34;
-      ch.breath.position.z = (0.24 + br * 0.26) * ch.scale;
     });
 
     // Branches flexibles sous le vent : le tronc reste droit et enracine, il ne flechit legerement que par FORT vent !
