@@ -24,12 +24,12 @@ function computeLayout(targetMs, width, height) {
   const step = isMob ? 3.2 : 3.6;
 
   if (diffMs <= 0) {
-    // Minuit passe : affiche un grand « 2027 » sculpte en perles et or (jamais bloque a 00:00:00 !)
-    const fontSize = Math.min(isMob ? 92 : 148, Math.max(68, width * 0.27), height * 0.72);
+    // Minuit passe : grand « 2027 » monumental en perles 3D tournantes + voeux
+    const fontSize = Math.min(isMob ? 106 : 196, Math.max(78, width * 0.31), height * 0.78);
     return {
       mode: 'year',
-      parts: [{ val: '2027', lbl: 'Bonne année · Nous y sommes', isSec: true }],
-      centers: [{ x: width * 0.5, y: height * 0.43 }],
+      parts: [{ val: '2027', lbl: 'Paix · Bonheur · Santé · Réussite', isSec: true }],
+      centers: [{ x: width * 0.5, y: height * 0.42 }],
       fontSize,
       step,
     };
@@ -67,7 +67,7 @@ function computeLayout(targetMs, width, height) {
 function sampleBlock(offCtx, cfg, pool, reduceMotion) {
   const { part, center, fontSize, step, slot, w, h, rgb } = cfg;
   offCtx.clearRect(0, 0, w, h);
-  offCtx.font = `700 ${fontSize}px "Cormorant Garamond", Georgia, serif`;
+  offCtx.font = `600 ${fontSize}px "Fraunces", Georgia, serif`;
   offCtx.textAlign = 'center';
   offCtx.textBaseline = 'middle';
   offCtx.fillStyle = '#FFFFFF';
@@ -176,8 +176,13 @@ function drawFrame(state, time, stepScale) {
   const colStep = Math.min(1, 0.30 * stepScale);
   const parNormX = !reduceMotion && pointer.active ? (pointer.x / w - 0.5) : Math.sin(time * 0.00055) * 0.16;
   const parNormY = !reduceMotion && pointer.active ? (pointer.y / h - 0.5) : Math.cos(time * 0.00042) * 0.12;
-  const extrudeX = 1.9 + parNormX * 4.2;
-  const extrudeY = 2.4 + parNormY * 3.4;
+  // Legere rotation 3D continue en Y sur le « 2027 » (effet sculpture suspendue)
+  const spinAng = state.mode === 'year' && !reduceMotion ? Math.sin(time * 0.00085) * 0.22 : 0;
+  const spinCos = Math.cos(spinAng);
+  const spinSin = Math.sin(spinAng);
+  const midX = w * 0.5;
+  const extrudeX = 2.0 + parNormX * 4.5 + spinSin * 9.0;
+  const extrudeY = 2.5 + parNormY * 3.4;
 
   // Separateurs fins en laiton 3D uniquement en mode decompte (masques pour « 2027 »)
   if (state.mode !== 'year') {
@@ -222,9 +227,11 @@ function drawFrame(state, time, stepScale) {
     p.cg += (p.tg - p.cg) * colStep;
     p.cb += (p.tb - p.cb) * colStep;
 
-    const px = p.x + parNormX * 6 * p.z;
-    const py = p.y + parNormY * 4 * p.z;
-    const pr = p.r * (0.86 + p.z * 0.22);
+    const relX = p.x - midX;
+    const depthZ = p.z + (state.mode === 'year' ? relX * spinSin * 0.004 : 0);
+    const px = (midX + relX * spinCos) + parNormX * 6 * depthZ;
+    const py = p.y + parNormY * 4 * depthZ;
+    const pr = Math.max(0.65, p.r * (0.86 + depthZ * 0.24));
     let rC = Math.round(p.cr);
     let gC = Math.round(p.cg);
     let bC = Math.round(p.cb);

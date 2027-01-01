@@ -456,10 +456,10 @@ function createWeatheredWoodTexture() {
 function buildAlpineTimberShelter() {
   const g = new THREE.Group();
   const woodTex = createWeatheredWoodTexture();
-  const timberMat = new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.92, metalness: 0.02, envMapIntensity: 0.16 });
-  const darkBeamMat = new THREE.MeshStandardMaterial({ map: woodTex, color: '#8d7a69', roughness: 0.94, metalness: 0.0, envMapIntensity: 0.14 });
-  const stoneMat = new THREE.MeshStandardMaterial({ color: '#394048', roughness: 0.88, metalness: 0.02 });
-  const snowMat = new THREE.MeshStandardMaterial({ color: '#cdddec', roughness: 0.96, metalness: 0.0, envMapIntensity: 0.14 });
+  const timberMat = new THREE.MeshStandardMaterial({ map: woodTex, color: '#ab8d6c', roughness: 0.88, metalness: 0.02, envMapIntensity: 0.24 });
+  const darkBeamMat = new THREE.MeshStandardMaterial({ map: woodTex, color: '#8f755b', roughness: 0.92, metalness: 0.0, envMapIntensity: 0.20 });
+  const stoneMat = new THREE.MeshStandardMaterial({ color: '#4c545e', roughness: 0.86, metalness: 0.02 });
+  const snowMat = new THREE.MeshStandardMaterial({ color: '#e8f1fa', emissive: '#1e2c3e', emissiveIntensity: 0.22, roughness: 0.92, metalness: 0.0, envMapIntensity: 0.28 });
 
   const W = 4.2; // profondeur X (rive -> lac)
   const D = 3.8; // largeur Z
@@ -568,6 +568,13 @@ function buildAlpineTimberShelter() {
     g.add(leg);
   });
   g.add(benchTop);
+
+  // Eclairage interieur doux et rebond de neige frais fidele a la photo OG
+  const roofRim = new THREE.DirectionalLight('#dcebff', 0.45);
+  roofRim.position.set(2, 6, 4);
+  const woodFill = new THREE.PointLight('#ffd6a1', 3.8, 7.5, 1.8);
+  woodFill.position.set(0.4, 1.95, 0.35);
+  g.add(roofRim, woodFill);
 
   g.position.set(-4.35, -0.02, -2.5);
   return g;
@@ -1337,18 +1344,23 @@ export function createScene3D2027(canvas, options = {}) {
   });
   const barkMat = new THREE.MeshStandardMaterial({ color: '#1e1611', roughness: 0.95, metalness: 0.0 });
   const forestSpecs = [
-    [-7.6, 0.25, -4.4, 1.12, 11],
-    [-6.2, 0.3, -9.2, 1.24, 22],
-    [-9.8, 0.4, -10.8, 1.32, 33],
-    [-4.2, 0.22, -14.2, 1.18, 44],
-    [-8.6, 0.2, 1.8, 1.05, 55],
-    [-6.0, 0.22, -17.5, 1.22, 66],
+    [-7.6, 0.25, -4.4, 1.18, 11],
+    [-6.2, 0.3, -9.2, 1.28, 22],
+    [-9.8, 0.4, -10.8, 1.38, 33],
+    [-4.2, 0.22, -14.2, 1.22, 44],
+    [-8.6, 0.2, 1.8, 1.12, 55],
+    [-6.0, 0.22, -17.5, 1.26, 66],
+    [-8.6, 0.26, -1.8, 1.15, 15],
+    [-8.2, 0.34, -6.8, 1.35, 29],
+    [-3.1, 0.16, -20.5, 1.12, 41],
     // Bosquets naturels asymetriques sur la berge lointaine
     [-3.5, 0.0, -44.0, 1.25, 71],
     [-0.8, 0.0, -47.5, 1.48, 77],
     [1.6, 0.0, -45.2, 1.05, 83],
     [4.4, 0.0, -49.0, 1.32, 88],
     [6.1, 0.0, -46.5, 0.92, 91],
+    [14.2, 0.0, -47.5, 1.28, 93],
+    [17.8, 0.0, -46.0, 1.14, 94],
     [22.5, 0.0, -45.5, 1.38, 95],
     [25.2, 0.0, -48.0, 1.16, 99],
   ];
@@ -1361,17 +1373,17 @@ export function createScene3D2027(canvas, options = {}) {
     swayingTrees.push(tr);
   });
 
-  // 6 Pierres d'Infinite facettees SANS HALO FLOU, surelevees sous l'abri sur lignes de temps fines
+  // Charge les VRAIES 6 Pierres 3D (infinity-stones.glb) habillees avec tes photos detourees (stone-*.png) — SANS halo flou !
   const STONE_SPECS = [
-    { slug: 'espace', color: '#2a9bff' },
-    { slug: 'esprit', color: '#e5a91a' },
-    { slug: 'realite', color: '#ff3355' },
-    { slug: 'pouvoir', color: '#9e4bff' },
-    { slug: 'temps', color: '#18d96e' },
-    { slug: 'ame', color: '#ff8c28' },
+    { slug: 'espace', nodeName: 'Stone_Space', color: '#2a9bff' },
+    { slug: 'esprit', nodeName: 'Stone_Mind', color: '#e5a91a' },
+    { slug: 'realite', nodeName: 'Stone_Reality', color: '#ff3355' },
+    { slug: 'pouvoir', nodeName: 'Stone_Power', color: '#9e4bff' },
+    { slug: 'temps', nodeName: 'Stone_Time', color: '#18d96e' },
+    { slug: 'ame', nodeName: 'Stone_Soul', color: '#ff8c28' },
   ];
   const shelterStonesGroup = new THREE.Group();
-  shelterStonesGroup.position.set(-3.45, 1.82, -2.42);
+  shelterStonesGroup.position.set(-3.45, 1.80, -2.42);
   const ringMatA = new THREE.MeshBasicMaterial({ color: '#d8e4f2', transparent: true, opacity: 0.42 });
   const ringMatB = new THREE.MeshBasicMaterial({ color: '#9fb4cc', transparent: true, opacity: 0.24 });
   const lifeRing1 = new THREE.Mesh(new THREE.TorusGeometry(0.92, 0.006, 6, 72), ringMatA);
@@ -1383,41 +1395,138 @@ export function createScene3D2027(canvas, options = {}) {
   shelterStonesGroup.add(lifeRing1, lifeRing2, lifeRing3);
 
   const stoneOrbitMeshes = [];
-  const stoneGeo = new THREE.OctahedronGeometry(0.145, 0);
-  const stoneHitGeo = new THREE.SphereGeometry(0.34, 8, 8);
+  const texLoader = new THREE.TextureLoader();
+  const stoneHitGeo = new THREE.SphereGeometry(0.36, 8, 8);
   const stoneHitMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
+  const stoneHoldersByNode = new Map();
+
   STONE_SPECS.forEach((sp, idx) => {
     const holder = new THREE.Group();
     const ang = (idx / STONE_SPECS.length) * Math.PI * 2;
     holder.position.set(Math.cos(ang) * 0.92, 0, Math.sin(ang) * 0.92);
-    const gemMat = new THREE.MeshPhysicalMaterial({
-      color: sp.color,
-      emissive: sp.color,
-      emissiveIntensity: 0.65,
-      roughness: 0.14,
-      metalness: 0.12,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.1,
-      flatShading: true,
-    });
-    const gem = new THREE.Mesh(stoneGeo, gemMat);
-    gem.scale.set(0.76, 1.38, 0.68);
+
+    // Carte photo detouree fidele (chargee immediatement en cristal 3D net + remplacee par le mesh GLB quand pret)
+    const tex = texLoader.load(`/assets/stones/stone-${sp.slug}.png`);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const gem = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.36, 0.42),
+      new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide }),
+    );
     const hit = new THREE.Mesh(stoneHitGeo, stoneHitMat);
     hit.userData = { stoneSlug: sp.slug };
     gem.userData = { stoneSlug: sp.slug };
     holder.add(gem, hit);
     shelterStonesGroup.add(holder);
-    stoneOrbitMeshes.push({ holder, gem, ang, slug: sp.slug });
+    const entry = { holder, gem, ang, slug: sp.slug, color: sp.color, tex };
+    stoneOrbitMeshes.push(entry);
+    stoneHoldersByNode.set(sp.nodeName, entry);
   });
   scene.add(shelterStonesGroup);
 
-  // 3 personnages hivernaux proches sur le ponton (2 adultes + 1 enfant) avec gestuelle complete
+  const stoneGlbLoader = new GLTFLoader();
+  stoneGlbLoader.load('/assets/infinity-stones.glb', (gltf) => {
+    gltf.scene.traverse((obj) => {
+      const entry = stoneHoldersByNode.get(obj.name);
+      if (!entry) return;
+      obj.traverse((child) => {
+        if (!child.isMesh) return;
+        const m = new THREE.Mesh(
+          child.geometry.clone(),
+          new THREE.MeshPhysicalMaterial({
+            map: entry.tex,
+            color: entry.color,
+            emissive: entry.color,
+            emissiveIntensity: 0.42,
+            roughness: 0.16,
+            metalness: 0.08,
+            clearcoat: 1.0,
+            clearcoatRoughness: 0.12,
+          }),
+        );
+        m.geometry.center();
+        m.scale.setScalar(1.15);
+        m.userData = { stoneSlug: entry.slug };
+        entry.holder.remove(entry.gem);
+        entry.holder.add(m);
+        entry.gem = m;
+      });
+    });
+  }, undefined, () => {
+    // Repli automatique sur les photos detourees stone-*.png deja affichees.
+  });
+
+  // 3 personnages hivernaux proches sur le ponton (remplaces par les vraies silhouettes humaines Blender MPFB !)
   const characters = [
     buildAnimatedCharacter({ id: 0, coat: '#46262a', beanie: '#2b2420', scarf: '#c48f48', scale: 1.02, x: 0.55, z: -2.05 }, lanternTex, mistTex),
     buildAnimatedCharacter({ id: 1, coat: '#243547', beanie: '#8c694a', scarf: '#cbd5e1', scale: 0.96, x: 1.35, z: -2.75 }, lanternTex, mistTex),
     buildAnimatedCharacter({ id: 2, coat: '#70492e', beanie: '#b44d47', scarf: '#e5d4b6', scale: 0.68, x: -0.25, z: -2.85 }, lanternTex, mistTex),
   ];
   characters.forEach((c) => scene.add(c.root));
+
+  // Charge les 3 vraies silhouettes humaines anatomiques exportees par Blender 5.3 + MPFB
+  const mpfbLoader = new GLTFLoader();
+  mpfbLoader.load('/assets/winter-humans.glb', (gltf) => {
+    const names = ['Human_Adult_A', 'Human_Adult_B', 'Human_Child'];
+    const tints = ['#1c2735', '#2a2220', '#23322e'];
+    const beanieTints = ['#4a2d2b', '#526275', '#8a6843'];
+    const scarfTints = ['#9aa7b8', '#c8a872', '#a8534d'];
+    const foundMeshes = [];
+    gltf.scene.traverse((obj) => {
+      if (obj.isMesh) foundMeshes.push(obj);
+    });
+    names.forEach((n, idx) => {
+      const ch = characters[idx];
+      const src = gltf.scene.getObjectByName(n) || foundMeshes[idx];
+      if (!ch || !src) return;
+      // Nettoie les pieces procedurales (garde la lanterne portee, la lumiere chaude et la buee)
+      const keep = new Set([ch.heldLantern.group, ch.faceGlow, ch.breath]);
+      ch.torso.children.slice().forEach((child) => {
+        if (!keep.has(child)) ch.torso.remove(child);
+      });
+      ch.hip.remove(ch.legL, ch.legR);
+      ch.hip.position.y = 0;
+
+      const clone = src.clone(true);
+      clone.traverse((m) => {
+        if (!m.isMesh) return;
+        // Silhouette hivernale mate sobre (zéro effet mannequin nu brillant)
+        m.material = new THREE.MeshStandardMaterial({
+          color: tints[idx],
+          roughness: 0.96,
+          metalness: 0.0,
+          envMapIntensity: 0.08,
+        });
+        m.userData = { characterId: ch.id };
+      });
+      // Centre localement, agrandit legerement l'enfant (proportion naturelle ~1.18m) et pose les pieds a y = 0
+      const boxRaw = new THREE.Box3().setFromObject(clone);
+      const rawH = boxRaw.max.y - boxRaw.min.y;
+      if (idx === 2 && rawH < 0.95) clone.scale.setScalar(1.38);
+      const box = new THREE.Box3().setFromObject(clone);
+      clone.position.x -= (box.min.x + box.max.x) * 0.5;
+      clone.position.z -= (box.min.z + box.max.z) * 0.5;
+      clone.position.y -= box.min.y;
+      const figH = box.max.y - box.min.y;
+
+      // Bonnet + echarpe 3D discrets poses sur la tete et le cou pour une silhouette hivernale naturelle
+      const beanieMat = new THREE.MeshStandardMaterial({ color: beanieTints[idx], roughness: 0.96 });
+      const scarfMat = new THREE.MeshStandardMaterial({ color: scarfTints[idx], roughness: 0.96 });
+      const beanie = new THREE.Mesh(new THREE.SphereGeometry(figH * 0.072, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.58), beanieMat);
+      beanie.position.set(0, figH * 0.945, -figH * 0.008);
+      const scarf = new THREE.Mesh(new THREE.TorusGeometry(figH * 0.068, figH * 0.022, 8, 16), scarfMat);
+      scarf.rotation.x = Math.PI * 0.5;
+      scarf.position.set(0, figH * 0.835, 0);
+
+      ch.torso.add(clone, beanie, scarf);
+      ch.isMpfb = true;
+      ch.figH = figH;
+      ch.heldLantern.group.position.set(0.06, figH * 0.44, figH * 0.24);
+      ch.faceGlow.position.set(0, figH * 0.64, figH * 0.28);
+      ch.breath.position.set(0, figH * 0.89, figH * 0.16);
+    });
+  }, undefined, () => {
+    // Repli automatique sur les silhouettes procedurales deja visibles.
+  });
 
   // Brume basse derivant sur le lac au loin
   const mistSprites = [];
@@ -1622,7 +1731,9 @@ export function createScene3D2027(canvas, options = {}) {
   let camPitch = lookBiasPitch;
   let lastFinalSec = 0;
   let scheduled = [];
-  let ambientFwTimer = 0;
+  let ambientFwTimer = 3.2;
+  let ambientBurstCount = 0;
+  const AMBIENT_WISH_WORDS = ['PAIX', 'BONHEUR', 'SANTÉ', 'AMOUR', 'JOIE', 'ESPOIR', 'RÉUSSITE'];
 
   const raycaster = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
@@ -1809,9 +1920,23 @@ export function createScene3D2027(canvas, options = {}) {
       }
     } else if (act === 'AMBIENT' && !reducedMotion) {
       ambientFwTimer += dt;
-      if (ambientFwTimer >= 5.2) {
+      if (ambientFwTimer >= 4.4) {
         ambientFwTimer = 0;
-        fw.launchShell(1.5 + Math.random() * 11, 10.5 + Math.random() * 3.5, -21 - Math.random() * 5);
+        ambientBurstCount += 1;
+        if (ambientBurstCount % 2 === 0) {
+          // Feu d'artifice qui ecrit un voeu en etincelles vivantes (Paix, Bonheur, Sante, Amour, Joie, Espoir, Reussite)
+          const wishLabel = AMBIENT_WISH_WORDS[Math.floor(ambientBurstCount / 2) % AMBIENT_WISH_WORDS.length];
+          fw.spawnSparkText(wishLabel, {
+            x: 3.4 + (Math.random() - 0.5) * 4.0,
+            y: 10.6 + Math.random() * 1.4,
+            z: -22,
+            palette: (ambientBurstCount / 2) % 6,
+            holdSec: 2.8,
+            maxPoints: 260,
+          });
+        } else {
+          fw.launchShell(1.5 + Math.random() * 11, 10.8 + Math.random() * 3.2, -21 - Math.random() * 5, { scale: 1.38 });
+        }
       }
     }
 
@@ -1836,16 +1961,24 @@ export function createScene3D2027(canvas, options = {}) {
       st.gem.rotation.x = Math.sin(elapsed * 0.7 + idx) * 0.18;
     });
 
-    // Animation complete des 3 personnages sur le ponton
+    // Animation logique des 3 personnages sur le ponton (pieds ancres strictement a y = 0.28 !)
     characters.forEach((ch) => {
       const cycle = ((elapsed + ch.cyclePhase) % 14.0) / 14.0;
       const walkOff = cycle < 0.2 ? Math.sin(cycle / 0.2 * Math.PI * 0.5) * 0.22 : (cycle > 0.85 ? (1 - (cycle - 0.85) / 0.15) * 0.22 : 0.22);
       const kneel = cycle > 0.22 && cycle < 0.72 ? Math.sin(((cycle - 0.22) / 0.5) * Math.PI) : 0;
-      ch.root.position.set(ch.baseX + walkOff, 0.28 - kneel * 0.26 * ch.scale, ch.baseZ);
       ch.root.rotation.y = Math.PI * 0.42;
-      ch.torso.rotation.x = kneel * 0.52;
-      ch.armL.rotation.x = -0.55 - kneel * 0.78;
-      ch.armR.rotation.x = -0.55 - kneel * 0.78;
+      if (ch.isMpfb) {
+        // Silhouette MPFB : pieds STRICTEMENT poses a plat sur les planches (y=0.28, zero bascule cheville !)
+        const fh = ch.figH || 1.6;
+        ch.root.position.set(ch.baseX + walkOff * 0.35, 0.28, ch.baseZ);
+        ch.torso.rotation.x = Math.sin(elapsed * 1.1 + ch.id) * 0.018;
+        ch.heldLantern.group.position.set(0.06, fh * 0.44 - kneel * 0.10, fh * 0.24 + kneel * 0.05);
+      } else {
+        ch.root.position.set(ch.baseX + walkOff, 0.28 - kneel * 0.26 * ch.scale, ch.baseZ);
+        ch.torso.rotation.x = kneel * 0.52;
+        ch.armL.rotation.x = -0.55 - kneel * 0.78;
+        ch.armR.rotation.x = -0.55 - kneel * 0.78;
+      }
       ch.heldLantern.group.visible = cycle < 0.5;
       ch.faceGlow.intensity = ch.heldLantern.group.visible ? 3.2 : 0.9;
       if (cycle >= 0.48 && !ch.releasedThisCycle) {
@@ -1858,7 +1991,7 @@ export function createScene3D2027(canvas, options = {}) {
       const br = (Math.sin(elapsed * 1.4 + ch.id * 2.1) * 0.5 + 0.5);
       ch.breath.material.opacity = br * 0.34;
       ch.breath.position.z = (0.24 + br * 0.26) * ch.scale;
-      ch.breath.position.y = (0.86 + br * 0.08) * ch.scale;
+      ch.breath.position.y = (ch.isMpfb ? 1.48 : 0.86) * ch.scale + br * 0.06 * ch.scale;
     });
 
     // Branches flexibles sous le vent : le tronc reste droit et enracine, il ne flechit legerement que par FORT vent !

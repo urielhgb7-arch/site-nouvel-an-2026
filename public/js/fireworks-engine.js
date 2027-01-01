@@ -42,10 +42,10 @@ export function sampleSparkTextPoints(label, maxPoints = 220) {
   ctx.clearRect(0, 0, cvs.width, cvs.height);
   const clean = String(label).trim().slice(0, 18);
   let fontSize = clean.length <= 4 ? 118 : (clean.length <= 9 ? 84 : 58);
-  ctx.font = `700 ${fontSize}px "Cormorant Garamond", Georgia, serif`;
+  ctx.font = `600 ${fontSize}px "Fraunces", Georgia, serif`;
   while (ctx.measureText(clean).width > 500 && fontSize > 32) {
     fontSize -= 4;
-    ctx.font = `700 ${fontSize}px "Cormorant Garamond", Georgia, serif`;
+    ctx.font = `600 ${fontSize}px "Fraunces", Georgia, serif`;
   }
   ctx.fillStyle = '#ffffff';
   ctx.textAlign = 'center';

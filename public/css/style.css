@@ -16,8 +16,8 @@
   --glass-strong: rgba(7, 12, 22, 0.88);
   --ink: #f5f7fb;
   --ink-soft: rgba(220, 230, 245, 0.78);
-  --font-display: 'Cormorant Garamond', Georgia, serif;
-  --font-sans: 'DM Sans', system-ui, -apple-system, sans-serif;
+  --font-display: 'Fraunces', Georgia, serif;
+  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono', monospace;
 }
 
@@ -274,20 +274,20 @@ body {
   pointer-events: none;
 }
 
-/* Decompte lumineux 3D facon BYUNA : grandes billes nacre & or sculptees flottant dans le ciel */
+/* Grand 2027 3D sculpte en perles nacre & or tournantes */
 .countdown-byuna {
   pointer-events: auto;
   position: absolute;
   left: 50%;
-  top: 8px;
+  top: 6px;
   transform: translateX(-50%);
-  width: min(620px, 78vw);
-  height: clamp(128px, 19vh, 174px);
+  width: min(760px, 88vw);
+  height: clamp(160px, 24vh, 218px);
   display: flex;
   align-items: center;
   justify-content: center;
   perspective: 900px;
-  filter: drop-shadow(0 6px 22px rgba(2, 6, 14, 0.82));
+  filter: drop-shadow(0 8px 26px rgba(2, 6, 14, 0.85));
 }
 
 .countdown-particles-canvas {
@@ -662,7 +662,7 @@ body.is-composing .music-mini-wrap {
 
 @media (max-width: 720px) {
   .hud-top { padding: 12px; }
-  .countdown-byuna { top: 52px; width: min(368px, 95vw); height: 112px; }
+  .countdown-byuna { top: 48px; width: min(378px, 96vw); height: 128px; }
   .wish-side-overlay {
     align-items: flex-end;
     justify-content: center;
@@ -1095,6 +1095,8 @@ body.is-composing .music-mini-wrap {
   padding: 136px 24px 96px;
   pointer-events: none;
   background: transparent;
+  user-select: none;
+  -webkit-user-select: none;
 }
 .stone-card-sheet {
   pointer-events: auto;
