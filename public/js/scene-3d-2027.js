@@ -19,18 +19,47 @@ import { computeSolarState } from './solar-cycle.js';
 const LAKE_Y = -0.14;
 
 /**
- * @brief Genere une texture Canvas procedurale (nuage/brume, etincelle, halo lanterne, astre).
- * @param {'mist'|'spark'|'lantern'|'celestial'|'smoke'} kind Type de sprite.
+ * @brief Genere une texture Canvas procedurale (nuage/brume, etincelle, halo lanterne, astre, starburst optique).
+ * @param {'mist'|'spark'|'lantern'|'celestial'|'smoke'|'flare'} kind Type de sprite.
  * @return {THREE.CanvasTexture} Texture Three.js.
  */
 function createSoftSprite(kind) {
-  const size = kind === 'mist' || kind === 'celestial' || kind === 'smoke' ? 128 : 64;
+  const size = kind === 'flare' ? 256 : (kind === 'mist' || kind === 'celestial' || kind === 'smoke' ? 128 : 64);
   const cvs = document.createElement('canvas');
   cvs.width = size;
   cvs.height = size;
   const ctx = cvs.getContext('2d');
   const mid = size * 0.5;
   const grad = ctx.createRadialGradient(mid, mid, 2, mid, mid, mid);
+
+  if (kind === 'flare') {
+    grad.addColorStop(0, 'rgba(255, 255, 255, 1)');
+    grad.addColorStop(0.14, 'rgba(255, 252, 240, 0.85)');
+    grad.addColorStop(0.36, 'rgba(255, 244, 214, 0.28)');
+    grad.addColorStop(1, 'rgba(255, 244, 214, 0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, size, size);
+    // 6 rayons optiques de diffraction comme sur les videos de feux d'artifice
+    ctx.save();
+    ctx.translate(mid, mid);
+    for (let k = 0; k < 3; k += 1) {
+      ctx.save();
+      ctx.rotate((k * Math.PI) / 3 + 0.18);
+      const sg = ctx.createLinearGradient(-mid * 0.96, 0, mid * 0.96, 0);
+      sg.addColorStop(0, 'rgba(255,255,255,0)');
+      sg.addColorStop(0.38, 'rgba(255,255,255,0.22)');
+      sg.addColorStop(0.5, 'rgba(255,255,255,0.96)');
+      sg.addColorStop(0.62, 'rgba(255,255,255,0.22)');
+      sg.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = sg;
+      ctx.fillRect(-mid * 0.96, -2.4, mid * 1.92, 4.8);
+      ctx.restore();
+    }
+    ctx.restore();
+    const flareTex = new THREE.CanvasTexture(cvs);
+    flareTex.colorSpace = THREE.SRGBColorSpace;
+    return flareTex;
+  }
 
   if (kind === 'mist') {
     grad.addColorStop(0, 'rgba(182, 204, 228, 0.34)');
@@ -77,38 +106,39 @@ function createPineFrondTexture() {
   ctx.lineTo(S * 0.5, S * 0.08);
   ctx.stroke();
 
-  const colors = ['#091712', '#0e2119', '#142d22', '#1a382b', '#10261d'];
+  const colors = ['#0c2018', '#143326', '#1c4634', '#245842', '#173c2c'];
   let seed = 7319;
   const rnd = () => {
     seed = (seed * 16807) % 2147483647;
     return (seed - 1) / 2147483646;
   };
-  for (let row = 0; row < 15; row += 1) {
-    const u = row / 14;
-    const baseY = S * (0.90 - u * 0.78);
-    const span = S * (0.43 * Math.pow(1 - u * 0.78, 0.72) + 0.06);
+  for (let row = 0; row < 17; row += 1) {
+    const u = row / 16;
+    const baseY = S * (0.91 - u * 0.80);
+    const span = S * (0.45 * Math.pow(1 - u * 0.78, 0.70) + 0.06);
     for (const side of [-1, 1]) {
-      const tipX = S * 0.5 + side * span * (0.85 + rnd() * 0.2);
-      const tipY = baseY - (14 + rnd() * 14) * (1 - u * 0.45);
-      for (let n = 0; n < 18; n += 1) {
-        const nu = n / 17;
+      const tipX = S * 0.5 + side * span * (0.86 + rnd() * 0.18);
+      const tipY = baseY - (12 + rnd() * 14) * (1 - u * 0.42);
+      for (let n = 0; n < 20; n += 1) {
+        const nu = n / 19;
         const ax = S * 0.5 + (tipX - S * 0.5) * nu;
         const ay = baseY + (tipY - baseY) * nu;
         for (const ns of [-1, 1]) {
-          const len = (10 + rnd() * 12) * (1 - nu * 0.35);
-          const ang = Math.atan2(tipY - baseY, tipX - S * 0.5) + ns * (0.52 + rnd() * 0.45);
+          const len = (11 + rnd() * 13) * (1 - nu * 0.34);
+          const ang = Math.atan2(tipY - baseY, tipX - S * 0.5) + ns * (0.50 + rnd() * 0.44);
           ctx.strokeStyle = colors[Math.floor(rnd() * colors.length)];
-          ctx.lineWidth = 1.9 + rnd() * 0.9;
+          ctx.lineWidth = 2.1 + rnd() * 0.9;
           ctx.beginPath();
           ctx.moveTo(ax, ay);
           ctx.lineTo(ax + Math.cos(ang) * len, ay + Math.sin(ang) * len);
           ctx.stroke();
-          if (rnd() > 0.64 && nu < 0.8) {
-            ctx.strokeStyle = `rgba(205, 222, 240, ${(0.34 + rnd() * 0.44).toFixed(2)})`;
-            ctx.lineWidth = 1.4;
+          // Coussins de neige blanc-glacier poses sur le dessus des rameaux (reference photo)
+          if (rnd() > 0.38 && nu < 0.92) {
+            ctx.strokeStyle = `rgba(232, 241, 252, ${(0.56 + rnd() * 0.40).toFixed(2)})`;
+            ctx.lineWidth = 1.9 + rnd() * 1.1;
             ctx.beginPath();
-            ctx.moveTo(ax + Math.cos(ang) * len * 0.3, ay + Math.sin(ang) * len * 0.3);
-            ctx.lineTo(ax + Math.cos(ang) * len * 0.86, ay + Math.sin(ang) * len * 0.86);
+            ctx.moveTo(ax + Math.cos(ang) * len * 0.2, ay + Math.sin(ang) * len * 0.2 - 1.2);
+            ctx.lineTo(ax + Math.cos(ang) * len * 0.92, ay + Math.sin(ang) * len * 0.92 - 1.2);
             ctx.stroke();
           }
         }
@@ -171,32 +201,42 @@ function buildBotanicalSpruce(frondMat, barkMat, seed) {
   trunkGeo.computeVertexNormals();
   g.add(new THREE.Mesh(trunkGeo, barkMat));
 
+  const boughs = [];
   const boughGeo = new THREE.PlaneGeometry(1.0, 1.0);
   boughGeo.translate(0, 0.45, 0);
-  for (let t = 0; t < 13; t += 1) {
-    const u = t / 12;
-    const pt = trunkCurve.getPoint(Math.min(0.98, 0.12 + u * 0.85));
-    const reach = (2.25 * Math.pow(1 - u * 0.82, 0.76) + 0.34) * (0.88 + rnd() * 0.24);
+  for (let t = 0; t < 14; t += 1) {
+    const u = t / 13;
+    const pt = trunkCurve.getPoint(Math.min(0.98, 0.11 + u * 0.86));
+    const reach = (2.35 * Math.pow(1 - u * 0.82, 0.74) + 0.36) * (0.88 + rnd() * 0.24);
     const count = Math.max(4, Math.round(9 - u * 4.5));
     const phase = t * 2.39996 + rnd() * 0.4;
     for (let k = 0; k < count; k += 1) {
       const m = new THREE.Mesh(boughGeo, frondMat);
       m.position.set(pt.x, pt.y, pt.z);
-      m.scale.set(reach * 0.92, reach, 1);
+      m.scale.set(reach * 0.96, reach, 1);
       m.rotation.order = 'YXZ';
       const az = phase + (k / count) * Math.PI * 2 + (rnd() - 0.5) * 0.28;
-      m.rotation.y = az;
-      // Branches basses alourdies par la neige, legerement asymetriques sous le vent
-      const windDroop = Math.cos(az) * 0.11;
-      m.rotation.x = Math.PI * 0.56 + (1 - u) * 0.24 + windDroop + (rnd() - 0.5) * 0.12;
+      const baseRotX = Math.PI * 0.58 + (1 - u) * 0.22 + (rnd() - 0.5) * 0.10;
+      const baseRotZ = (rnd() - 0.5) * 0.08;
+      m.rotation.set(baseRotX, az, baseRotZ);
       g.add(m);
+      boughs.push({
+        mesh: m,
+        baseRotX,
+        baseRotY: az,
+        baseRotZ,
+        u,
+        az,
+        phase: rnd() * Math.PI * 2,
+      });
     }
   }
   g.userData = {
-    baseLeanZ: -(0.025 + rnd() * 0.035),
-    baseLeanX: (rnd() - 0.5) * 0.025,
+    baseLeanZ: -(0.008 + rnd() * 0.012),
+    baseLeanX: (rnd() - 0.5) * 0.010,
     windPhase: rnd() * Math.PI * 2,
     stiffness: 0.75 + rnd() * 0.55,
+    boughs,
   };
   return g;
 }
@@ -365,6 +405,164 @@ function buildOrganicShoreline() {
   }
 
   return { group, snowMesh, pushSnowAt, fadeSnowTrails, clearSnow };
+}
+
+/**
+ * @brief Genere une texture procedurale de bois alpin patine (veines, noeuds et variations naturelles).
+ * @return {THREE.CanvasTexture} Texture bois mat realiste.
+ */
+function createWeatheredWoodTexture() {
+  const cvs = document.createElement('canvas');
+  cvs.width = 256;
+  cvs.height = 256;
+  const ctx = cvs.getContext('2d');
+  ctx.fillStyle = '#5c4635';
+  ctx.fillRect(0, 0, 256, 256);
+  for (let y = 0; y < 256; y += 2) {
+    const tone = 68 + Math.sin(y * 0.17) * 10 + Math.cos(y * 0.53) * 6;
+    ctx.fillStyle = `rgb(${Math.round(tone + 18)}, ${Math.round(tone + 2)}, ${Math.round(tone - 14)})`;
+    ctx.fillRect(0, y, 256, 2);
+  }
+  ctx.strokeStyle = 'rgba(30, 20, 12, 0.35)';
+  ctx.lineWidth = 1;
+  for (let k = 0; k < 28; k += 1) {
+    const gy = (k * 9.7) % 256;
+    ctx.beginPath();
+    ctx.moveTo(0, gy);
+    ctx.bezierCurveTo(80, gy + Math.sin(k) * 5, 175, gy - Math.cos(k) * 4, 256, gy);
+    ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(cvs);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/**
+ * @brief Construit le pavillon/abri alpin en rondins et charpente apparente fidele a l'image de reference :
+ *        6 poteaux ronds sur socles pierre, fermes triangulees (poincon + contrefiches),
+ *        garde-corps en croix de Saint-Andre, banc bois et toit a deux pans enneige.
+ * @return {THREE.Group} Abri alpin 3D detaille.
+ */
+function buildAlpineTimberShelter() {
+  const g = new THREE.Group();
+  const woodTex = createWeatheredWoodTexture();
+  const timberMat = new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.92, metalness: 0.02, envMapIntensity: 0.16 });
+  const darkBeamMat = new THREE.MeshStandardMaterial({ map: woodTex, color: '#8d7a69', roughness: 0.94, metalness: 0.0, envMapIntensity: 0.14 });
+  const stoneMat = new THREE.MeshStandardMaterial({ color: '#394048', roughness: 0.88, metalness: 0.02 });
+  const snowMat = new THREE.MeshStandardMaterial({ color: '#cdddec', roughness: 0.96, metalness: 0.0, envMapIntensity: 0.14 });
+
+  const W = 4.2; // profondeur X (rive -> lac)
+  const D = 3.8; // largeur Z
+  const floorY = 0.28;
+  const eaveY = 2.48;
+  const ridgeY = 3.68;
+
+  // Plancher en planches + givre discret
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(W + 0.35, 0.14, D + 0.35), darkBeamMat);
+  deck.position.y = floorY;
+  g.add(deck);
+  const deckSnow = new THREE.Mesh(new THREE.BoxGeometry(W + 0.15, 0.03, D + 0.15), snowMat);
+  deckSnow.position.y = floorY + 0.085;
+  g.add(deckSnow);
+
+  // 6 poteaux ronds en bois massif sur socles de pierre
+  const postXs = [-W * 0.45, 0, W * 0.45];
+  const postZs = [-D * 0.44, D * 0.44];
+  postXs.forEach((px) => {
+    postZs.forEach((pz) => {
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.21, 0.42, 8), stoneMat);
+      base.position.set(px, floorY - 0.14, pz);
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.125, 0.135, eaveY - floorY, 12), timberMat);
+      post.position.set(px, floorY + (eaveY - floorY) * 0.5, pz);
+      g.add(base, post);
+    });
+  });
+
+  // Sablieres superieures & poutre faitiere
+  postZs.forEach((pz) => {
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(W + 0.5, 0.16, 0.18), timberMat);
+    plate.position.set(0, eaveY, pz);
+    g.add(plate);
+  });
+  const ridge = new THREE.Mesh(new THREE.BoxGeometry(W + 1.0, 0.18, 0.16), timberMat);
+  ridge.position.set(0, ridgeY, 0);
+  g.add(ridge);
+
+  // Garde-corps rustiques en croix de Saint-Andre (gauche, fond et droite)
+  const addXRail = (x1, z1, x2, z2) => {
+    const len = Math.hypot(x2 - x1, z2 - z1);
+    const ang = Math.atan2(z2 - z1, x2 - x1);
+    const railGrp = new THREE.Group();
+    railGrp.position.set((x1 + x2) * 0.5, floorY + 0.46, (z1 + z2) * 0.5);
+    railGrp.rotation.y = -ang;
+    const topBar = new THREE.Mesh(new THREE.BoxGeometry(len, 0.08, 0.09), timberMat);
+    topBar.position.y = 0.34;
+    const botBar = new THREE.Mesh(new THREE.BoxGeometry(len, 0.07, 0.08), timberMat);
+    botBar.position.y = -0.34;
+    const dLen = Math.hypot(len - 0.12, 0.66);
+    const dAng = Math.atan2(0.66, len - 0.12);
+    const diagA = new THREE.Mesh(new THREE.BoxGeometry(dLen, 0.065, 0.07), timberMat);
+    diagA.rotation.z = dAng;
+    const diagB = new THREE.Mesh(new THREE.BoxGeometry(dLen, 0.065, 0.07), timberMat);
+    diagB.rotation.z = -dAng;
+    railGrp.add(topBar, botBar, diagA, diagB);
+    g.add(railGrp);
+  };
+  addXRail(-W * 0.45, -D * 0.44, 0, -D * 0.44);
+  addXRail(0, -D * 0.44, W * 0.45, -D * 0.44);
+  addXRail(-W * 0.45, D * 0.44, 0, D * 0.44);
+  addXRail(-W * 0.45, -D * 0.44, -W * 0.45, D * 0.44);
+
+  // Fermes triangulees apparentes (arbaletriers + poincon + contrefiches) sur facade lac & fond
+  [-W * 0.45, W * 0.45].forEach((tx) => {
+    const tie = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, D + 0.1), timberMat);
+    tie.position.set(tx, eaveY + 0.04, 0);
+    const king = new THREE.Mesh(new THREE.BoxGeometry(0.15, ridgeY - eaveY, 0.15), timberMat);
+    king.position.set(tx, eaveY + (ridgeY - eaveY) * 0.5, 0);
+    g.add(tie, king);
+    [-1, 1].forEach((side) => {
+      const span = Math.hypot(D * 0.56, ridgeY - eaveY + 0.18);
+      const rafter = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.14, span), timberMat);
+      rafter.position.set(tx, (eaveY + ridgeY) * 0.5 - 0.06, side * D * 0.28);
+      rafter.rotation.x = side * Math.atan2(ridgeY - eaveY + 0.18, D * 0.56);
+      const brace = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.11, 0.92), timberMat);
+      brace.position.set(tx, eaveY + 0.36, side * 0.38);
+      brace.rotation.x = side * -0.68;
+      // Jambe de force sous sabliere
+      const knee = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.11, 0.72), timberMat);
+      knee.position.set(tx, eaveY - 0.28, side * (D * 0.44 - 0.28));
+      knee.rotation.x = side * 0.76;
+      g.add(rafter, brace, knee);
+    });
+  });
+
+  // Pentes de toit en bois debordantes + epaisse couche de neige moulee
+  const slopeSpan = Math.hypot(D * 0.68, ridgeY - eaveY + 0.34);
+  const slopeAng = Math.atan2(ridgeY - eaveY + 0.34, D * 0.68);
+  [-1, 1].forEach((side) => {
+    const roofBoard = new THREE.Mesh(new THREE.BoxGeometry(W + 1.05, 0.10, slopeSpan), darkBeamMat);
+    roofBoard.position.set(0, (eaveY + ridgeY) * 0.5 - 0.02, side * D * 0.32);
+    roofBoard.rotation.x = side * slopeAng;
+    const roofSnow = new THREE.Mesh(new THREE.BoxGeometry(W + 1.08, 0.18, slopeSpan + 0.08), snowMat);
+    roofSnow.position.set(0, (eaveY + ridgeY) * 0.5 + 0.10, side * D * 0.32);
+    roofSnow.rotation.x = side * slopeAng;
+    g.add(roofBoard, roofSnow);
+  });
+
+  // Banc rustique a l'interieur
+  const benchTop = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.07, 0.48), timberMat);
+  benchTop.position.set(-0.5, floorY + 0.46, -0.78);
+  [-1.25, 0.25].forEach((bx) => {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.44, 0.42), darkBeamMat);
+    leg.position.set(bx, floorY + 0.22, -0.78);
+    g.add(leg);
+  });
+  g.add(benchTop);
+
+  g.position.set(-4.35, -0.02, -2.5);
+  return g;
 }
 
 /**
@@ -870,7 +1068,7 @@ export function createScene3D2027(canvas, options = {}) {
 
   const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 260);
   camera.rotation.order = 'YXZ';
-  const defaultCamPos = new THREE.Vector3(1.5, 2.05, 6.85);
+  const defaultCamPos = new THREE.Vector3(2.4, 2.08, 7.85);
   camera.position.copy(defaultCamPos);
 
   // Camera miroir & RenderTarget de REFLEXION PLANAIRE REELLE
@@ -902,6 +1100,7 @@ export function createScene3D2027(canvas, options = {}) {
   const mistTex = createSoftSprite('mist');
   const smokeTex = createSoftSprite('smoke');
   const sparkTex = createSoftSprite('spark');
+  const flareTex = createSoftSprite('flare');
   const lanternTex = createSoftSprite('lantern');
   const celestialTex = createSoftSprite('celestial');
 
@@ -1040,10 +1239,11 @@ export function createScene3D2027(canvas, options = {}) {
   });
   scene.add(new THREE.Mesh(mtnGeo, mtnMat));
 
-  // Berge organique courbe (avec neige interactive) + ponton bois propre
+  // Abri alpin en bois massif sculpte (fidele a la photo de reference) + ponton bois propre
+  const shelterObj = buildAlpineTimberShelter();
   const shoreObj = buildOrganicShoreline();
   const pier = buildWoodenPier();
-  scene.add(shoreObj.group, pier);
+  scene.add(shelterObj, shoreObj.group, pier);
 
   // Particules de poudre de neige soulevees quand on glisse/rassemble la neige
   const puffCount = isLite ? 40 : 90;
@@ -1153,7 +1353,7 @@ export function createScene3D2027(canvas, options = {}) {
     swayingTrees.push(tr);
   });
 
-  // 6 Pierres d'Infinite en 3D SOUS L'ABRI (orbite horizontale sur lignes de vie dorees !)
+  // 6 Pierres d'Infinite facettees SANS HALO FLOU, surelevees sous l'abri sur lignes de temps fines
   const STONE_SPECS = [
     { slug: 'espace', color: '#2a9bff' },
     { slug: 'esprit', color: '#e5a91a' },
@@ -1163,44 +1363,43 @@ export function createScene3D2027(canvas, options = {}) {
     { slug: 'ame', color: '#ff8c28' },
   ];
   const shelterStonesGroup = new THREE.Group();
-  shelterStonesGroup.position.set(-1.95, 1.56, -2.15);
-  const ringMatA = new THREE.MeshBasicMaterial({ color: '#ffd984', transparent: true, opacity: 0.58 });
-  const ringMatB = new THREE.MeshBasicMaterial({ color: '#8cc4ff', transparent: true, opacity: 0.36 });
-  const lifeRing1 = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.011, 8, 64), ringMatA);
+  shelterStonesGroup.position.set(-3.45, 1.82, -2.42);
+  const ringMatA = new THREE.MeshBasicMaterial({ color: '#d8e4f2', transparent: true, opacity: 0.42 });
+  const ringMatB = new THREE.MeshBasicMaterial({ color: '#9fb4cc', transparent: true, opacity: 0.24 });
+  const lifeRing1 = new THREE.Mesh(new THREE.TorusGeometry(0.92, 0.006, 6, 72), ringMatA);
   lifeRing1.rotation.x = Math.PI * 0.5;
-  const lifeRing2 = new THREE.Mesh(new THREE.TorusGeometry(0.74, 0.008, 6, 64), ringMatB);
+  const lifeRing2 = new THREE.Mesh(new THREE.TorusGeometry(1.02, 0.004, 6, 72), ringMatB);
   lifeRing2.rotation.x = Math.PI * 0.44;
-  const lifeRing3 = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.008, 6, 48), ringMatA);
+  const lifeRing3 = new THREE.Mesh(new THREE.TorusGeometry(0.58, 0.004, 6, 56), ringMatA);
   lifeRing3.rotation.x = Math.PI * 0.5;
   shelterStonesGroup.add(lifeRing1, lifeRing2, lifeRing3);
 
   const stoneOrbitMeshes = [];
-  const stoneGeo = new THREE.OctahedronGeometry(0.16, 1);
-  const stoneHitGeo = new THREE.SphereGeometry(0.36, 8, 8);
+  const stoneGeo = new THREE.OctahedronGeometry(0.145, 0);
+  const stoneHitGeo = new THREE.SphereGeometry(0.34, 8, 8);
   const stoneHitMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
   STONE_SPECS.forEach((sp, idx) => {
     const holder = new THREE.Group();
     const ang = (idx / STONE_SPECS.length) * Math.PI * 2;
-    holder.position.set(Math.cos(ang) * 0.68, 0, Math.sin(ang) * 0.68);
-    const gemMat = new THREE.MeshStandardMaterial({
+    holder.position.set(Math.cos(ang) * 0.92, 0, Math.sin(ang) * 0.92);
+    const gemMat = new THREE.MeshPhysicalMaterial({
       color: sp.color,
       emissive: sp.color,
-      emissiveIntensity: 2.1,
-      roughness: 0.16,
-      metalness: 0.2,
+      emissiveIntensity: 0.65,
+      roughness: 0.14,
+      metalness: 0.12,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.1,
+      flatShading: true,
     });
     const gem = new THREE.Mesh(stoneGeo, gemMat);
-    gem.scale.set(0.82, 1.32, 0.72);
-    const halo = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: sparkTex, color: sp.color, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false,
-    }));
-    halo.scale.set(0.82, 0.82, 1);
+    gem.scale.set(0.76, 1.38, 0.68);
     const hit = new THREE.Mesh(stoneHitGeo, stoneHitMat);
     hit.userData = { stoneSlug: sp.slug };
     gem.userData = { stoneSlug: sp.slug };
-    holder.add(gem, halo, hit);
+    holder.add(gem, hit);
     shelterStonesGroup.add(holder);
-    stoneOrbitMeshes.push({ holder, gem, halo, ang, slug: sp.slug });
+    stoneOrbitMeshes.push({ holder, gem, ang, slug: sp.slug });
   });
   scene.add(shelterStonesGroup);
 
@@ -1302,29 +1501,30 @@ export function createScene3D2027(canvas, options = {}) {
     map: sparkTex, color: '#dce8f8', size: 0.12, transparent: true, opacity: 0.56, depthWrite: false,
   })));
 
-  // Feux d'artifice physiques partages (7 types + fumee + flash + texte en etincelles)
+  // Feux d'artifice physiques partages (7 types + starburst optiques + longues trainees brocade + halo colore)
   const fw = createFireworksPhysics({
-    maxStars: isLite ? 900 : 2800,
+    maxStars: isLite ? 1100 : 3200,
     maxSmoke: isLite ? 24 : 58,
     sound,
     onFlash: (rgb, strength, pos) => {
       flashLight.color.setRGB(rgb[0], rgb[1], rgb[2]);
-      flashLight.intensity = 185 * strength;
+      flashLight.intensity = 225 * strength;
       flashLight.position.set(pos.x, pos.y, pos.z);
     },
   });
 
-  const maxFwStars = isLite ? 900 : 2800;
+  const maxFwStars = isLite ? 1100 : 3200;
   const fwStarPos = new Float32Array(maxFwStars * 3);
   const fwStarCol = new Float32Array(maxFwStars * 3);
-  const fwLinePos = new Float32Array(maxFwStars * 6);
-  const fwLineCol = new Float32Array(maxFwStars * 6);
+  // 2 segments chaines par etoile (tx->px et px->x) pour les longues aiguilles dorees de la video
+  const fwLinePos = new Float32Array(maxFwStars * 12);
+  const fwLineCol = new Float32Array(maxFwStars * 12);
 
   const fwPointsGeo = new THREE.BufferGeometry();
   fwPointsGeo.setAttribute('position', new THREE.BufferAttribute(fwStarPos, 3));
   fwPointsGeo.setAttribute('color', new THREE.BufferAttribute(fwStarCol, 3));
   const fwPoints = new THREE.Points(fwPointsGeo, new THREE.PointsMaterial({
-    map: sparkTex, size: 0.56, vertexColors: true, transparent: true, opacity: 0.98, blending: THREE.AdditiveBlending, depthWrite: false,
+    map: sparkTex, size: 0.62, vertexColors: true, transparent: true, opacity: 1.0, blending: THREE.AdditiveBlending, depthWrite: false,
   }));
   fwPoints.frustumCulled = false;
 
@@ -1332,18 +1532,37 @@ export function createScene3D2027(canvas, options = {}) {
   fwLinesGeo.setAttribute('position', new THREE.BufferAttribute(fwLinePos, 3));
   fwLinesGeo.setAttribute('color', new THREE.BufferAttribute(fwLineCol, 3));
   const fwLines = new THREE.LineSegments(fwLinesGeo, new THREE.LineBasicMaterial({
-    vertexColors: true, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false,
+    vertexColors: true, transparent: true, opacity: 0.94, blending: THREE.AdditiveBlending, depthWrite: false,
   }));
   fwLines.frustumCulled = false;
 
   const fwSmokeGroup = new THREE.Group();
-  const smokePool = Array.from({ length: isLite ? 18 : 40 }, () => {
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: smokeTex, transparent: true, opacity: 0, depthWrite: false }));
+  const smokePool = Array.from({ length: isLite ? 18 : 42 }, () => {
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: smokeTex,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    }));
     sp.visible = false;
     fwSmokeGroup.add(sp);
     return sp;
   });
-  scene.add(fwPoints, fwLines, fwSmokeGroup);
+  const fwFlareGroup = new THREE.Group();
+  const flarePool = Array.from({ length: isLite ? 14 : 30 }, () => {
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: flareTex,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    }));
+    sp.visible = false;
+    fwFlareGroup.add(sp);
+    return sp;
+  });
+  scene.add(fwPoints, fwLines, fwSmokeGroup, fwFlareGroup);
 
   // Chargement nettoye de scene-nouvel-an.glb (suppression stricte de tous les objets illogiques !)
   const removedObjectsLog = [
@@ -1359,28 +1578,10 @@ export function createScene3D2027(canvas, options = {}) {
   loadingMgr.onLoad = () => options.onReady?.();
   const loader = new GLTFLoader(loadingMgr);
 
-  loader.load('/assets/scene-nouvel-an.glb', (gltf) => {
-    gltf.scene.position.set(-4.2, 0.08, -2.5);
-    gltf.scene.traverse((obj) => {
-      const n = obj.name || '';
-      if (
-        n.startsWith('Gift_Box')
-        || n.startsWith('Path_Stone')
-        || n.startsWith('Rock_')
-        || n.startsWith('Num_')
-        || n.startsWith('Pine_Tree')
-        || n.includes('Terrain_Snow')
-        || n.includes('Altar')
-      ) {
-        obj.visible = false;
-        return;
-      }
-      if (obj.isMesh && obj.material) {
-        obj.material.envMapIntensity = 0.14;
-        if (typeof obj.material.roughness === 'number') obj.material.roughness = Math.max(0.86, obj.material.roughness);
-      }
-    });
-    scene.add(gltf.scene);
+  // Masque l'ancien GLB (abri remplace par notre charpente alpine procedurale fidele a la photo !)
+  loader.load('/assets/scene-nouvel-an.glb', () => {
+    options.onLoadProgress?.(1);
+    options.onReady?.();
   });
 
   // Anneaux d'onde tactiles (10 slots)
@@ -1405,7 +1606,7 @@ export function createScene3D2027(canvas, options = {}) {
   let height = window.innerHeight;
 
   let camGoalPos = defaultCamPos.clone();
-  let lookBiasYaw = -0.05;
+  let lookBiasYaw = 0.08;
   let lookBiasPitch = 0.06;
   let dragYaw = 0;
   let dragPitch = 0;
@@ -1435,7 +1636,7 @@ export function createScene3D2027(canvas, options = {}) {
 
   const resetCamera = () => {
     camGoalPos.copy(defaultCamPos);
-    lookBiasYaw = -0.05;
+    lookBiasYaw = 0.08;
     lookBiasPitch = 0.06;
     dragYaw = 0;
     dragPitch = 0;
@@ -1612,20 +1813,19 @@ export function createScene3D2027(canvas, options = {}) {
     camPitch = THREE.MathUtils.lerp(camPitch, lookBiasPitch + dragPitch, Math.min(1, dt * 6.5));
     camera.rotation.set(camPitch, camYaw, 0);
 
-    // Orbite horizontale des 6 Pierres d'Infinite sous l'abri sur leurs lignes de vie
-    lifeRing1.rotation.z = elapsed * 0.18;
-    lifeRing2.rotation.z = -elapsed * 0.14;
-    lifeRing3.rotation.z = elapsed * 0.28;
+    // Orbite horizontale des 6 Pierres d'Infinite sous l'abri sur leurs lignes de vie (sans halo flou)
+    lifeRing1.rotation.z = elapsed * 0.16;
+    lifeRing2.rotation.z = -elapsed * 0.12;
+    lifeRing3.rotation.z = elapsed * 0.24;
     stoneOrbitMeshes.forEach((st, idx) => {
-      const a = st.ang + elapsed * 0.34;
+      const a = st.ang + elapsed * 0.28;
       st.holder.position.set(
-        Math.cos(a) * 0.68,
-        Math.sin(elapsed * 1.6 + idx * 1.1) * 0.07,
-        Math.sin(a) * 0.68,
+        Math.cos(a) * 0.92,
+        Math.sin(elapsed * 1.4 + idx * 1.1) * 0.09,
+        Math.sin(a) * 0.92,
       );
-      st.gem.rotation.y = elapsed * 1.1 + idx;
-      const pulse = 0.76 + 0.18 * Math.sin(elapsed * 2.8 + idx);
-      st.halo.scale.set(pulse, pulse, 1);
+      st.gem.rotation.y = elapsed * 0.95 + idx;
+      st.gem.rotation.x = Math.sin(elapsed * 0.7 + idx) * 0.18;
     });
 
     // Animation complete des 3 personnages sur le ponton
@@ -1653,15 +1853,28 @@ export function createScene3D2027(canvas, options = {}) {
       ch.breath.position.y = (0.86 + br * 0.08) * ch.scale;
     });
 
-    // Balancement organique des sapins sous les coups de vent (enracines au sol)
-    windGustBoost *= Math.pow(0.68, dt);
-    const gustEnv = 0.35 + 0.65 * Math.pow(0.5 + 0.5 * Math.sin(elapsed * 0.42), 2.2) + windGustBoost * 1.9;
+    // Branches flexibles sous le vent : le tronc reste droit et enracine, il ne flechit legerement que par FORT vent !
+    windGustBoost *= Math.pow(0.66, dt);
+    const baseBreeze = 0.22 + 0.42 * Math.pow(0.5 + 0.5 * Math.sin(elapsed * 0.42), 2.4);
+    const gustEnv = baseBreeze + windGustBoost * 2.15;
+    const strongGust = Math.max(0, gustEnv - 0.88);
     swayingTrees.forEach((tr) => {
       const ud = tr.userData;
-      const wave = Math.sin(elapsed * 1.35 * ud.stiffness + ud.windPhase)
-        + 0.45 * Math.sin(elapsed * 3.1 + ud.windPhase * 1.7);
-      tr.rotation.z = ud.baseLeanZ - (0.022 + 0.032 * wave) * gustEnv;
-      tr.rotation.x = ud.baseLeanX + Math.cos(elapsed * 0.9 + ud.windPhase) * 0.018 * gustEnv;
+      const trunkWave = Math.sin(elapsed * 1.15 * ud.stiffness + ud.windPhase);
+      // Tronc quasi immobile en brise normale ; legerement incline uniquement en forte rafale
+      tr.rotation.z = ud.baseLeanZ - strongGust * (0.042 + 0.022 * trunkWave);
+      tr.rotation.x = ud.baseLeanX + strongGust * Math.cos(elapsed * 0.9 + ud.windPhase) * 0.018;
+      // Chaque branche plie et se couche independamment dans le sens du vent
+      for (const b of ud.boughs) {
+        const flex = 0.45 + b.u * 0.95;
+        const flutter = Math.sin(elapsed * (1.7 + b.u * 1.5) * ud.stiffness + b.phase)
+          + 0.45 * Math.sin(elapsed * 3.8 + b.phase * 1.7);
+        const windAlign = Math.cos(b.az);
+        const leewardBend = (0.055 + 0.048 * flutter) * gustEnv * flex;
+        b.mesh.rotation.x = b.baseRotX + leewardBend * (0.45 + 0.55 * windAlign);
+        b.mesh.rotation.z = b.baseRotZ - leewardBend * 0.65 * Math.sin(b.az);
+        b.mesh.rotation.y = b.baseRotY + flutter * 0.028 * gustEnv * flex;
+      }
     });
 
     // Cycle solaire/lunaire reel synchronise sur l'horloge locale
@@ -1782,38 +1995,56 @@ export function createScene3D2027(canvas, options = {}) {
       if (ms.sp.position.x > 40) ms.sp.position.x = -8;
     }
 
-    // Neige
+    // Neige entrainee par les rafales de vent
     const sArr = snowGeo.attributes.position.array;
     for (let i = 0; i < snowCount; i += 1) {
+      sArr[i * 3] += (0.28 + gustEnv * 1.65) * dt;
+      if (sArr[i * 3] > 22) sArr[i * 3] = -12;
       sArr[i * 3 + 1] -= (0.45 + (i % 4) * 0.15) * dt;
       if (sArr[i * 3 + 1] < 0) sArr[i * 3 + 1] = 14.5;
     }
     snowGeo.attributes.position.needsUpdate = true;
 
-    // Feux d'artifice physiques
+    // Feux d'artifice physiques (starburst optiques + longues aiguilles + nuage colore interne)
     fw.step(dt);
     const fl = fw.getFlash();
-    flashLight.intensity = 185 * fl.strength;
+    flashLight.intensity = 225 * fl.strength;
     lake.uniforms.uFlashColor.value.setRGB(fl.color[0], fl.color[1], fl.color[2]);
     lake.uniforms.uFlashStrength.value = fl.strength;
 
     for (let i = 0; i < maxFwStars; i += 1) {
       const pi = i * 3;
-      const li = i * 6;
+      const li = i * 12;
       if (i < fw.stars.length) {
         const s = fw.stars[i];
         const [r, g, b, a] = fw.starColor(s);
+        const tailStretch = s.trail ? 2.6 : 1.1;
+        const tx = s.tx ?? s.px;
+        const ty = s.ty ?? s.py;
+        const tz = s.tz ?? s.pz;
+        const ex = s.x + (tx - s.x) * tailStretch;
+        const ey = s.y + (ty - s.y) * tailStretch;
+        const ez = s.z + (tz - s.z) * tailStretch;
         fwStarPos[pi] = s.x; fwStarPos[pi + 1] = s.y; fwStarPos[pi + 2] = s.z;
         fwStarCol[pi] = r * a; fwStarCol[pi + 1] = g * a; fwStarCol[pi + 2] = b * a;
 
+        // Segment de tete incandescent (px -> x)
         fwLinePos[li] = s.px; fwLinePos[li + 1] = s.py; fwLinePos[li + 2] = s.pz;
         fwLinePos[li + 3] = s.x; fwLinePos[li + 4] = s.y; fwLinePos[li + 5] = s.z;
-        fwLineCol[li] = r * a * 0.35; fwLineCol[li + 1] = g * a * 0.35; fwLineCol[li + 2] = b * a * 0.35;
+        fwLineCol[li] = r * a * 0.55; fwLineCol[li + 1] = g * a * 0.55; fwLineCol[li + 2] = b * a * 0.55;
         fwLineCol[li + 3] = r * a; fwLineCol[li + 4] = g * a; fwLineCol[li + 5] = b * a;
+
+        // Segment de trainee longue effilee (ex -> px)
+        fwLinePos[li + 6] = ex; fwLinePos[li + 7] = ey; fwLinePos[li + 8] = ez;
+        fwLinePos[li + 9] = s.px; fwLinePos[li + 10] = s.py; fwLinePos[li + 11] = s.pz;
+        fwLineCol[li + 6] = r * a * 0.04; fwLineCol[li + 7] = g * a * 0.04; fwLineCol[li + 8] = b * a * 0.04;
+        fwLineCol[li + 9] = r * a * 0.55; fwLineCol[li + 10] = g * a * 0.55; fwLineCol[li + 11] = b * a * 0.55;
       } else {
         fwStarPos[pi + 1] = -999;
         fwLinePos[li + 1] = -999;
         fwLinePos[li + 4] = -999;
+        fwLinePos[li + 7] = -999;
+        fwLinePos[li + 10] = -999;
       }
     }
     fwPointsGeo.attributes.position.needsUpdate = true;
@@ -1825,14 +2056,43 @@ export function createScene3D2027(canvas, options = {}) {
       const sp = smokePool[i];
       if (i < fw.smoke.length) {
         const m = fw.smoke[i];
+        const ageU = m.life / m.maxLife;
         sp.visible = true;
         sp.position.set(m.x, m.y, m.z);
-        sp.scale.setScalar(m.size);
-        sp.material.color.setRGB(m.r * 0.55 + 0.3, m.g * 0.55 + 0.3, m.b * 0.55 + 0.35);
-        sp.material.opacity = Math.max(0, (1 - m.life / m.maxLife) * 0.32);
+        sp.scale.setScalar(m.size * 1.35);
+        sp.material.color.setRGB(m.r * 0.92 + 0.08, m.g * 0.92 + 0.08, m.b * 0.92 + 0.08);
+        sp.material.opacity = Math.max(0, Math.pow(1 - ageU, 1.55) * 0.52);
       } else {
         sp.visible = false;
       }
+    }
+
+    // Halos starburst optiques (eclats principaux + tete des fusees montantes)
+    let flareCursor = 0;
+    for (let i = 0; i < fw.flares.length && flareCursor < flarePool.length; i += 1) {
+      const f = fw.flares[i];
+      const sp = flarePool[flareCursor];
+      flareCursor += 1;
+      const u = f.life / f.maxLife;
+      sp.visible = true;
+      sp.position.set(f.x, f.y, f.z);
+      sp.scale.setScalar(f.size * (0.7 + u * 0.85));
+      sp.material.color.setRGB(f.r * 0.85 + 0.15, f.g * 0.85 + 0.15, f.b * 0.85 + 0.15);
+      sp.material.opacity = Math.max(0, Math.pow(1 - u, 1.7) * 0.95);
+    }
+    for (let i = 0; i < fw.rockets.length && flareCursor < flarePool.length; i += 1) {
+      const r = fw.rockets[i];
+      if (typeof r.x !== 'number') continue;
+      const sp = flarePool[flareCursor];
+      flareCursor += 1;
+      sp.visible = true;
+      sp.position.set(r.x, r.y, r.z);
+      sp.scale.setScalar(2.4 * (r.scale || 1));
+      sp.material.color.setRGB(1.0, 0.84, 0.52);
+      sp.material.opacity = 0.85;
+    }
+    for (let i = flareCursor; i < flarePool.length; i += 1) {
+      flarePool[i].visible = false;
     }
 
     // Wake uniforms
