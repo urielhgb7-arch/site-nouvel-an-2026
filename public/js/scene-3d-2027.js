@@ -1342,14 +1342,27 @@ export function createScene3D2027(canvas, options = {}) {
   const lanternTex = createSoftSprite('lantern');
   const celestialTex = createSoftSprite('celestial');
 
-  // Ciel dynamique synchronise sur l'heure solaire reelle + voile subtil de Voie lactee la nuit
+  // DOME PANORAMIQUE HYBRIDE 360° (v34 Option A) : Dolomites photo-realistes Jour <-> Nuit sans couture !
+  const panoLoader = new THREE.TextureLoader();
+  const dayPanoTex = panoLoader.load('/assets/pano-day-360.jpg');
+  dayPanoTex.colorSpace = THREE.SRGBColorSpace;
+  dayPanoTex.wrapS = THREE.MirroredRepeatWrapping;
+  dayPanoTex.wrapT = THREE.ClampToEdgeWrapping;
+  const nightPanoTex = panoLoader.load('/assets/pano-night-360.jpg');
+  nightPanoTex.colorSpace = THREE.SRGBColorSpace;
+  nightPanoTex.wrapS = THREE.MirroredRepeatWrapping;
+  nightPanoTex.wrapT = THREE.ClampToEdgeWrapping;
+
   const skyUniforms = {
-    uHorizon: { value: new THREE.Color('#101d32') },
-    uZenith: { value: new THREE.Color('#040812') },
-    uNight: { value: 0.92 },
+    uHorizon: { value: new THREE.Color('#c8ddf2') },
+    uZenith: { value: new THREE.Color('#3a78c4') },
+    uNight: { value: 0.0 },
+    uSunset: { value: 0.0 },
+    uDayTex: { value: dayPanoTex },
+    uNightTex: { value: nightPanoTex },
   };
   const skyDome = new THREE.Mesh(
-    new THREE.SphereGeometry(160, 32, 22),
+    new THREE.SphereGeometry(160, 48, 32),
     new THREE.ShaderMaterial({
       uniforms: skyUniforms,
       side: THREE.BackSide,
@@ -1359,21 +1372,28 @@ export function createScene3D2027(canvas, options = {}) {
         uniform vec3 uHorizon;
         uniform vec3 uZenith;
         uniform float uNight;
+        uniform float uSunset;
+        uniform sampler2D uDayTex;
+        uniform sampler2D uNightTex;
         varying vec3 vP;
-        float hash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-        float noise2(vec2 p) {
-          vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
-          return mix(mix(hash2(i), hash2(i + vec2(1.0, 0.0)), f.x), mix(hash2(i + vec2(0.0, 1.0)), hash2(i + vec2(1.0, 1.0)), f.x), f.y);
-        }
+        const float PI = 3.14159265359;
         void main() {
           vec3 d = normalize(vP);
-          float h = clamp(d.y * 1.45, 0.0, 1.0);
-          vec3 sky = mix(uHorizon, uZenith, pow(h, 0.65));
-          // Bande inclinee de la Voie lactee comme sur la photo OG (visible la nuit uniquement)
-          float mwDist = abs(d.x * 0.72 + d.y * 0.54 - 0.14);
-          float mwBand = exp(-mwDist * mwDist * 28.0) * smoothstep(0.05, 0.38, d.y) * smoothstep(-0.15, -0.55, d.z);
-          float mwDust = noise2(d.xy * 12.0 + d.z * 7.0) * 0.6 + noise2(d.xy * 26.0) * 0.4;
-          sky += vec3(0.18, 0.24, 0.36) * mwBand * mwDust * clamp((uNight - 0.35) / 0.5, 0.0, 1.0) * 0.55;
+          // Panorama 180° complet de face (-Z) + miroir continu 360° sans aucune couture verticale
+          float az = atan(d.x, -d.z);
+          float u = 0.5 + az / PI;
+          float elev = asin(clamp(d.y, -1.0, 1.0));
+          float v = clamp(0.388 + elev * 0.72, 0.01, 0.99);
+          vec3 dayCol = texture2D(uDayTex, vec2(u, v)).rgb;
+          vec3 nightCol = texture2D(uNightTex, vec2(u, v)).rgb;
+          float nightMix = smoothstep(0.18, 0.85, uNight);
+          vec3 sky = mix(dayCol, nightCol, nightMix);
+          // Chaleur doree du coucher de soleil (~17h-19h)
+          float glowBand = exp(-abs(d.y - 0.08) * 6.5);
+          sky = mix(sky, sky * vec3(1.18, 0.86, 0.68) + vec3(0.18, 0.07, 0.02) * glowBand, uSunset * 0.72);
+          // Fondu zenital doux tout en haut pour eviter l'etirement polaire
+          float topCap = smoothstep(0.72, 0.98, d.y);
+          sky = mix(sky, mix(uZenith, vec3(0.02, 0.04, 0.09), nightMix), topCap * 0.55);
           gl_FragColor = vec4(sky, 1.0);
         }
       `,
@@ -1381,150 +1401,69 @@ export function createScene3D2027(canvas, options = {}) {
   );
   scene.add(skyDome);
 
-  const starCount = isLite ? 550 : 1400;
-  const starPos = new Float32Array(starCount * 3);
-  for (let i = 0; i < starCount; i += 1) {
-    const r = 74 + Math.random() * 68;
-    const th = Math.random() * Math.PI * 2;
-    const ph = Math.acos(2 * Math.random() - 1);
-    starPos[i * 3] = r * Math.sin(ph) * Math.cos(th);
-    starPos[i * 3 + 1] = Math.abs(r * Math.cos(ph)) * 0.84 + 3.0;
-    starPos[i * 3 + 2] = r * Math.sin(ph) * Math.sin(th);
-  }
   const starGeo = new THREE.BufferGeometry();
-  starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
-  const starMat = new THREE.PointsMaterial({ color: '#e6f0ff', size: 0.34, transparent: true, opacity: 0.82 });
-  scene.add(new THREE.Points(starGeo, starMat));
+  starGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, 999, 0]), 3));
+  const starMat = new THREE.PointsMaterial({ color: '#e6f0ff', size: 0.01, transparent: true, opacity: 0.0 });
 
-  // Disque solaire reel + halo lumineux (suit l'heure locale : bien visible le matin a 10h53 !)
+  // Halos solaire & lunaire discrets (les astres photo sont deja dans le panorama 360°)
   const sunSprite = new THREE.Sprite(new THREE.SpriteMaterial({
     map: celestialTex, color: '#fff2cf', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false,
   }));
-  sunSprite.scale.set(22.0, 22.0, 1);
+  sunSprite.scale.set(16.0, 16.0, 1);
   scene.add(sunSprite);
-
-  // Lune douce derriere les sommets
   const moonSprite = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: celestialTex, color: '#e2eeff', transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false,
+    map: celestialTex, color: '#e2eeff', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false,
   }));
-  moonSprite.position.set(18, 17, -64);
-  moonSprite.scale.set(9.5, 9.5, 1);
+  moonSprite.scale.set(8.0, 8.0, 1);
   scene.add(moonSprite);
 
-  // Massif alpin 3D sculpte (arêtes glaciaires FBM, falaises rocheuses, neiges & base forestiere comme l'image OG !)
-  const ridgeNoise = (x, z) => {
-    const n1 = 1.0 - Math.abs(Math.sin(x * 0.14 + Math.cos(z * 0.09) * 1.6));
-    const n2 = 1.0 - Math.abs(Math.sin(x * 0.31 - z * 0.22 + n1 * 1.2));
-    const n3 = Math.abs(Math.cos(x * 0.62 + z * 0.48));
-    return n1 * 0.56 + n2 * 0.30 + n3 * 0.14;
-  };
-  const aSegs = 200;
-  const rSegs = 14;
-  const mtnVerts = [];
-  const mtnCols = [];
-  const mtnUvs = [];
-  const mtnIdx = [];
-  const cForest = new THREE.Color('#091318');
-  const cRock = new THREE.Color('#243041');
-  const cSnow = new THREE.Color('#d2e3f6');
-  const cPeak = new THREE.Color('#f0f6ff');
-  const cTmp = new THREE.Color();
-
-  // Source unique de verite altimetrique du massif alpin (partagee avec les sapins et rochers de berge)
-  const mtnHeightAt = (wx, wz) => {
-    const dx = wx - 4;
-    const dz = wz + 14;
-    const radius = Math.hypot(dx, dz);
-    const v = Math.max(0, Math.min(1, (radius - 50) / 36));
-    const ang = ((Math.atan2(dz, dx) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
-    const heroAz = Math.exp(-Math.pow(((ang - 5.22 + Math.PI * 3) % (Math.PI * 2)) - Math.PI, 2) * 3.8);
-    const secAz = Math.exp(-Math.pow(((ang - 4.48 + Math.PI * 3) % (Math.PI * 2)) - Math.PI, 2) * 4.5);
-    const sideAz = Math.exp(-Math.pow(((ang - 0.6 + Math.PI * 3) % (Math.PI * 2)) - Math.PI, 2) * 3.2);
-    const profile = Math.pow(v, 0.85) * Math.sin(v * Math.PI * 0.88 + 0.12);
-    const crag = ridgeNoise(wx * 0.52, wz * 0.52);
-    const macro = 13.5 + heroAz * 20.5 + secAz * 13.5 + sideAz * 10.0 + Math.sin(ang * 5.0 + 0.4) * 4.6 + Math.cos(ang * 11.0 - 0.8) * 3.0;
-    return -1.6 + profile * macro * (0.45 + crag * 0.94);
-  };
-
-  /**
-   * @brief Trouve un point strictement sec et ancre sur le pied du massif alpin (jamais dans le lac).
-   * @param {number} ang Azimut autour du centre du lac (4, -14).
-   * @param {number} minY Altitude minimale exigee au-dessus du lac.
-   * @param {number} [extraR] Recul supplementaire vers l'amont du versant.
-   * @return {{ x: number, y: number, z: number, r: number }} Position monde ancree.
-   */
-  const findDryMtnPoint = (ang, minY, extraR = 0) => {
-    let baseR = 50.0;
-    for (let r = 50.0; r <= 72.0; r += 0.25) {
-      const wx = 4 + Math.cos(ang) * r;
-      const wz = -14 + Math.sin(ang) * r;
-      if (mtnHeightAt(wx, wz) >= minY) {
-        baseR = r;
-        break;
-      }
-    }
-    const finalR = Math.min(76.0, baseR + extraR);
-    const x = 4 + Math.cos(ang) * finalR;
-    const z = -14 + Math.sin(ang) * finalR;
-    return { x, y: mtnHeightAt(x, z), z, r: finalR };
-  };
-
-  for (let ri = 0; ri <= rSegs; ri += 1) {
-    const v = ri / rSegs; // 0 = pied dans le lac -> 1 = crete eloignee
-    const radius = 50 + v * 36;
-    for (let ai = 0; ai <= aSegs; ai += 1) {
-      const u = ai / aSegs;
-      const ang = u * Math.PI * 2;
-      const wx = 4 + Math.cos(ang) * radius;
-      const wz = -14 + Math.sin(ang) * radius;
-      const crag = ridgeNoise(wx * 0.52, wz * 0.52);
-      const wy = mtnHeightAt(wx, wz);
-      mtnVerts.push(wx, wy, wz);
-      mtnUvs.push(u, v);
-
-      // Coloration realiste : lisere neigeux au bord du lac -> sapins sombres -> granit -> couloirs enneiges
-      const alt = Math.max(0, (wy - 0.1) / 22.0);
-      const snowMix = Math.max(0, Math.min(1, (alt - 0.16) * 1.48 + (crag - 0.54) * 0.90));
-      if (alt < 0.055) cTmp.copy(cSnow).lerp(cForest, alt / 0.055);
-      else if (alt < 0.18) cTmp.copy(cForest).lerp(cRock, (alt - 0.055) / 0.125);
-      else cTmp.copy(cRock).lerp(cSnow, snowMix * 0.88).lerp(cPeak, Math.pow(Math.max(0, alt - 0.42), 1.35) * 0.78);
-      mtnCols.push(cTmp.r, cTmp.g, cTmp.b);
-    }
-  }
-  const stride = aSegs + 1;
-  for (let ri = 0; ri < rSegs; ri += 1) {
-    for (let ai = 0; ai < aSegs; ai += 1) {
-      const a = ri * stride + ai;
-      const b = a + 1;
-      const c = a + stride;
-      const d = c + 1;
-      mtnIdx.push(a, c, b, b, c, d);
-    }
-  }
-  const mtnGeo = new THREE.BufferGeometry();
-  mtnGeo.setAttribute('position', new THREE.Float32BufferAttribute(mtnVerts, 3));
-  mtnGeo.setAttribute('color', new THREE.Float32BufferAttribute(mtnCols, 3));
-  mtnGeo.setAttribute('uv', new THREE.Float32BufferAttribute(mtnUvs, 2));
-  mtnGeo.setIndex(mtnIdx);
-  mtnGeo.computeVertexNormals();
   const alpineRockTex = createAlpineRockTexture();
-  const mtnMat = new THREE.MeshStandardMaterial({
-    map: alpineRockTex,
-    bumpMap: alpineRockTex,
-    bumpScale: 1.55,
-    vertexColors: true,
-    roughness: 0.92,
-    metalness: 0.02,
-    envMapIntensity: 0.20,
-    side: THREE.DoubleSide,
-  });
-  scene.add(new THREE.Mesh(mtnGeo, mtnMat));
 
-  // Abri alpin en bois massif sculpte (fidele a la photo de reference) + ponton bois propre
+  // Abri alpin, rive et ponton : remplaces des le chargement par les vrais GLB Blender 5.3 !
   const shelterObj = buildAlpineTimberShelter();
   const shoreObj = buildOrganicShoreline();
   const pier = buildWoodenPier();
   scene.add(shelterObj, shoreObj.group, pier);
+
+  const assetLoader = new GLTFLoader();
+  // 1) Remplace l'abri procedural par public/assets/blender-shelter.glb
+  assetLoader.load('/assets/blender-shelter.glb', (gltf) => {
+    const root = gltf.scene;
+    root.position.set(-3.45, 0.0, -2.5);
+    scene.add(root);
+    shelterObj.visible = false;
+  }, undefined, () => { /* repli silencieux */ });
+
+  // 2) Remplace le ponton procedural par public/assets/blender-pier.glb
+  assetLoader.load('/assets/blender-pier.glb', (gltf) => {
+    const root = gltf.scene;
+    root.position.set(-0.35, 0.0, -2.5);
+    scene.add(root);
+    pier.visible = false;
+  }, undefined, () => { /* repli silencieux */ });
+
+  // 3) Charge les rochers sculptes Blender (public/assets/blender-shore-rocks.glb) sur la berge gauche uniquement
+  assetLoader.load('/assets/blender-shore-rocks.glb', (gltf) => {
+    const rocks = [];
+    for (let i = 0; i < 6; i += 1) {
+      const r = gltf.scene.getObjectByName(`Rock_${i}`);
+      if (r) rocks.push(r);
+    }
+    const placements = [
+      [-5.4, 2.2, 1.05], [-3.8, 4.1, 0.92], [-2.2, 5.8, 0.78],
+      [-6.8, -5.6, 1.12], [-4.6, -7.8, 0.85], [-2.8, -11.4, 0.96],
+    ];
+    placements.forEach(([rx, rz, sc], idx) => {
+      const src = rocks[idx % rocks.length];
+      if (!src) return;
+      const clone = src.clone(true);
+      const sx = Math.min(rx, shorelineXAtZ(rz) - 0.55);
+      clone.position.set(sx, shoreYAt(sx, rz) - 0.06, rz);
+      clone.scale.setScalar(sc);
+      clone.rotation.y = idx * 1.3;
+      scene.add(clone);
+    });
+  }, undefined, () => { /* repli silencieux */ });
 
   // Particules de poudre de neige soulevees quand on glisse/rassemble la neige
   const puffCount = isLite ? 40 : 90;
@@ -1624,6 +1563,7 @@ export function createScene3D2027(canvas, options = {}) {
     skyUniforms.uHorizon.value.setRGB(st.horizon[0], st.horizon[1], st.horizon[2]);
     skyUniforms.uZenith.value.setRGB(st.zenith[0], st.zenith[1], st.zenith[2]);
     skyUniforms.uNight.value = st.twilight;
+    skyUniforms.uSunset.value = st.label === 'Coucher' ? 0.9 : (st.label === 'Aube' ? 0.55 : 0.0);
     scene.background.setRGB(st.fog[0], st.fog[1], st.fog[2]);
     scene.fog.color.setRGB(st.fog[0], st.fog[1], st.fog[2]);
     hemi.intensity = st.hemiInt;
@@ -1638,69 +1578,36 @@ export function createScene3D2027(canvas, options = {}) {
     const primaryPos = st.sunInt > 0.2 ? st.sunPos : st.moonPos;
     moonLight.position.set(primaryPos.x, Math.max(4, primaryPos.y), primaryPos.z);
     sunSprite.position.set(st.sunPos.x, st.sunPos.y, st.sunPos.z);
-    sunSprite.material.opacity = st.sunVisible ? Math.min(1.0, 0.42 + st.sunInt * 0.32) : 0;
+    sunSprite.material.opacity = st.sunVisible ? Math.min(0.42, st.sunInt * 0.22) : 0;
     moonSprite.position.set(st.moonPos.x, st.moonPos.y, st.moonPos.z);
-    moonSprite.material.opacity = st.moonAlpha * 0.78;
-    starMat.opacity = st.starAlpha;
+    moonSprite.material.opacity = 0;
+    starMat.opacity = 0;
     lake.uniforms.uTwilight.value = st.twilight;
     lake.uniforms.uMoonDir.value.set(primaryPos.x, Math.max(4, primaryPos.y), primaryPos.z).normalize();
     options.onSolarStateChange?.(st);
   };
 
-  // Sapins botaniques strictement ancres sur la berge gauche (terre ferme) et sur le pied du massif alpin (rad >= 52)
-  const frondMat = new THREE.MeshStandardMaterial({
-    map: createPineFrondTexture(),
-    alphaTest: 0.34,
-    side: THREE.DoubleSide,
-    roughness: 0.96,
-    metalness: 0.0,
-    envMapIntensity: 0.06,
-  });
-  const barkMat = new THREE.MeshStandardMaterial({ color: '#1e1611', roughness: 0.95, metalness: 0.0 });
+  // Premier plan gauche uniquement : 9 vrais epiceas Blender (realistic-spruce.glb) encadrant l'abri
+  // Le fond 360° (milliers de sapins + Dolomites) est porte par le panorama photo haute resolution !
   const leftBankSpecs = [
     [-10.6, -3.4, 1.24, 11],
     [-10.2, 2.4, 1.16, 55],
     [-10.8, -8.2, 1.32, 29],
-    [-6.8, -9.8, 1.22, 22],
+    [-7.4, -10.4, 1.20, 22],
     [-12.2, -13.6, 1.40, 33],
-    [-5.2, -14.8, 1.18, 44],
-    [-7.2, -18.4, 1.26, 66],
-    [-12.4, -19.2, 1.38, 17],
-    [-5.6, -22.2, 1.12, 41],
-    [-9.4, -25.4, 1.30, 31],
-    [-13.2, -26.8, 1.36, 23],
-    [-8.6, 6.2, 1.15, 15],
+    [-6.6, -15.2, 1.18, 44],
+    [-9.2, -19.2, 1.26, 66],
+    [-12.4, -19.8, 1.38, 17],
+    [-10.8, 6.4, 1.18, 15],
   ];
   const forestSpecs = leftBankSpecs.map(([fx, fz, sc, sd]) => {
-    // Clamp berge gauche + altitude reelle shoreYAt (zero tronc enterre, zero branche dans l'abri)
-    const safeX = Math.min(fx, shorelineXAtZ(fz) - 1.65);
+    const safeX = Math.min(fx, shorelineXAtZ(fz) - 1.85);
     return [safeX, shoreYAt(safeX, fz) - 0.14, fz, sc, sd];
   });
-  // Couronne forestiere 360° dense en 2 etages sur sol alpin sec (mur d'epiceas fidele au concept art Nano Banana v33 !)
-  const ringTotal = isLite ? 48 : 92;
-  const upperSpecs = [];
-  for (let i = 0; i < ringTotal; i += 1) {
-    const ang = (i / ringTotal) * Math.PI * 2;
-    const pt = findDryMtnPoint(ang, LAKE_Y + 0.45, (i % 3) * 0.42);
-    forestSpecs.push([pt.x, pt.y - 0.55, pt.z, 1.05 + (i % 5) * 0.14, 101 + i * 7]);
-  }
-  const upperTotal = isLite ? 32 : 76;
-  for (let i = 0; i < upperTotal; i += 1) {
-    const ang = ((i + 0.5) / upperTotal) * Math.PI * 2;
-    const pt = findDryMtnPoint(ang, LAKE_Y + 2.85, (i % 4) * 0.85);
-    upperSpecs.push([pt.x, pt.y - 0.65, pt.z, 0.92 + (i % 5) * 0.15, 301 + i * 11]);
-  }
-  const allSpruceSpecs = [...forestSpecs, ...upperSpecs];
+  const allSpruceSpecs = [...forestSpecs];
   const swayingTrees = [];
-  forestSpecs.forEach(([fx, fy, fz, sc, sd]) => {
-    const tr = buildBotanicalSpruce(frondMat, barkMat, sd);
-    tr.position.set(fx, fy, fz);
-    tr.scale.setScalar(sc);
-    scene.add(tr);
-    swayingTrees.push(tr);
-  });
 
-  // Charge le vrai epicea 3D sculpte dans Blender 5.3 (realistic-spruce.glb) et l'instancie en 3 draw calls !
+  // Charge le vrai epicea 3D sculpte dans Blender 5.3 (realistic-spruce.glb) en 3 draw calls !
   const spruceInstGroup = new THREE.Group();
   scene.add(spruceInstGroup);
   const spruceLoader = new GLTFLoader();
@@ -1756,36 +1663,9 @@ export function createScene3D2027(canvas, options = {}) {
     nInst.instanceMatrix.needsUpdate = true;
     sInst.instanceMatrix.needsUpdate = true;
     spruceInstGroup.add(bInst, nInst, sInst);
-
-    // Masque les anciens sapins plats une fois la vraie foret 3D Blender chargee
-    swayingTrees.forEach((tr) => { tr.visible = false; });
   }, undefined, () => {
-    // Repli automatique sur les sapins proceduraux deja affiches.
+    // Repli silencieux si offline
   });
-
-  // Rochers ancres STRICTEMENT sur la berge seche du massif (zero rocher flottant sur le lac)
-  const sideRockMat = new THREE.MeshStandardMaterial({ color: '#2b3442', roughness: 0.95, metalness: 0.0, envMapIntensity: 0.06, bumpMap: alpineRockTex, bumpScale: 0.25 });
-  const sideSnowMat = new THREE.MeshStandardMaterial({ color: '#cbd9ea', roughness: 0.94, metalness: 0.0, envMapIntensity: 0.08 });
-  const shoreAngles = [0.22, 0.72, 1.18, 1.72, 5.55, 5.88];
-  shoreAngles.forEach((ang, idx) => {
-    const pt = findDryMtnPoint(ang, LAKE_Y + 0.22, (idx % 2) * 0.65);
-    const rs = 1.05 + (idx % 3) * 0.26;
-    const rk = new THREE.Mesh(new THREE.DodecahedronGeometry(rs, 0), sideRockMat);
-    rk.scale.set(1.4, 0.48, 1.05);
-    rk.position.set(pt.x, pt.y - 0.04, pt.z);
-    rk.rotation.set(idx * 0.2, idx * 1.1, idx * 0.15);
-    const cap = new THREE.Mesh(new THREE.SphereGeometry(rs * 0.66, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.40), sideSnowMat);
-    cap.scale.set(1.32, 0.34, 0.98);
-    cap.position.set(pt.x, pt.y + 0.22 * rs, pt.z);
-    scene.add(rk, cap);
-  });
-  // Balise bois + lanterne posee sur la terre ferme du pied est (zero poteau en pleine eau)
-  const eastPt = findDryMtnPoint(6.08, LAKE_Y + 0.45, 0.45);
-  const eastPost = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 2.2, 8), barkMat);
-  eastPost.position.set(eastPt.x, eastPt.y + 0.95, eastPt.z);
-  const eastLantern = buildPaperLantern('#ffcf76', 1.15, lanternTex);
-  eastLantern.group.position.set(eastPt.x, eastPt.y + 2.2, eastPt.z);
-  scene.add(eastPost, eastLantern.group);
 
   // Charge les VRAIES 6 Pierres 3D (infinity-stones.glb) habillees avec tes photos detourees (stone-*.png) — SANS halo flou !
   const STONE_SPECS = [
@@ -1877,6 +1757,28 @@ export function createScene3D2027(canvas, options = {}) {
     buildAnimatedCharacter({ id: 2, coat: '#4f3728', beanie: '#8c3f3b', scarf: '#ded2ba', scale: 0.70, x: 0.36, z: -2.12 }, lanternTex, mistTex, woolTex),
   ];
   characters.forEach((c) => scene.add(c.root));
+
+  // Remplace les 3 personnages proceduraux par public/assets/blender-winter-humans.glb (vetements complets + mains 5 doigts)
+  assetLoader.load('/assets/blender-winter-humans.glb', (gltf) => {
+    const names = ['Human_Adult_A', 'Human_Adult_B', 'Human_Child'];
+    names.forEach((n, idx) => {
+      const ch = characters[idx];
+      const src = gltf.scene.getObjectByName(n);
+      if (!ch || !src) return;
+      const keep = new Set([ch.heldLantern.group, ch.faceGlow, ch.breath]);
+      ch.torso.children.slice().forEach((child) => {
+        if (!keep.has(child)) ch.torso.remove(child);
+      });
+      ch.hip.remove(ch.legL, ch.legR);
+      ch.hip.position.y = 0;
+      const clone = src.clone(true);
+      clone.traverse((m) => {
+        if (m.isMesh) m.userData = { characterId: ch.id };
+      });
+      ch.torso.add(clone);
+      ch.isBlenderHuman = true;
+    });
+  }, undefined, () => { /* repli silencieux */ });
 
   // Brume basse derivant sur le lac au loin
   const mistSprites = [];
@@ -2322,13 +2224,23 @@ export function createScene3D2027(canvas, options = {}) {
       const px = Math.min(PIER_END_X - 0.28, ch.baseX + walkOff);
       ch.root.rotation.y = Math.PI * 0.5;
       ch.root.position.set(px, 0.28, ch.baseZ);
-      // Flexion anatomique : hanches descendent legerement et genoux se flechissent sans enfoncer les bottes
-      ch.hip.position.y = (0.80 - kneel * 0.14) * ch.scale;
-      ch.legL.rotation.x = kneel * 0.18;
-      ch.legR.rotation.x = -kneel * 0.18;
-      ch.torso.rotation.x = kneel * 0.58;
-      ch.armL.rotation.x = -0.58 - kneel * 0.82;
-      ch.armR.rotation.x = -0.58 - kneel * 0.82;
+      const br = (Math.sin(elapsed * 1.4 + ch.id * 2.1) * 0.5 + 0.5);
+      // Flexion anatomique : hanches/genoux pour procedural, ou ancrage plat y=0 pour GLB Blender
+      if (ch.isBlenderHuman) {
+        ch.hip.position.y = 0;
+        ch.torso.rotation.x = kneel * 0.24;
+        ch.heldLantern.group.position.set(0, (1.06 - kneel * 0.22) * ch.scale, (0.48 + kneel * 0.08) * ch.scale);
+        ch.faceGlow.position.set(0, 1.38 * ch.scale, 0.48 * ch.scale);
+        ch.breath.position.y = 1.62 * ch.scale + br * 0.06 * ch.scale;
+      } else {
+        ch.hip.position.y = (0.80 - kneel * 0.14) * ch.scale;
+        ch.legL.rotation.x = kneel * 0.18;
+        ch.legR.rotation.x = -kneel * 0.18;
+        ch.torso.rotation.x = kneel * 0.58;
+        ch.armL.rotation.x = -0.58 - kneel * 0.82;
+        ch.armR.rotation.x = -0.58 - kneel * 0.82;
+        ch.breath.position.y = 0.86 * ch.scale + br * 0.06 * ch.scale;
+      }
       ch.heldLantern.group.visible = isEdge ? cycle < 0.5 : true;
       ch.faceGlow.intensity = ch.heldLantern.group.visible ? 2.6 : 0.75;
       if (isEdge && cycle >= 0.48 && !ch.releasedThisCycle) {
@@ -2339,10 +2251,8 @@ export function createScene3D2027(canvas, options = {}) {
         ch.releasedThisCycle = false;
       }
       // Buee de respiration periodique
-      const br = (Math.sin(elapsed * 1.4 + ch.id * 2.1) * 0.5 + 0.5);
       ch.breath.material.opacity = br * 0.34;
       ch.breath.position.z = (0.24 + br * 0.26) * ch.scale;
-      ch.breath.position.y = 0.86 * ch.scale + br * 0.06 * ch.scale;
     });
 
     // Branches flexibles sous le vent : le tronc reste droit et enracine, il ne flechit legerement que par FORT vent !
