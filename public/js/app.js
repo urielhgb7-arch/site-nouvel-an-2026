@@ -185,9 +185,7 @@ function bootstrap() {
   const sharePngBtn = document.getElementById('share-png-btn');
   const shareFeedback = document.getElementById('share-feedback');
 
-  // Selecteur des 6 Pierres & carte laterale avec QR code
-  const stonesToggleBtn = document.getElementById('stones-toggle-btn');
-  const stonesDock = document.getElementById('stones-dock');
+  // Carte laterale revelee au clic d'une Pierre 3D sous l'abri
   const stoneSidePanel = document.getElementById('stone-side-panel');
   const stoneCardClose = document.getElementById('stone-card-close');
   const stoneCardTitle = document.getElementById('stone-card-title');
@@ -200,6 +198,9 @@ function bootstrap() {
   const stoneCardQr = /** @type {HTMLImageElement|null} */ (document.getElementById('stone-card-qr'));
   const stoneCardDlBtn = document.getElementById('stone-card-dl-btn');
   const stoneCardPageLink = /** @type {HTMLAnchorElement|null} */ (document.getElementById('stone-card-page-link'));
+  const stonePrevBtn = document.getElementById('stone-prev-btn');
+  const stoneNextBtn = document.getElementById('stone-next-btn');
+  const stoneCounterEl = document.getElementById('stone-counter');
 
   // Lanterne recue
   const recModal = document.getElementById('received-lantern-modal');
@@ -397,13 +398,10 @@ function bootstrap() {
         if (act === 'FINAL_THREE') playlist.setDucking(true);
         else if (act === 'CELEBRATION') {
           playlist.transitionToFestive2027().catch(() => {});
-          // Revele les 6 Pierres « Bonne annee 2027 » a la fin du feu d'artifice de minuit !
+          // Apres le bouquet final, ouvre doucement la premiere Pierre sous l'abri avec son QR code
           window.setTimeout(() => {
-            if (stonesDock) {
-              stonesDock.hidden = false;
-              stonesToggleBtn?.setAttribute('aria-expanded', 'true');
-            }
-          }, 4200);
+            if (SPECIAL_CARDS_2027[0]) openStoneCard(SPECIAL_CARDS_2027[0]);
+          }, 6800);
         } else {
           playlist.setDucking(false);
         }
@@ -434,8 +432,9 @@ function bootstrap() {
       btn.setAttribute('aria-checked', String(active));
     });
 
-    // Interactions pointeur unifiees (glisser = tourner la tete / parallaxe, tap = action)
+    // Interactions pointeur fluides : verrouille 'snow' ou 'look' au pointerdown (zéro accrochage mobile)
     let dragging = false;
+    let dragMode = 'look';
     let dx0 = 0; let dy0 = 0; let lx = 0; let ly = 0; let dist = 0;
     freshCanvas.addEventListener('pointerdown', (ev) => {
       dismissHint();
@@ -444,6 +443,7 @@ function bootstrap() {
       dx0 = lx = ev.clientX;
       dy0 = ly = ev.clientY;
       dist = 0;
+      dragMode = ev.clientX < window.innerWidth * 0.36 && ev.clientY > window.innerHeight * 0.56 ? 'snow' : 'look';
     });
     freshCanvas.addEventListener('pointermove', (ev) => {
       if (!dragging) return;
@@ -452,17 +452,24 @@ function bootstrap() {
       lx = ev.clientX;
       ly = ev.clientY;
       dist += Math.hypot(dx, dy);
-      // Glisser sur la berge enneigee rassemble/creuse la neige (comme Minuit a l'Abri)
-      if (!activeEngine?.interactSnowAt?.(ev.clientX, ev.clientY, dx, dy)) {
+      if (dragMode === 'snow') {
+        if (!activeEngine?.interactSnowAt?.(ev.clientX, ev.clientY, dx, dy)) {
+          activeEngine?.addDragLook(dx, dy);
+        }
+      } else {
         activeEngine?.addDragLook(dx, dy);
       }
     });
     freshCanvas.addEventListener('pointerup', (ev) => {
       if (!dragging) return;
       dragging = false;
-      if (activeEngine?.releaseSnowAt?.()) return;
-      if (dist < 8 && Math.hypot(ev.clientX - dx0, ev.clientY - dy0) < 8) {
+      if (dragMode === 'snow' && activeEngine?.releaseSnowAt?.()) return;
+      if (dist < 10 && Math.hypot(ev.clientX - dx0, ev.clientY - dy0) < 10) {
         activeEngine?.tapAt(ev.clientX, ev.clientY, {
+          onStoneClick: (slug) => {
+            const card = SPECIAL_CARDS_2027.find((c) => c.slug === slug);
+            if (card) openStoneCard(card);
+          },
           onMusicLanternClick: (tIdx) => {
             applySoundState(true);
             playlist.playIndex(tIdx, { crossfadeMs: 650 }).catch(() => {});
@@ -630,11 +637,14 @@ function bootstrap() {
     });
   });
 
+  let activeStoneIdx = 0;
   let activeStoneCard = null;
   const SLUG_TO_WISH_THEME = { espace: 'neige', esprit: 'or', realite: 'feu', pouvoir: 'feu', temps: 'aurore', ame: 'or' };
 
   const openStoneCard = (card) => {
     if (!card || !stoneSidePanel) return;
+    const foundIdx = SPECIAL_CARDS_2027.findIndex((c) => c.slug === card.slug);
+    activeStoneIdx = foundIdx >= 0 ? foundIdx : 0;
     activeStoneCard = card;
     stoneSidePanel.style.setProperty('--active-gem', card.gemHex);
     if (stoneCardKicker) stoneCardKicker.textContent = 'BONNE ANNÉE 2027 · MEILLEURS VŒUX';
@@ -644,49 +654,24 @@ function bootstrap() {
     if (stoneCardTheme) stoneCardTheme.textContent = `${card.stoneLabel} · ${card.styleName}`;
     if (stoneCardBody) stoneCardBody.textContent = `« ${card.body} »`;
     if (stoneCardSign) stoneCardSign.textContent = card.signature;
+    if (stoneCounterEl) stoneCounterEl.textContent = `${activeStoneIdx + 1} / ${SPECIAL_CARDS_2027.length}`;
     const targetUrl = `https://site-nouvel-an-2026-sooty.vercel.app/carte.html?stone=${encodeURIComponent(card.slug)}`;
     if (stoneCardPageLink) stoneCardPageLink.href = `./carte.html?stone=${encodeURIComponent(card.slug)}`;
     if (stoneCardQr) stoneCardQr.src = renderQrDataUrl(targetUrl, 136);
-    stonesDock?.querySelectorAll('.stone-orb-btn').forEach((b) => {
-      b.classList.toggle('is-active', b.getAttribute('data-slug') === card.slug);
-    });
     stoneSidePanel.hidden = false;
   };
 
-  if (stonesDock) {
-    SPECIAL_CARDS_2027.forEach((card) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'stone-orb-btn';
-      btn.dataset.slug = card.slug;
-      btn.setAttribute('role', 'tab');
-      btn.setAttribute('aria-label', `${card.stoneLabel} — ${card.title}`);
-      btn.title = card.stoneLabel;
-      btn.style.setProperty('--gem-color', card.gemHex);
-      const img = document.createElement('img');
-      img.src = `./assets/stones/stone-${card.slug}.png`;
-      img.alt = card.stoneLabel;
-      img.width = 34;
-      img.height = 34;
-      btn.appendChild(img);
-      btn.addEventListener('click', () => {
-        dismissHint();
-        openStoneCard(card);
-      });
-      stonesDock.appendChild(btn);
-    });
-  }
-
-  stonesToggleBtn?.addEventListener('click', () => {
-    dismissHint();
-    if (!stonesDock) return;
-    const willOpen = stonesDock.hidden;
-    stonesDock.hidden = !willOpen;
-    stonesToggleBtn.setAttribute('aria-expanded', String(willOpen));
-    if (!willOpen && stoneSidePanel) stoneSidePanel.hidden = true;
+  stonePrevBtn?.addEventListener('click', () => {
+    const nextIdx = (activeStoneIdx - 1 + SPECIAL_CARDS_2027.length) % SPECIAL_CARDS_2027.length;
+    openStoneCard(SPECIAL_CARDS_2027[nextIdx]);
+  });
+  stoneNextBtn?.addEventListener('click', () => {
+    const nextIdx = (activeStoneIdx + 1) % SPECIAL_CARDS_2027.length;
+    openStoneCard(SPECIAL_CARDS_2027[nextIdx]);
   });
   stoneCardClose?.addEventListener('click', () => {
     if (stoneSidePanel) stoneSidePanel.hidden = true;
+    activeEngine?.resetCamera?.();
   });
   stoneCardDlBtn?.addEventListener('click', () => {
     if (!activeStoneCard) return;

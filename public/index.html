@@ -215,29 +215,16 @@
     <span id="final-three-digit" class="final-three-digit">03</span>
   </div>
 
-  <!-- Zone inferieure : aide ephemere + action principale + selecteur des 6 Pierres -->
+  <!-- Zone inferieure : aide ephemere + UNE SEULE action principale epuree -->
   <main class="hud-bottom">
-    <p id="gesture-hint" class="gesture-hint">Touche l’eau, le ciel ou un personnage pour explorer</p>
+    <p id="gesture-hint" class="gesture-hint">Touche une pierre sous l’abri, l’eau ou le ciel</p>
 
-    <div class="hud-bottom-bar">
-      <button id="stones-toggle-btn" type="button" class="brass-btn" data-brass aria-expanded="false" aria-controls="stones-dock">
-        <span class="brass-rim" aria-hidden="true"></span>
-        <span class="stones-mini-dots" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>
-        <span>Les 6 Pierres</span>
-      </button>
-
-      <button id="make-wish-btn" type="button" class="brass-btn brass-btn--primary" data-brass>
-        <span class="brass-rim" aria-hidden="true"></span>
-        <span class="brass-ripple" aria-hidden="true"></span>
-        <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="4" width="10" height="13" rx="3.5" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="11.5" r="2" fill="currentColor"/><path d="M5 20h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
-        <span>Faire un vœu pour 2027</span>
-      </button>
-    </div>
-
-    <div id="stones-dock" class="stones-dock" hidden role="tablist" aria-label="Choisir une pierre pour révéler sa carte"></div>
+    <button id="make-wish-btn" type="button" class="cta-editorial">
+      <span>Faire un vœu pour 2027</span>
+    </button>
   </main>
 
-  <!-- Carte laterale revelee au clic d'une Pierre (avec QR code scannable & telechargement direct) -->
+  <!-- Carte laterale revelee au clic d'une Pierre 3D sous l'abri (avec QR code scannable & navigation) -->
   <aside id="stone-side-panel" class="stone-side-panel" hidden aria-live="polite" aria-label="Carte révélée par la pierre">
     <div class="glass-sheet stone-card-sheet">
       <div class="sheet-head">
@@ -245,26 +232,29 @@
           <p id="stone-card-kicker" class="eyebrow">BONNE ANNÉE 2027 · MEILLEURS VŒUX</p>
           <h2 id="stone-card-title" class="sheet-title"></h2>
         </div>
-        <button id="stone-card-close" type="button" class="brass-icon-btn" aria-label="Fermer la carte">✕</button>
+        <button id="stone-card-close" type="button" class="icon-bare-btn" aria-label="Fermer la carte">✕</button>
       </div>
       <div class="stone-card-visual">
-        <img id="stone-card-gem" class="stone-card-gem" alt="" width="76" height="76" />
-        <img id="stone-card-sticker" class="stone-card-sticker" alt="" width="96" height="96" />
+        <img id="stone-card-gem" class="stone-card-gem" alt="" width="56" height="56" />
+        <img id="stone-card-sticker" class="stone-card-sticker" alt="" width="68" height="68" />
       </div>
       <p id="stone-card-theme" class="stone-card-theme"></p>
       <p id="stone-card-body" class="stone-card-body"></p>
       <p id="stone-card-sign" class="stone-card-sign"></p>
+      <div class="stone-nav-row">
+        <button id="stone-prev-btn" type="button" class="editorial-btn" aria-label="Pierre précédente">←</button>
+        <span id="stone-counter" class="stone-counter">1 / 6</span>
+        <button id="stone-next-btn" type="button" class="editorial-btn" aria-label="Pierre suivante">→</button>
+      </div>
       <div class="stone-qr-box">
-        <img id="stone-card-qr" class="qr-img" alt="QR code pour ouvrir et télécharger la carte" width="128" height="128" />
+        <img id="stone-card-qr" class="qr-img" alt="QR code pour ouvrir et télécharger la carte" width="108" height="108" />
         <span class="stone-qr-hint">Scanne pour ouvrir &amp; télécharger la carte</span>
       </div>
       <div class="share-buttons">
-        <button id="stone-card-dl-btn" type="button" class="brass-btn brass-btn--primary" data-brass>
-          <span class="brass-rim" aria-hidden="true"></span>
+        <button id="stone-card-dl-btn" type="button" class="cta-editorial cta-editorial--sm">
           <span>Télécharger 1080×1920</span>
         </button>
-        <a id="stone-card-page-link" class="brass-btn" href="./carte.html" data-brass>
-          <span class="brass-rim" aria-hidden="true"></span>
+        <a id="stone-card-page-link" class="editorial-btn" href="./carte.html">
           <span>Page spéciale →</span>
         </a>
       </div>

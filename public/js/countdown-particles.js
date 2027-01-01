@@ -12,15 +12,30 @@ const GOLD_RGB = [242, 200, 112];
 const SCATTER_RGB = [255, 224, 152];
 
 /**
- * @brief Calcule la mise en page compacte du decompte dans le ciel superieur.
+ * @brief Calcule la mise en page compacte du decompte ou de « 2027 » apres minuit.
  * @param {number} targetMs Horodatage cible (minuit 2027).
  * @param {number} width Largeur logique du canvas.
  * @param {number} height Hauteur logique du canvas.
- * @return {{ parts: Array<{ val: string, lbl: string, isSec: boolean }>, centers: Array<{ x: number, y: number }>, fontSize: number, step: number }}
+ * @return {{ mode: 'countdown'|'year', parts: Array<{ val: string, lbl: string, isSec: boolean }>, centers: Array<{ x: number, y: number }>, fontSize: number, step: number }}
  */
 function computeLayout(targetMs, width, height) {
-  const diffMs = Math.max(0, targetMs - Date.now());
-  const totalSec = Math.ceil(diffMs / 1000);
+  const diffMs = targetMs - Date.now();
+  const isMob = width < 420;
+  const step = isMob ? 3.2 : 3.6;
+
+  if (diffMs <= 0) {
+    // Minuit passe : affiche un grand « 2027 » sculpte en perles et or (jamais bloque a 00:00:00 !)
+    const fontSize = Math.min(isMob ? 92 : 148, Math.max(68, width * 0.27), height * 0.72);
+    return {
+      mode: 'year',
+      parts: [{ val: '2027', lbl: 'Bonne année · Nous y sommes', isSec: true }],
+      centers: [{ x: width * 0.5, y: height * 0.43 }],
+      fontSize,
+      step,
+    };
+  }
+
+  const totalSec = Math.floor(diffMs / 1000);
   const hours = Math.floor(totalSec / 3600);
   const minutes = Math.floor((totalSec % 3600) / 60);
   const seconds = totalSec % 60;
@@ -32,16 +47,13 @@ function computeLayout(targetMs, width, height) {
     { val: pad(seconds), lbl: 'Secondes', isSec: true },
   ];
 
-  const isMob = width < 400;
-  const step = isMob ? 2.8 : 3.0;
   const fontSize = Math.min(isMob ? 64 : 114, Math.max(48, width * (isMob ? 0.19 : 0.185)), height * 0.66);
-  // Leger decalage vertical poetique facon BYUNA + perspective 3D
   const centers = [
     { x: width * 0.185, y: height * 0.42 },
     { x: width * 0.50,  y: height * 0.47 },
     { x: width * 0.815, y: height * 0.42 },
   ];
-  return { parts, centers, fontSize, step };
+  return { mode: 'countdown', parts, centers, fontSize, step };
 }
 
 /**
@@ -61,8 +73,8 @@ function sampleBlock(offCtx, cfg, pool, reduceMotion) {
   offCtx.fillStyle = '#FFFFFF';
   offCtx.fillText(part.val, center.x, center.y);
 
-  const bw = Math.ceil(fontSize * 1.9);
-  const bh = Math.ceil(fontSize * 1.35);
+  const bw = Math.ceil(fontSize * (part.val.length > 2 ? 4.4 : 2.1));
+  const bh = Math.ceil(fontSize * 1.4);
   const x0 = Math.max(0, Math.floor(center.x - bw / 2));
   const y0 = Math.max(0, Math.floor(center.y - bh / 2));
   const x1 = Math.min(w, Math.ceil(center.x + bw / 2));
@@ -94,8 +106,8 @@ function sampleBlock(offCtx, cfg, pool, reduceMotion) {
       } else {
         out.push({
           ox, oy,
-          x: reduceMotion ? ox : ox + (Math.random() - 0.5) * 10,
-          y: reduceMotion ? oy : oy + (Math.random() - 0.5) * 10,
+          x: ox,
+          y: oy,
           vx: 0, vy: 0, z: 0.45 + Math.random() * 0.85,
           cr: rgb[0], cg: rgb[1], cb: rgb[2],
           tr: rgb[0], tg: rgb[1], tb: rgb[2],
@@ -135,8 +147,11 @@ function sampleAll(state) {
     );
     next.push(...list);
   });
+  state.mode = layout.mode;
   state.particles = next;
-  const labelGap = Math.min(64, layout.fontSize * 0.58);
+  const labelGap = layout.mode === 'year'
+    ? Math.min(68, layout.fontSize * 0.52)
+    : Math.min(64, layout.fontSize * 0.58);
   state.labels = layout.parts.map((p, i) => ({
     x: layout.centers[i].x,
     y: Math.min(state.h - 10, layout.centers[i].y + labelGap),
@@ -155,27 +170,29 @@ function drawFrame(state, time, stepScale) {
   const { ctx, w, h, pointer, reduceMotion } = state;
   ctx.clearRect(0, 0, w, h);
 
-  const radius = w < 400 ? 58 : 88;
-  const damp = Math.pow(0.58, stepScale);
-  const spring = 0.42 * stepScale;
+  const radius = w < 400 ? 48 : 66;
+  const damp = Math.pow(0.50, stepScale);
+  const spring = 0.52 * stepScale;
   const colStep = Math.min(1, 0.30 * stepScale);
   const parNormX = !reduceMotion && pointer.active ? (pointer.x / w - 0.5) : Math.sin(time * 0.00055) * 0.16;
   const parNormY = !reduceMotion && pointer.active ? (pointer.y / h - 0.5) : Math.cos(time * 0.00042) * 0.12;
   const extrudeX = 1.9 + parNormX * 4.2;
   const extrudeY = 2.4 + parNormY * 3.4;
 
-  // Separateurs fins en laiton 3D entre Heures / Minutes / Secondes
-  for (const sx of [w * 0.34, w * 0.66]) {
-    ctx.fillStyle = 'rgba(4, 8, 16, 0.65)';
-    ctx.beginPath();
-    ctx.arc(sx + 1.5, h * 0.38 + 2, 2.2, 0, Math.PI * 2);
-    ctx.arc(sx + 1.5, h * 0.52 + 2, 2.2, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = 'rgba(255, 214, 128, 0.72)';
-    ctx.beginPath();
-    ctx.arc(sx, h * 0.38, 2.0, 0, Math.PI * 2);
-    ctx.arc(sx, h * 0.52, 2.0, 0, Math.PI * 2);
-    ctx.fill();
+  // Separateurs fins en laiton 3D uniquement en mode decompte (masques pour « 2027 »)
+  if (state.mode !== 'year') {
+    for (const sx of [w * 0.34, w * 0.66]) {
+      ctx.fillStyle = 'rgba(4, 8, 16, 0.65)';
+      ctx.beginPath();
+      ctx.arc(sx + 1.5, h * 0.38 + 2, 2.2, 0, Math.PI * 2);
+      ctx.arc(sx + 1.5, h * 0.52 + 2, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255, 214, 128, 0.72)';
+      ctx.beginPath();
+      ctx.arc(sx, h * 0.38, 2.0, 0, Math.PI * 2);
+      ctx.arc(sx, h * 0.52, 2.0, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 
   for (let i = 0; i < state.particles.length; i += 1) {
@@ -295,7 +312,8 @@ export function createCountdownParticles(canvas, opts) {
     }
     const dt = state.lastTime ? Math.min(0.05, (time - state.lastTime) / 1000) : 0.016;
     state.lastTime = time;
-    const secKey = String(Math.ceil(Math.max(0, state.targetMs - Date.now()) / 1000));
+    const remMs = state.targetMs - Date.now();
+    const secKey = remMs <= 0 ? 'YEAR_2027' : String(Math.floor(remMs / 1000));
     if (secKey !== state.lastSecKey) {
       state.lastSecKey = secKey;
       sampleAll(state);

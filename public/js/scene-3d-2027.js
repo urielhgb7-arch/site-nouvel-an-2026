@@ -870,7 +870,7 @@ export function createScene3D2027(canvas, options = {}) {
 
   const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 260);
   camera.rotation.order = 'YXZ';
-  const defaultCamPos = new THREE.Vector3(1.8, 2.05, 6.2);
+  const defaultCamPos = new THREE.Vector3(1.5, 2.05, 6.85);
   camera.position.copy(defaultCamPos);
 
   // Camera miroir & RenderTarget de REFLEXION PLANAIRE REELLE
@@ -1153,6 +1153,57 @@ export function createScene3D2027(canvas, options = {}) {
     swayingTrees.push(tr);
   });
 
+  // 6 Pierres d'Infinite en 3D SOUS L'ABRI (orbite horizontale sur lignes de vie dorees !)
+  const STONE_SPECS = [
+    { slug: 'espace', color: '#2a9bff' },
+    { slug: 'esprit', color: '#e5a91a' },
+    { slug: 'realite', color: '#ff3355' },
+    { slug: 'pouvoir', color: '#9e4bff' },
+    { slug: 'temps', color: '#18d96e' },
+    { slug: 'ame', color: '#ff8c28' },
+  ];
+  const shelterStonesGroup = new THREE.Group();
+  shelterStonesGroup.position.set(-1.95, 1.56, -2.15);
+  const ringMatA = new THREE.MeshBasicMaterial({ color: '#ffd984', transparent: true, opacity: 0.58 });
+  const ringMatB = new THREE.MeshBasicMaterial({ color: '#8cc4ff', transparent: true, opacity: 0.36 });
+  const lifeRing1 = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.011, 8, 64), ringMatA);
+  lifeRing1.rotation.x = Math.PI * 0.5;
+  const lifeRing2 = new THREE.Mesh(new THREE.TorusGeometry(0.74, 0.008, 6, 64), ringMatB);
+  lifeRing2.rotation.x = Math.PI * 0.44;
+  const lifeRing3 = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.008, 6, 48), ringMatA);
+  lifeRing3.rotation.x = Math.PI * 0.5;
+  shelterStonesGroup.add(lifeRing1, lifeRing2, lifeRing3);
+
+  const stoneOrbitMeshes = [];
+  const stoneGeo = new THREE.OctahedronGeometry(0.16, 1);
+  const stoneHitGeo = new THREE.SphereGeometry(0.36, 8, 8);
+  const stoneHitMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
+  STONE_SPECS.forEach((sp, idx) => {
+    const holder = new THREE.Group();
+    const ang = (idx / STONE_SPECS.length) * Math.PI * 2;
+    holder.position.set(Math.cos(ang) * 0.68, 0, Math.sin(ang) * 0.68);
+    const gemMat = new THREE.MeshStandardMaterial({
+      color: sp.color,
+      emissive: sp.color,
+      emissiveIntensity: 2.1,
+      roughness: 0.16,
+      metalness: 0.2,
+    });
+    const gem = new THREE.Mesh(stoneGeo, gemMat);
+    gem.scale.set(0.82, 1.32, 0.72);
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: sparkTex, color: sp.color, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false,
+    }));
+    halo.scale.set(0.82, 0.82, 1);
+    const hit = new THREE.Mesh(stoneHitGeo, stoneHitMat);
+    hit.userData = { stoneSlug: sp.slug };
+    gem.userData = { stoneSlug: sp.slug };
+    holder.add(gem, halo, hit);
+    shelterStonesGroup.add(holder);
+    stoneOrbitMeshes.push({ holder, gem, halo, ang, slug: sp.slug });
+  });
+  scene.add(shelterStonesGroup);
+
   // 3 personnages hivernaux proches sur le ponton (2 adultes + 1 enfant) avec gestuelle complete
   const characters = [
     buildAnimatedCharacter({ id: 0, coat: '#46262a', beanie: '#2b2420', scarf: '#c48f48', scale: 1.02, x: 0.55, z: -2.05 }, lanternTex, mistTex),
@@ -1341,8 +1392,8 @@ export function createScene3D2027(canvas, options = {}) {
     w.x = x; w.z = z; w.age = 0.01; w.strength = strength;
   };
 
-  // Etat global & camera fluide
-  let act = reducedMotion ? 'AMBIENT' : 'COUNTDOWN';
+  // Etat global & camera fluide (si minuit est deja passe, demarre directement en fete AMBIENT !)
+  let act = (reducedMotion || Date.now() >= new Date('2027-01-01T00:00:00').getTime()) ? 'AMBIENT' : 'COUNTDOWN';
   let actTime = 0;
   let elapsed = 0;
   let lastTs = 0;
@@ -1354,7 +1405,7 @@ export function createScene3D2027(canvas, options = {}) {
   let height = window.innerHeight;
 
   let camGoalPos = defaultCamPos.clone();
-  let lookBiasYaw = -0.22;
+  let lookBiasYaw = -0.05;
   let lookBiasPitch = 0.06;
   let dragYaw = 0;
   let dragPitch = 0;
@@ -1384,7 +1435,7 @@ export function createScene3D2027(canvas, options = {}) {
 
   const resetCamera = () => {
     camGoalPos.copy(defaultCamPos);
-    lookBiasYaw = -0.22;
+    lookBiasYaw = -0.05;
     lookBiasPitch = 0.06;
     dragYaw = 0;
     dragPitch = 0;
@@ -1560,6 +1611,22 @@ export function createScene3D2027(canvas, options = {}) {
     camYaw = THREE.MathUtils.lerp(camYaw, lookBiasYaw + dragYaw, Math.min(1, dt * 6.5));
     camPitch = THREE.MathUtils.lerp(camPitch, lookBiasPitch + dragPitch, Math.min(1, dt * 6.5));
     camera.rotation.set(camPitch, camYaw, 0);
+
+    // Orbite horizontale des 6 Pierres d'Infinite sous l'abri sur leurs lignes de vie
+    lifeRing1.rotation.z = elapsed * 0.18;
+    lifeRing2.rotation.z = -elapsed * 0.14;
+    lifeRing3.rotation.z = elapsed * 0.28;
+    stoneOrbitMeshes.forEach((st, idx) => {
+      const a = st.ang + elapsed * 0.34;
+      st.holder.position.set(
+        Math.cos(a) * 0.68,
+        Math.sin(elapsed * 1.6 + idx * 1.1) * 0.07,
+        Math.sin(a) * 0.68,
+      );
+      st.gem.rotation.y = elapsed * 1.1 + idx;
+      const pulse = 0.76 + 0.18 * Math.sin(elapsed * 2.8 + idx);
+      st.halo.scale.set(pulse, pulse, 1);
+    });
 
     // Animation complete des 3 personnages sur le ponton
     characters.forEach((ch) => {
@@ -1895,6 +1962,19 @@ export function createScene3D2027(canvas, options = {}) {
       ndc.x = (cx / width) * 2 - 1;
       ndc.y = -(cy / height) * 2 + 1;
       raycaster.setFromCamera(ndc, camera);
+
+      // 0) Appui sur une Pierre d'Infinite 3D sous l'abri -> glisse vers l'abri & ouvre sa carte
+      const stoneHits = raycaster.intersectObjects(shelterStonesGroup.children, true);
+      const stoneFound = stoneHits.find((h) => typeof h.object.userData?.stoneSlug === 'string');
+      if (stoneFound && handlers.onStoneClick) {
+        camGoalPos.set(-0.2, 1.85, 2.2);
+        lookBiasYaw = 0.54;
+        lookBiasPitch = -0.06;
+        dragYaw = 0;
+        dragPitch = 0;
+        handlers.onStoneClick(stoneFound.object.userData.stoneSlug);
+        return;
+      }
 
       // 1) Appui sur un personnage -> rapproche la camera de son geste
       const charHits = raycaster.intersectObjects(characters.map((c) => c.root), true);
