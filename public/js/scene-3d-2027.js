@@ -1299,6 +1299,13 @@ export function createScene3D2027(canvas, options = {}) {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.06;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  pmrem.compileEquirectangularShader();
+  let dayEnvRT = null;
+  let nightEnvRT = null;
+  let activeEnvMode = '';
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#040812');
@@ -1329,6 +1336,17 @@ export function createScene3D2027(canvas, options = {}) {
   const hemi = new THREE.HemisphereLight('#7898c0', '#0a101a', 0.55);
   const moonLight = new THREE.DirectionalLight('#b4ccf0', 0.72);
   moonLight.position.set(16, 20, -40);
+  moonLight.castShadow = true;
+  const shadowSz = isLite ? 1024 : 2048;
+  moonLight.shadow.mapSize.set(shadowSz, shadowSz);
+  moonLight.shadow.camera.left = -12;
+  moonLight.shadow.camera.right = 10;
+  moonLight.shadow.camera.top = 10;
+  moonLight.shadow.camera.bottom = -10;
+  moonLight.shadow.camera.near = 8;
+  moonLight.shadow.camera.far = 96;
+  moonLight.shadow.bias = -0.0005;
+  moonLight.shadow.normalBias = 0.03;
   const shelterGlow = new THREE.PointLight('#ffa94b', 11.5, 16, 1.4);
   shelterGlow.position.set(-3.4, 2.4, -3.5);
   const flashLight = new THREE.PointLight('#ffcf78', 0, 95, 1.0);
@@ -1344,11 +1362,17 @@ export function createScene3D2027(canvas, options = {}) {
 
   // DOME PANORAMIQUE HYBRIDE 360° (v34 Option A) : Dolomites photo-realistes Jour <-> Nuit sans couture !
   const panoLoader = new THREE.TextureLoader();
-  const dayPanoTex = panoLoader.load('/assets/pano-day-360.jpg');
+  const dayPanoTex = panoLoader.load('/assets/pano-day-360.jpg', (tex) => {
+    dayEnvRT = pmrem.fromEquirectangular(tex);
+    if (activeEnvMode !== 'night') scene.environment = dayEnvRT.texture;
+  });
   dayPanoTex.colorSpace = THREE.SRGBColorSpace;
   dayPanoTex.wrapS = THREE.MirroredRepeatWrapping;
   dayPanoTex.wrapT = THREE.ClampToEdgeWrapping;
-  const nightPanoTex = panoLoader.load('/assets/pano-night-360.jpg');
+  const nightPanoTex = panoLoader.load('/assets/pano-night-360.jpg', (tex) => {
+    nightEnvRT = pmrem.fromEquirectangular(tex);
+    if (activeEnvMode === 'night') scene.environment = nightEnvRT.texture;
+  });
   nightPanoTex.colorSpace = THREE.SRGBColorSpace;
   nightPanoTex.wrapS = THREE.MirroredRepeatWrapping;
   nightPanoTex.wrapT = THREE.ClampToEdgeWrapping;
@@ -1445,78 +1469,99 @@ export function createScene3D2027(canvas, options = {}) {
     geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
   };
 
-  const weatheredWoodTex = createWeatheredWoodTexture();
-  weatheredWoodTex.wrapS = THREE.RepeatWrapping;
-  weatheredWoodTex.wrapT = THREE.RepeatWrapping;
-  const woolDetailTex = createWoolFabricTexture();
-  woolDetailTex.wrapS = THREE.RepeatWrapping;
-  woolDetailTex.wrapT = THREE.RepeatWrapping;
-  const snowGrainTex = woolDetailTex.clone();
-  snowGrainTex.repeat.set(6, 6);
-  snowGrainTex.needsUpdate = true;
+  // Charge les 6 sets photo PBR CC0 Poly Haven (512px optimise mobile : Diffuse + Normal GL + Roughness)
+  const loadPbrSet = (prefix, rx = 1, ry = 1) => {
+    const mk = (suffix, srgb) => {
+      const t = panoLoader.load(`/assets/pbr/${prefix}_${suffix}.jpg`);
+      t.wrapS = THREE.RepeatWrapping;
+      t.wrapT = THREE.RepeatWrapping;
+      t.repeat.set(rx, ry);
+      if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+      return t;
+    };
+    return { map: mk('diff', true), normalMap: mk('norm', false), roughnessMap: mk('rough', false) };
+  };
+  const pbrWood = loadPbrSet('wood', 1.2, 1.2);
+  const pbrBark = loadPbrSet('bark', 1.4, 1.4);
+  const pbrStone = loadPbrSet('stone', 1.2, 1.2);
+  const pbrSnow = loadPbrSet('snow', 2.0, 2.0);
+  const pbrWool = loadPbrSet('wool', 1.0, 1.0);
+  const pbrKnit = loadPbrSet('knit', 1.2, 1.2);
   const contactShadowTex = createSoftSprite('smoke');
 
+  // Applique la neige photo PBR sur la berge enneigee du premier plan
+  if (shoreObj.snowMesh?.material) {
+    shoreObj.snowMesh.material.normalMap = pbrSnow.normalMap;
+    shoreObj.snowMesh.material.normalScale = new THREE.Vector2(0.55, 0.55);
+    shoreObj.snowMesh.material.roughnessMap = pbrSnow.roughnessMap;
+    shoreObj.snowMesh.receiveShadow = true;
+    shoreObj.snowMesh.material.needsUpdate = true;
+  }
+
   const assetLoader = new GLTFLoader();
-  // 1) Remplace l'abri procedural par public/assets/blender-shelter.glb habille en PBR (bois veine, pierre rugueuse, neige mate)
+  // 1) Hangar/Abri Blender habille en vraies textures photo PBR CC0 (bois, ecorce, pierre granit, neige) + ombres portees
   assetLoader.load('/assets/blender-shelter.glb', (gltf) => {
     const root = gltf.scene;
     root.position.set(-3.45, 0.0, -2.5);
     root.traverse((o) => {
       if (!o.isMesh || !o.geometry) return;
       const n = (o.name || '').toLowerCase();
-      applyBoxUVs(o.geometry, n.includes('snow') ? 0.65 : 0.95);
+      applyBoxUVs(o.geometry, n.includes('snow') ? 0.55 : 0.72);
+      o.castShadow = true;
+      o.receiveShadow = true;
       if (n.includes('darkwood')) {
         o.material = new THREE.MeshStandardMaterial({
-          color: '#b89476', map: weatheredWoodTex, bumpMap: weatheredWoodTex, bumpScale: 0.085,
-          roughness: 0.90, metalness: 0.0, envMapIntensity: 0.14,
+          color: '#d8c4b0', map: pbrBark.map, normalMap: pbrBark.normalMap, normalScale: new THREE.Vector2(1.1, 1.1),
+          roughnessMap: pbrBark.roughnessMap, roughness: 0.94, metalness: 0.0, envMapIntensity: 0.42,
         });
       } else if (n.includes('timber')) {
         o.material = new THREE.MeshStandardMaterial({
-          color: '#ebd7be', map: weatheredWoodTex, bumpMap: weatheredWoodTex, bumpScale: 0.075,
-          roughness: 0.87, metalness: 0.0, envMapIntensity: 0.16,
+          color: '#efe0ce', map: pbrWood.map, normalMap: pbrWood.normalMap, normalScale: new THREE.Vector2(0.95, 0.95),
+          roughnessMap: pbrWood.roughnessMap, roughness: 0.90, metalness: 0.0, envMapIntensity: 0.46,
         });
       } else if (n.includes('stone')) {
         o.material = new THREE.MeshStandardMaterial({
-          color: '#ced6e2', map: alpineRockTex, bumpMap: alpineRockTex, bumpScale: 0.14,
-          roughness: 0.92, metalness: 0.0, envMapIntensity: 0.14,
+          color: '#dce2ec', map: pbrStone.map, normalMap: pbrStone.normalMap, normalScale: new THREE.Vector2(1.25, 1.25),
+          roughnessMap: pbrStone.roughnessMap, roughness: 0.94, metalness: 0.0, envMapIntensity: 0.36,
         });
       } else if (n.includes('snow')) {
         o.material = new THREE.MeshStandardMaterial({
-          color: '#eef4fc', bumpMap: snowGrainTex, bumpScale: 0.032,
-          roughness: 0.84, metalness: 0.0, envMapIntensity: 0.28,
+          color: '#f4f8fd', map: pbrSnow.map, normalMap: pbrSnow.normalMap, normalScale: new THREE.Vector2(0.55, 0.55),
+          roughnessMap: pbrSnow.roughnessMap, roughness: 0.85, metalness: 0.0, envMapIntensity: 0.55,
         });
       }
     });
-    // Eclairage chaud interne discret sous la ferme de charpente pour sculpter le bois
-    const trussLight = new THREE.PointLight('#ffb15a', 10.5, 11.0, 1.4);
+    const trussLight = new THREE.PointLight('#ffb15a', 11.0, 12.0, 1.4);
     trussLight.position.set(0, 2.55, 0);
     root.add(trussLight);
     scene.add(root);
     shelterObj.visible = false;
   }, undefined, () => { /* repli silencieux */ });
 
-  // 2) Remplace le ponton procedural par public/assets/blender-pier.glb habille en bois veine & neige
+  // 2) Ponton Blender habille en vraies textures photo PBR CC0 (planches bois, pilotis ecorce, neige)
   assetLoader.load('/assets/blender-pier.glb', (gltf) => {
     const root = gltf.scene;
     root.position.set(-0.35, 0.0, -2.5);
     root.traverse((o) => {
       if (!o.isMesh || !o.geometry) return;
       const n = (o.name || '').toLowerCase();
-      applyBoxUVs(o.geometry, 1.05);
+      applyBoxUVs(o.geometry, 0.85);
+      o.castShadow = true;
+      o.receiveShadow = true;
       if (n.includes('planks')) {
         o.material = new THREE.MeshStandardMaterial({
-          color: '#d8c3ad', map: weatheredWoodTex, bumpMap: weatheredWoodTex, bumpScale: 0.075,
-          roughness: 0.89, metalness: 0.0, envMapIntensity: 0.15,
+          color: '#e6d4c2', map: pbrWood.map, normalMap: pbrWood.normalMap, normalScale: new THREE.Vector2(1.0, 1.0),
+          roughnessMap: pbrWood.roughnessMap, roughness: 0.90, metalness: 0.0, envMapIntensity: 0.44,
         });
       } else if (n.includes('posts')) {
         o.material = new THREE.MeshStandardMaterial({
-          color: '#9e8875', map: weatheredWoodTex, bumpMap: weatheredWoodTex, bumpScale: 0.075,
-          roughness: 0.78, metalness: 0.02, envMapIntensity: 0.18,
+          color: '#b8a28e', map: pbrBark.map, normalMap: pbrBark.normalMap, normalScale: new THREE.Vector2(1.05, 1.05),
+          roughnessMap: pbrBark.roughnessMap, roughness: 0.82, metalness: 0.0, envMapIntensity: 0.42,
         });
       } else if (n.includes('snow')) {
         o.material = new THREE.MeshStandardMaterial({
-          color: '#e5eef8', bumpMap: snowGrainTex, bumpScale: 0.02,
-          roughness: 0.88, metalness: 0.0, envMapIntensity: 0.22,
+          color: '#eef4fc', map: pbrSnow.map, normalMap: pbrSnow.normalMap, normalScale: new THREE.Vector2(0.45, 0.45),
+          roughnessMap: pbrSnow.roughnessMap, roughness: 0.86, metalness: 0.0, envMapIntensity: 0.52,
         });
       }
     });
@@ -1524,7 +1569,7 @@ export function createScene3D2027(canvas, options = {}) {
     pier.visible = false;
   }, undefined, () => { /* repli silencieux */ });
 
-  // 3) Charge les rochers sculptes Blender (public/assets/blender-shore-rocks.glb) sur la berge gauche uniquement
+  // 3) Rochers Blender habilles en granit CC0 & neige photo sur la berge gauche uniquement
   assetLoader.load('/assets/blender-shore-rocks.glb', (gltf) => {
     const rocks = [];
     for (let i = 0; i < 6; i += 1) {
@@ -1539,6 +1584,16 @@ export function createScene3D2027(canvas, options = {}) {
       const src = rocks[idx % rocks.length];
       if (!src) return;
       const clone = src.clone(true);
+      clone.traverse((m) => {
+        if (!m.isMesh || !m.geometry) return;
+        const mn = (m.name || '').toLowerCase();
+        applyBoxUVs(m.geometry, 0.9);
+        m.castShadow = true;
+        m.receiveShadow = true;
+        m.material = mn.includes('snow')
+          ? new THREE.MeshStandardMaterial({ color: '#f0f6fc', map: pbrSnow.map, normalMap: pbrSnow.normalMap, roughness: 0.86, envMapIntensity: 0.5 })
+          : new THREE.MeshStandardMaterial({ color: '#cad2de', map: pbrStone.map, normalMap: pbrStone.normalMap, normalScale: new THREE.Vector2(1.2, 1.2), roughnessMap: pbrStone.roughnessMap, roughness: 0.9, envMapIntensity: 0.35 });
+      });
       const sx = Math.min(rx, shorelineXAtZ(rz) - 0.55);
       clone.position.set(sx, shoreYAt(sx, rz) - 0.06, rz);
       clone.scale.setScalar(sc);
@@ -1665,6 +1720,12 @@ export function createScene3D2027(canvas, options = {}) {
     moonSprite.material.opacity = 0;
     starMat.opacity = 0;
     lake.uniforms.uTwilight.value = st.twilight;
+    const wantNightEnv = st.twilight > 0.5;
+    if ((wantNightEnv ? 'night' : 'day') !== activeEnvMode) {
+      activeEnvMode = wantNightEnv ? 'night' : 'day';
+      const targetRT = wantNightEnv ? nightEnvRT : dayEnvRT;
+      if (targetRT) scene.environment = targetRT.texture;
+    }
     lake.uniforms.uMoonDir.value.set(primaryPos.x, Math.max(4, primaryPos.y), primaryPos.z).normalize();
     options.onSolarStateChange?.(st);
   };
@@ -1857,21 +1918,30 @@ export function createScene3D2027(canvas, options = {}) {
       clone.traverse((m) => {
         if (!m.isMesh || !m.geometry) return;
         const mn = (m.name || '').toLowerCase();
-        applyBoxUVs(m.geometry, 3.2);
+        applyBoxUVs(m.geometry, mn.includes('knit') || mn.includes('scarf') ? 3.8 : 2.8);
+        m.castShadow = true;
+        m.receiveShadow = true;
         const origCol = m.material?.color?.clone() || new THREE.Color('#2a2a30');
         if (mn.includes('skin')) {
           m.material = new THREE.MeshStandardMaterial({
-            color: origCol, roughness: 0.84, metalness: 0.0, envMapIntensity: 0.06,
+            color: origCol, roughness: 0.78, metalness: 0.0, envMapIntensity: 0.35,
           });
         } else if (mn.includes('boots')) {
           m.material = new THREE.MeshStandardMaterial({
-            color: origCol, bumpMap: woolDetailTex, bumpScale: 0.015, roughness: 0.78, metalness: 0.04, envMapIntensity: 0.12,
+            color: origCol, normalMap: pbrBark.normalMap, normalScale: new THREE.Vector2(0.45, 0.45),
+            roughness: 0.72, metalness: 0.04, envMapIntensity: 0.38,
+          });
+        } else if (mn.includes('knit') || mn.includes('scarf')) {
+          // Maille tricotee photo CC0 Poly Haven (knitted_fleece)
+          m.material = new THREE.MeshStandardMaterial({
+            color: origCol, normalMap: pbrKnit.normalMap, normalScale: new THREE.Vector2(1.15, 1.15),
+            roughnessMap: pbrKnit.roughnessMap, roughness: 0.96, metalness: 0.0, envMapIntensity: 0.38,
           });
         } else {
-          // Manteau, pantalon, echarpe & bonnet : laine tissee mate zero aspect plastique
+          // Drap de laine d'hiver photo CC0 Poly Haven (wool_boucle)
           m.material = new THREE.MeshStandardMaterial({
-            color: origCol, bumpMap: woolDetailTex, bumpScale: mn.includes('knit') || mn.includes('scarf') ? 0.032 : 0.022,
-            roughness: 0.96, metalness: 0.0, envMapIntensity: 0.03,
+            color: origCol, normalMap: pbrWool.normalMap, normalScale: new THREE.Vector2(1.05, 1.05),
+            roughnessMap: pbrWool.roughnessMap, roughness: 0.95, metalness: 0.0, envMapIntensity: 0.36,
           });
         }
         m.userData = { characterId: ch.id };
@@ -2873,6 +2943,9 @@ export function createScene3D2027(canvas, options = {}) {
       disposed = true;
       window.cancelAnimationFrame(rafId);
       window.removeEventListener('resize', resize);
+      dayEnvRT?.dispose();
+      nightEnvRT?.dispose();
+      pmrem.dispose();
       reflectRT.dispose();
       renderer.dispose();
     },
