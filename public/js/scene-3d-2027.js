@@ -1425,19 +1425,101 @@ export function createScene3D2027(canvas, options = {}) {
   const pier = buildWoodenPier();
   scene.add(shelterObj, shoreObj.group, pier);
 
+  // Helper triplanaire UV (echelle monde) pour afficher finement bois/pierre/laine sur les GLB Blender
+  const applyBoxUVs = (geo, scale = 0.85) => {
+    const pos = geo.attributes.position;
+    const nrm = geo.attributes.normal;
+    if (!pos || !nrm) return;
+    const uvs = new Float32Array(pos.count * 2);
+    for (let i = 0; i < pos.count; i += 1) {
+      const px = pos.getX(i);
+      const py = pos.getY(i);
+      const pz = pos.getZ(i);
+      const nx = Math.abs(nrm.getX(i));
+      const ny = Math.abs(nrm.getY(i));
+      const nz = Math.abs(nrm.getZ(i));
+      if (nx >= ny && nx >= nz) { uvs[i * 2] = pz * scale; uvs[i * 2 + 1] = py * scale; }
+      else if (ny >= nx && ny >= nz) { uvs[i * 2] = px * scale; uvs[i * 2 + 1] = pz * scale; }
+      else { uvs[i * 2] = px * scale; uvs[i * 2 + 1] = py * scale; }
+    }
+    geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+  };
+
+  const weatheredWoodTex = createWeatheredWoodTexture();
+  weatheredWoodTex.wrapS = THREE.RepeatWrapping;
+  weatheredWoodTex.wrapT = THREE.RepeatWrapping;
+  const woolDetailTex = createWoolFabricTexture();
+  woolDetailTex.wrapS = THREE.RepeatWrapping;
+  woolDetailTex.wrapT = THREE.RepeatWrapping;
+  const snowGrainTex = woolDetailTex.clone();
+  snowGrainTex.repeat.set(6, 6);
+  snowGrainTex.needsUpdate = true;
+  const contactShadowTex = createSoftSprite('smoke');
+
   const assetLoader = new GLTFLoader();
-  // 1) Remplace l'abri procedural par public/assets/blender-shelter.glb
+  // 1) Remplace l'abri procedural par public/assets/blender-shelter.glb habille en PBR (bois veine, pierre rugueuse, neige mate)
   assetLoader.load('/assets/blender-shelter.glb', (gltf) => {
     const root = gltf.scene;
     root.position.set(-3.45, 0.0, -2.5);
+    root.traverse((o) => {
+      if (!o.isMesh || !o.geometry) return;
+      const n = (o.name || '').toLowerCase();
+      applyBoxUVs(o.geometry, n.includes('snow') ? 0.65 : 0.95);
+      if (n.includes('darkwood')) {
+        o.material = new THREE.MeshStandardMaterial({
+          color: '#b89476', map: weatheredWoodTex, bumpMap: weatheredWoodTex, bumpScale: 0.085,
+          roughness: 0.90, metalness: 0.0, envMapIntensity: 0.14,
+        });
+      } else if (n.includes('timber')) {
+        o.material = new THREE.MeshStandardMaterial({
+          color: '#ebd7be', map: weatheredWoodTex, bumpMap: weatheredWoodTex, bumpScale: 0.075,
+          roughness: 0.87, metalness: 0.0, envMapIntensity: 0.16,
+        });
+      } else if (n.includes('stone')) {
+        o.material = new THREE.MeshStandardMaterial({
+          color: '#ced6e2', map: alpineRockTex, bumpMap: alpineRockTex, bumpScale: 0.14,
+          roughness: 0.92, metalness: 0.0, envMapIntensity: 0.14,
+        });
+      } else if (n.includes('snow')) {
+        o.material = new THREE.MeshStandardMaterial({
+          color: '#eef4fc', bumpMap: snowGrainTex, bumpScale: 0.032,
+          roughness: 0.84, metalness: 0.0, envMapIntensity: 0.28,
+        });
+      }
+    });
+    // Eclairage chaud interne discret sous la ferme de charpente pour sculpter le bois
+    const trussLight = new THREE.PointLight('#ffb15a', 10.5, 11.0, 1.4);
+    trussLight.position.set(0, 2.55, 0);
+    root.add(trussLight);
     scene.add(root);
     shelterObj.visible = false;
   }, undefined, () => { /* repli silencieux */ });
 
-  // 2) Remplace le ponton procedural par public/assets/blender-pier.glb
+  // 2) Remplace le ponton procedural par public/assets/blender-pier.glb habille en bois veine & neige
   assetLoader.load('/assets/blender-pier.glb', (gltf) => {
     const root = gltf.scene;
     root.position.set(-0.35, 0.0, -2.5);
+    root.traverse((o) => {
+      if (!o.isMesh || !o.geometry) return;
+      const n = (o.name || '').toLowerCase();
+      applyBoxUVs(o.geometry, 1.05);
+      if (n.includes('planks')) {
+        o.material = new THREE.MeshStandardMaterial({
+          color: '#d8c3ad', map: weatheredWoodTex, bumpMap: weatheredWoodTex, bumpScale: 0.075,
+          roughness: 0.89, metalness: 0.0, envMapIntensity: 0.15,
+        });
+      } else if (n.includes('posts')) {
+        o.material = new THREE.MeshStandardMaterial({
+          color: '#9e8875', map: weatheredWoodTex, bumpMap: weatheredWoodTex, bumpScale: 0.075,
+          roughness: 0.78, metalness: 0.02, envMapIntensity: 0.18,
+        });
+      } else if (n.includes('snow')) {
+        o.material = new THREE.MeshStandardMaterial({
+          color: '#e5eef8', bumpMap: snowGrainTex, bumpScale: 0.02,
+          roughness: 0.88, metalness: 0.0, envMapIntensity: 0.22,
+        });
+      }
+    });
     scene.add(root);
     pier.visible = false;
   }, undefined, () => { /* repli silencieux */ });
@@ -1758,7 +1840,7 @@ export function createScene3D2027(canvas, options = {}) {
   ];
   characters.forEach((c) => scene.add(c.root));
 
-  // Remplace les 3 personnages proceduraux par public/assets/blender-winter-humans.glb (vetements complets + mains 5 doigts)
+  // Remplace les 3 personnages proceduraux par public/assets/blender-winter-humans.glb (PBR laine mate, cuir, peau naturelle & ombres contact)
   assetLoader.load('/assets/blender-winter-humans.glb', (gltf) => {
     const names = ['Human_Adult_A', 'Human_Adult_B', 'Human_Child'];
     names.forEach((n, idx) => {
@@ -1773,8 +1855,35 @@ export function createScene3D2027(canvas, options = {}) {
       ch.hip.position.y = 0;
       const clone = src.clone(true);
       clone.traverse((m) => {
-        if (m.isMesh) m.userData = { characterId: ch.id };
+        if (!m.isMesh || !m.geometry) return;
+        const mn = (m.name || '').toLowerCase();
+        applyBoxUVs(m.geometry, 3.2);
+        const origCol = m.material?.color?.clone() || new THREE.Color('#2a2a30');
+        if (mn.includes('skin')) {
+          m.material = new THREE.MeshStandardMaterial({
+            color: origCol, roughness: 0.84, metalness: 0.0, envMapIntensity: 0.06,
+          });
+        } else if (mn.includes('boots')) {
+          m.material = new THREE.MeshStandardMaterial({
+            color: origCol, bumpMap: woolDetailTex, bumpScale: 0.015, roughness: 0.78, metalness: 0.04, envMapIntensity: 0.12,
+          });
+        } else {
+          // Manteau, pantalon, echarpe & bonnet : laine tissee mate zero aspect plastique
+          m.material = new THREE.MeshStandardMaterial({
+            color: origCol, bumpMap: woolDetailTex, bumpScale: mn.includes('knit') || mn.includes('scarf') ? 0.032 : 0.022,
+            roughness: 0.96, metalness: 0.0, envMapIntensity: 0.03,
+          });
+        }
+        m.userData = { characterId: ch.id };
       });
+      // Ombre de contact douce sous les bottes pour un ancrage physique net sur les planches
+      const footShadow = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.68 * ch.scale, 0.56 * ch.scale),
+        new THREE.MeshBasicMaterial({ map: contactShadowTex, color: '#05080f', transparent: true, opacity: 0.55, depthWrite: false }),
+      );
+      footShadow.rotation.x = -Math.PI * 0.5;
+      footShadow.position.set(0, 0.012, 0.04 * ch.scale);
+      ch.root.add(footShadow);
       ch.torso.add(clone);
       ch.isBlenderHuman = true;
     });
@@ -2058,7 +2167,7 @@ export function createScene3D2027(canvas, options = {}) {
         lookBiasPitch = -0.14;
         dragYaw = 0;
         dragPitch = 0;
-        fw.launchShell(6.2, 11.4, -22, { type: 'willow', palette: 0, scale: 1.05 });
+        fw.launchShell(6.2, 16.8, -24, { type: 'willow', palette: 0, scale: 1.15 });
       }
     }
     return targetIdx;
@@ -2093,8 +2202,8 @@ export function createScene3D2027(canvas, options = {}) {
   const projVec = new THREE.Vector3();
 
   const celebrateFriendWish = (friendName) => {
-    fw.launchShell(2.5, 11.5, -21, { type: 'chrysanthemum', palette: 1, scale: 1.25 });
-    window.setTimeout(() => fw.spawnSparkText(friendName, { x: 2.8, y: 10.6, z: -22, palette: 0, holdSec: 4.5 }), 850);
+    fw.launchShell(2.5, 16.8, -23, { type: 'chrysanthemum', palette: 1, scale: 1.28 });
+    window.setTimeout(() => fw.spawnSparkText(friendName, { x: 2.8, y: 16.0, z: -24, palette: 0, holdSec: 4.5 }), 850);
   };
 
   const startFinalThree = () => {
@@ -2116,15 +2225,15 @@ export function createScene3D2027(canvas, options = {}) {
     sound?.playChime();
 
     // Ouverture -> montee en intensite -> bouquet final -> 2026 s'efface puis 2027 eclot nettement en etincelles !
-    scheduled.push({ at: 0.1, fn: () => fw.spawnSparkText('2026', { x: 4.2, y: 10.6, z: -22, palette: 1, holdSec: 1.35, maxPoints: 240 }) });
-    scheduled.push({ at: 0.4, fn: () => fw.launchShell(-3.0, 10.5, -20, { type: 'peony', palette: 0, scale: 1.0 }) });
-    scheduled.push({ at: 1.4, fn: () => fw.launchShell(10.8, 11.2, -23, { type: 'ring', palette: 2, scale: 1.15 }) });
-    scheduled.push({ at: 3.1, fn: () => fw.spawnSparkText('2027', { x: 4.2, y: 11.2, z: -21, palette: 0, holdSec: 5.5, maxPoints: 340 }) });
-    scheduled.push({ at: 3.4, fn: () => fw.launchShell(-1.2, 13.0, -24, { type: 'willow', palette: 0, scale: 1.38 }) });
-    scheduled.push({ at: 4.0, fn: () => fw.launchShell(10.2, 12.2, -22, { type: 'palm', palette: 5, scale: 1.25 }) });
-    scheduled.push({ at: 4.8, fn: () => fw.launchShell(-1.6, 12.4, -22, { type: 'double', palette: 1, scale: 1.28 }) });
-    scheduled.push({ at: 5.8, fn: () => fw.launchShell(6.8, 14.0, -23, { type: 'crackle', palette: 3, scale: 1.42 }) });
-    scheduled.push({ at: 7.0, fn: () => fw.launchShell(3.6, 13.0, -24, { type: 'chrysanthemum', palette: 2, scale: 1.45 }) });
+    scheduled.push({ at: 0.1, fn: () => fw.spawnSparkText('2026', { x: 4.2, y: 16.0, z: -24, palette: 1, holdSec: 1.35, maxPoints: 240 }) });
+    scheduled.push({ at: 0.4, fn: () => fw.launchShell(-3.0, 16.2, -23, { type: 'peony', palette: 0, scale: 1.08 }) });
+    scheduled.push({ at: 1.4, fn: () => fw.launchShell(10.8, 17.0, -25, { type: 'ring', palette: 2, scale: 1.2 }) });
+    scheduled.push({ at: 3.1, fn: () => fw.spawnSparkText('2027', { x: 4.2, y: 16.8, z: -23, palette: 0, holdSec: 5.5, maxPoints: 340 }) });
+    scheduled.push({ at: 3.4, fn: () => fw.launchShell(-1.2, 18.8, -25, { type: 'willow', palette: 0, scale: 1.42 }) });
+    scheduled.push({ at: 4.0, fn: () => fw.launchShell(10.2, 17.8, -24, { type: 'palm', palette: 5, scale: 1.3 }) });
+    scheduled.push({ at: 4.8, fn: () => fw.launchShell(-1.6, 18.0, -24, { type: 'double', palette: 1, scale: 1.32 }) });
+    scheduled.push({ at: 5.8, fn: () => fw.launchShell(6.8, 19.8, -25, { type: 'crackle', palette: 3, scale: 1.45 }) });
+    scheduled.push({ at: 7.0, fn: () => fw.launchShell(3.6, 18.6, -26, { type: 'chrysanthemum', palette: 2, scale: 1.48 }) });
     scheduled.push({
       at: 9.8,
       fn: () => {
@@ -2180,14 +2289,14 @@ export function createScene3D2027(canvas, options = {}) {
           const wishLabel = AMBIENT_WISH_WORDS[Math.floor(ambientBurstCount / 2) % AMBIENT_WISH_WORDS.length];
           fw.spawnSparkText(wishLabel, {
             x: 3.4 + (Math.random() - 0.5) * 4.0,
-            y: 10.6 + Math.random() * 1.4,
+            y: 16.0 + Math.random() * 1.6,
             z: -22,
             palette: (ambientBurstCount / 2) % 6,
             holdSec: 2.8,
             maxPoints: 260,
           });
         } else {
-          fw.launchShell(1.5 + Math.random() * 11, 10.8 + Math.random() * 3.2, -21 - Math.random() * 5, { scale: 1.38 });
+          fw.launchShell(1.5 + Math.random() * 11, 16.4 + Math.random() * 3.6, -23 - Math.random() * 5, { scale: 1.42 });
         }
       }
     }
@@ -2229,7 +2338,7 @@ export function createScene3D2027(canvas, options = {}) {
       if (ch.isBlenderHuman) {
         ch.hip.position.y = 0;
         ch.torso.rotation.x = kneel * 0.24;
-        ch.heldLantern.group.position.set(0, (1.06 - kneel * 0.22) * ch.scale, (0.48 + kneel * 0.08) * ch.scale);
+        ch.heldLantern.group.position.set(0, (0.98 - kneel * 0.24) * ch.scale, (0.42 + kneel * 0.08) * ch.scale);
         ch.faceGlow.position.set(0, 1.38 * ch.scale, 0.48 * ch.scale);
         ch.breath.position.y = 1.62 * ch.scale + br * 0.06 * ch.scale;
       } else {
@@ -2585,7 +2694,7 @@ export function createScene3D2027(canvas, options = {}) {
       applySolarAtmosphere(true);
     },
     launchShellType: (type) => {
-      fw.launchShell(2.5 + Math.random() * 6, 11.4 + Math.random() * 2.4, -22, { type, scale: 1.48 });
+      fw.launchShell(2.5 + Math.random() * 6, 16.8 + Math.random() * 3.0, -24, { type, scale: 1.48 });
     },
     isSnowAt: (cx, cy) => {
       ndc.x = (cx / width) * 2 - 1;
@@ -2719,7 +2828,7 @@ export function createScene3D2027(canvas, options = {}) {
         } else if (lObj.isMusical && handlers.onMusicLanternClick) {
           handlers.onMusicLanternClick(lObj.musicTrackIdx);
         } else {
-          fw.launchShell(lObj.x, 11.2, lObj.z - 5, { type: 'chrysanthemum', scale: 1.05 });
+          fw.launchShell(lObj.x, 16.6, lObj.z - 6, { type: 'chrysanthemum', scale: 1.12 });
         }
         return;
       }
@@ -2757,7 +2866,7 @@ export function createScene3D2027(canvas, options = {}) {
       // 4) Toucher le ciel -> lance une fusee realiste vers cet endroit exact !
       const dir = raycaster.ray.direction.clone();
       const pt = raycaster.ray.origin.clone().addScaledVector(dir, 26);
-      fw.launchShell(pt.x, Math.max(7.2, pt.y), Math.min(-14, pt.z), { scale: 1.1 });
+      fw.launchShell(pt.x, Math.max(13.8, pt.y + 3.2), Math.min(-18, pt.z), { scale: 1.18 });
     },
     getAct: () => act,
     dispose() {
