@@ -17,6 +17,158 @@ import { createFireworksPhysics } from './fireworks-engine.js';
 import { computeSolarState } from './solar-cycle.js';
 
 const LAKE_Y = -0.14;
+// Coordonnee X exacte ou s'arrete la derniere planche du ponton (-0.35 + (-2.2 + 13*0.36) + 0.16)
+const PIER_END_X = 2.29;
+
+/**
+ * @brief Texture granite/neige alpine tileable (strates rocheuses, couloirs enneiges et micro-relief).
+ * @return {THREE.CanvasTexture} Texture albedo + bumpMap haute definition pour le massif alpin.
+ */
+function createAlpineRockTexture() {
+  const size = 512;
+  const cvs = document.createElement('canvas');
+  cvs.width = size;
+  cvs.height = size;
+  const ctx = cvs.getContext('2d');
+  ctx.fillStyle = '#5a687c';
+  ctx.fillRect(0, 0, size, size);
+
+  // Strates diagonales de granit & schiste alpin
+  for (let i = 0; i < 48; i += 1) {
+    const y = (i / 48) * size;
+    const h = 4 + (i % 5) * 4;
+    const shade = 68 + ((i * 37) % 52);
+    ctx.fillStyle = `rgba(${shade - 10}, ${shade}, ${shade + 14}, 0.42)`;
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(size, y + ((i % 2 === 0 ? 1 : -1) * 18));
+    ctx.lineTo(size, y + h + ((i % 2 === 0 ? 1 : -1) * 18));
+    ctx.lineTo(0, y + h);
+    ctx.closePath();
+    ctx.fill();
+  }
+  // Failles verticales / couloirs rocheux sombres + aretes givrees
+  for (let i = 0; i < 95; i += 1) {
+    const x = (i * 83) % size;
+    const y = (i * 41) % size;
+    const w = 3 + (i % 7) * 3;
+    const h = 36 + (i % 5) * 28;
+    const isSnow = i % 3 === 0;
+    ctx.fillStyle = isSnow
+      ? 'rgba(232, 242, 255, 0.36)'
+      : 'rgba(18, 24, 34, 0.48)';
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(((i % 7) - 3) * 0.08);
+    ctx.fillRect(-w * 0.5, -h * 0.5, w, h);
+    ctx.restore();
+  }
+  // Micro-grain mineral de roche
+  for (let i = 0; i < 1600; i += 1) {
+    const px = (i * 97 + (i * i) % 53) % size;
+    const py = (i * 61 + (i * 19) % 47) % size;
+    const bright = i % 2 === 0 ? 'rgba(255,255,255,0.12)' : 'rgba(10,14,22,0.22)';
+    ctx.fillStyle = bright;
+    ctx.fillRect(px, py, 2, 2);
+  }
+  const tex = new THREE.CanvasTexture(cvs);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(9, 2.6);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/**
+ * @brief Micro-texture de laine tissee ultra-mate pour supprimer tout reflet plastique sur les manteaux.
+ * @return {THREE.CanvasTexture} BumpMap de tissu hivernal.
+ */
+function createWoolFabricTexture() {
+  const size = 128;
+  const cvs = document.createElement('canvas');
+  cvs.width = size;
+  cvs.height = size;
+  const ctx = cvs.getContext('2d');
+  ctx.fillStyle = '#808080';
+  ctx.fillRect(0, 0, size, size);
+  for (let y = 0; y < size; y += 2) {
+    for (let x = 0; x < size; x += 2) {
+      const weave = ((x + y) % 4 === 0) ? 18 : -16;
+      const g = Math.max(0, Math.min(255, 128 + weave + (((x * 13 + y * 29) % 15) - 7)));
+      ctx.fillStyle = `rgb(${g},${g},${g})`;
+      ctx.fillRect(x, y, 2, 2);
+    }
+  }
+  const tex = new THREE.CanvasTexture(cvs);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3, 3);
+  return tex;
+}
+
+/**
+ * @brief Texture organique d'une petite flaque humide + plaque de glace fine craquelee sur le lac.
+ * @return {THREE.CanvasTexture} Texture transparente d'impact de boule de neige.
+ */
+function createIcePatchTexture() {
+  const size = 256;
+  const cvs = document.createElement('canvas');
+  cvs.width = size;
+  cvs.height = size;
+  const ctx = cvs.getContext('2d');
+  const mid = size * 0.5;
+
+  // Flaque foncee humide (cercle externe irise)
+  const puddle = ctx.createRadialGradient(mid, mid, size * 0.14, mid, mid, size * 0.48);
+  puddle.addColorStop(0.0, 'rgba(195, 224, 248, 0.72)');
+  puddle.addColorStop(0.42, 'rgba(155, 198, 232, 0.52)');
+  puddle.addColorStop(0.70, 'rgba(34, 58, 86, 0.34)');
+  puddle.addColorStop(1.0, 'rgba(12, 24, 38, 0)');
+  ctx.fillStyle = puddle;
+  ctx.beginPath();
+  ctx.arc(mid, mid, size * 0.48, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Plaque de glace irreguliere (polygone givre translucide)
+  ctx.save();
+  ctx.beginPath();
+  const lobes = 14;
+  for (let i = 0; i <= lobes; i += 1) {
+    const a = (i / lobes) * Math.PI * 2;
+    const r = size * (0.22 + 0.08 * Math.sin(a * 3.0 + 0.5) + 0.04 * Math.cos(a * 5.0));
+    const px = mid + Math.cos(a) * r;
+    const py = mid + Math.sin(a) * r;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  const iceGrad = ctx.createRadialGradient(mid - 14, mid - 12, 6, mid, mid, size * 0.32);
+  iceGrad.addColorStop(0, 'rgba(244, 250, 255, 0.88)');
+  iceGrad.addColorStop(0.55, 'rgba(196, 226, 248, 0.68)');
+  iceGrad.addColorStop(1, 'rgba(122, 166, 206, 0.44)');
+  ctx.fillStyle = iceGrad;
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(235, 246, 255, 0.76)';
+  ctx.lineWidth = 2.0;
+  ctx.stroke();
+
+  // Fines craquelures cristallines
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+  ctx.lineWidth = 1.2;
+  for (let k = 0; k < 7; k += 1) {
+    const ang = k * 0.92 + 0.25;
+    ctx.beginPath();
+    ctx.moveTo(mid + Math.cos(ang) * 4, mid + Math.sin(ang) * 4);
+    ctx.lineTo(mid + Math.cos(ang + 0.14) * 28, mid + Math.sin(ang + 0.14) * 28);
+    ctx.lineTo(mid + Math.cos(ang - 0.1) * 52, mid + Math.sin(ang - 0.1) * 52);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  const tex = new THREE.CanvasTexture(cvs);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
 
 /**
  * @brief Genere une texture Canvas procedurale (nuage/brume, etincelle, halo lanterne, astre, starburst optique).
@@ -684,24 +836,52 @@ function buildPaperLantern(hexTint, scale, lanternTex) {
 }
 
 /**
- * @brief Construit un personnage hivernal articule (adulte ou enfant, manteau, echarpe, bonnet, bras mobiles + buee).
+ * @brief Construit un personnage hivernal articule ultra-mat (manteau laine, echarpe, bonnet, vraies mains sculptees).
  * @param {{ id: number, coat: string, beanie: string, scarf: string, scale: number, x: number, z: number }} cfg
  * @param {THREE.CanvasTexture} lanternTex Halo de la lanterne portee.
  * @param {THREE.CanvasTexture} mistTex Texture de buee.
+ * @param {THREE.CanvasTexture} woolTex Micro-texture de laine mate anti-plastique.
  * @return {object} Structure animee du personnage.
  */
-function buildAnimatedCharacter(cfg, lanternTex, mistTex) {
+function buildAnimatedCharacter(cfg, lanternTex, mistTex, woolTex) {
   const root = new THREE.Group();
   root.position.set(cfg.x, 0.28, cfg.z);
   const sc = cfg.scale;
 
-  const coatMat = new THREE.MeshStandardMaterial({ color: cfg.coat, roughness: 0.90, metalness: 0.0, envMapIntensity: 0.16 });
-  const pantsMat = new THREE.MeshStandardMaterial({ color: '#1b2029', roughness: 0.92, metalness: 0.0, envMapIntensity: 0.1 });
-  const skinMat = new THREE.MeshStandardMaterial({ color: '#bd8565', roughness: 0.72, metalness: 0.0, envMapIntensity: 0.18 });
-  const knitMat = new THREE.MeshStandardMaterial({ color: cfg.beanie, roughness: 0.96, metalness: 0.0, envMapIntensity: 0.08 });
-  const scarfMat = new THREE.MeshStandardMaterial({ color: cfg.scarf, roughness: 0.94, metalness: 0.0 });
-  const bootMat = new THREE.MeshStandardMaterial({ color: '#141312', roughness: 0.78 });
-  const gloveMat = new THREE.MeshStandardMaterial({ color: '#2b2420', roughness: 0.9 });
+  const coatMat = new THREE.MeshStandardMaterial({
+    color: cfg.coat,
+    roughness: 0.96,
+    metalness: 0.0,
+    envMapIntensity: 0.04,
+    bumpMap: woolTex,
+    bumpScale: 0.014,
+  });
+  const pantsMat = new THREE.MeshStandardMaterial({
+    color: '#181e28',
+    roughness: 0.97,
+    metalness: 0.0,
+    envMapIntensity: 0.03,
+    bumpMap: woolTex,
+    bumpScale: 0.01,
+  });
+  const skinMat = new THREE.MeshStandardMaterial({ color: '#c48d6c', roughness: 0.86, metalness: 0.0, envMapIntensity: 0.06 });
+  const knitMat = new THREE.MeshStandardMaterial({
+    color: cfg.beanie,
+    roughness: 0.98,
+    metalness: 0.0,
+    envMapIntensity: 0.04,
+    bumpMap: woolTex,
+    bumpScale: 0.02,
+  });
+  const scarfMat = new THREE.MeshStandardMaterial({
+    color: cfg.scarf,
+    roughness: 0.97,
+    metalness: 0.0,
+    envMapIntensity: 0.04,
+    bumpMap: woolTex,
+    bumpScale: 0.018,
+  });
+  const bootMat = new THREE.MeshStandardMaterial({ color: '#141210', roughness: 0.88, metalness: 0.0, envMapIntensity: 0.06 });
 
   // Jambes humaines galbees + bottes d'hiver posees sur le ponton
   const hip = new THREE.Group();
@@ -778,7 +958,7 @@ function buildAnimatedCharacter(cfg, lanternTex, mistTex) {
   const pom = new THREE.Mesh(new THREE.SphereGeometry(0.032 * sc, 10, 8), knitMat);
   pom.position.set(0, 1.028 * sc, -0.032 * sc);
 
-  // Bras articules (epaule + coude flechi + avant-bras + moufle chaude)
+  // Bras articules (epaule + coude flechi + avant-bras + poignet tricote + vraie main avec doigts et pouce)
   const buildArm = (side) => {
     const sh = new THREE.Group();
     sh.position.set(side * 0.22 * sc, 0.61 * sc, 0.01 * sc);
@@ -790,12 +970,29 @@ function buildAnimatedCharacter(cfg, lanternTex, mistTex) {
     elbow.rotation.x = -0.58;
     elbow.rotation.z = side * -0.12;
     const elbowJoint = new THREE.Mesh(new THREE.SphereGeometry(0.048 * sc, 10, 8), coatMat);
-    const fore = new THREE.Mesh(new THREE.CylinderGeometry(0.048 * sc, 0.040 * sc, 0.24 * sc, 10), coatMat);
-    fore.position.y = -0.12 * sc;
-    const mitten = new THREE.Mesh(new THREE.SphereGeometry(0.044 * sc, 10, 8), gloveMat);
-    mitten.scale.set(0.95, 1.18, 0.85);
-    mitten.position.y = -0.26 * sc;
-    elbow.add(elbowJoint, fore, mitten);
+    const fore = new THREE.Mesh(new THREE.CylinderGeometry(0.048 * sc, 0.040 * sc, 0.22 * sc, 10), coatMat);
+    fore.position.y = -0.11 * sc;
+    // Poignet tricote + vraie main humaine (paume, pouce oppose et 4 doigts replies autour de l'anse)
+    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.042 * sc, 0.036 * sc, 0.048 * sc, 10), knitMat);
+    cuff.position.y = -0.22 * sc;
+    const handGroup = new THREE.Group();
+    handGroup.position.set(0, -0.27 * sc, 0.006 * sc);
+    const palm = new THREE.Mesh(new THREE.BoxGeometry(0.052 * sc, 0.062 * sc, 0.026 * sc), skinMat);
+    handGroup.add(palm);
+    const thumb = new THREE.Mesh(new THREE.CylinderGeometry(0.0085 * sc, 0.010 * sc, 0.044 * sc, 6), skinMat);
+    thumb.position.set(-side * 0.030 * sc, -0.004 * sc, 0.014 * sc);
+    thumb.rotation.z = side * 0.65;
+    thumb.rotation.x = 0.45;
+    handGroup.add(thumb);
+    for (let f = 0; f < 4; f += 1) {
+      const fx = (-0.018 + f * 0.012) * sc;
+      const fh = (0.042 + (f === 1 || f === 2 ? 0.009 : 0)) * sc;
+      const finger = new THREE.Mesh(new THREE.CylinderGeometry(0.0065 * sc, 0.0075 * sc, fh, 6), skinMat);
+      finger.position.set(fx, -0.042 * sc, 0.010 * sc);
+      finger.rotation.x = 0.42;
+      handGroup.add(finger);
+    }
+    elbow.add(elbowJoint, fore, cuff, handGroup);
     sh.add(shCap, upper, elbow);
     return sh;
   };
@@ -1199,34 +1396,38 @@ export function createScene3D2027(canvas, options = {}) {
   const rSegs = 14;
   const mtnVerts = [];
   const mtnCols = [];
+  const mtnUvs = [];
   const mtnIdx = [];
-  const cForest = new THREE.Color('#081216');
-  const cRock = new THREE.Color('#141c28');
-  const cSnow = new THREE.Color('#cfe1f5');
-  const cPeak = new THREE.Color('#eef5ff');
+  const cForest = new THREE.Color('#091318');
+  const cRock = new THREE.Color('#243041');
+  const cSnow = new THREE.Color('#d2e3f6');
+  const cPeak = new THREE.Color('#f0f6ff');
   const cTmp = new THREE.Color();
 
   for (let ri = 0; ri <= rSegs; ri += 1) {
     const v = ri / rSegs; // 0 = pied dans le lac -> 1 = crete eloignee
     const radius = 50 + v * 36;
     for (let ai = 0; ai <= aSegs; ai += 1) {
-      const ang = (ai / aSegs) * Math.PI * 2;
+      const u = ai / aSegs;
+      const ang = u * Math.PI * 2;
       const wx = 4 + Math.cos(ang) * radius;
       const wz = -14 + Math.sin(ang) * radius;
-      // Grand sommet alpin escarpe a droite/nord-est fidele a la photo OG + chaines arriere
+      // Grand sommet alpin escarpe a droite/nord-est fidele a la photo OG + chaines 360° tout autour
       const heroAz = Math.exp(-Math.pow(((ang - 5.22 + Math.PI * 3) % (Math.PI * 2)) - Math.PI, 2) * 3.8);
       const secAz = Math.exp(-Math.pow(((ang - 4.48 + Math.PI * 3) % (Math.PI * 2)) - Math.PI, 2) * 4.5);
+      const sideAz = Math.exp(-Math.pow(((ang - 0.6 + Math.PI * 3) % (Math.PI * 2)) - Math.PI, 2) * 3.2);
       const profile = Math.pow(v, 0.85) * Math.sin(v * Math.PI * 0.88 + 0.12);
       const crag = ridgeNoise(wx * 0.52, wz * 0.52);
-      const macro = 9.5 + heroAz * 19.5 + secAz * 12.5 + Math.sin(ang * 5.0 + 0.4) * 4.6 + Math.cos(ang * 9.0 - 0.8) * 2.8;
-      const wy = -1.6 + profile * macro * (0.45 + crag * 0.92);
+      const macro = 10.5 + heroAz * 20.5 + secAz * 13.5 + sideAz * 10.0 + Math.sin(ang * 5.0 + 0.4) * 4.8 + Math.cos(ang * 11.0 - 0.8) * 3.2;
+      const wy = -1.6 + profile * macro * (0.45 + crag * 0.94);
       mtnVerts.push(wx, wy, wz);
+      mtnUvs.push(u, v);
 
       // Coloration realiste : sapins sombres en bas -> granit -> couloirs enneiges lumineux
       const alt = Math.max(0, (wy - 0.5) / 22.0);
-      const snowMix = Math.max(0, Math.min(1, (alt - 0.18) * 1.45 + (crag - 0.56) * 0.85));
+      const snowMix = Math.max(0, Math.min(1, (alt - 0.16) * 1.48 + (crag - 0.54) * 0.90));
       if (alt < 0.16) cTmp.copy(cForest).lerp(cRock, alt / 0.16);
-      else cTmp.copy(cRock).lerp(cSnow, snowMix * 0.86).lerp(cPeak, Math.pow(Math.max(0, alt - 0.45), 1.4) * 0.72);
+      else cTmp.copy(cRock).lerp(cSnow, snowMix * 0.88).lerp(cPeak, Math.pow(Math.max(0, alt - 0.42), 1.35) * 0.78);
       mtnCols.push(cTmp.r, cTmp.g, cTmp.b);
     }
   }
@@ -1243,13 +1444,18 @@ export function createScene3D2027(canvas, options = {}) {
   const mtnGeo = new THREE.BufferGeometry();
   mtnGeo.setAttribute('position', new THREE.Float32BufferAttribute(mtnVerts, 3));
   mtnGeo.setAttribute('color', new THREE.Float32BufferAttribute(mtnCols, 3));
+  mtnGeo.setAttribute('uv', new THREE.Float32BufferAttribute(mtnUvs, 2));
   mtnGeo.setIndex(mtnIdx);
   mtnGeo.computeVertexNormals();
+  const alpineRockTex = createAlpineRockTexture();
   const mtnMat = new THREE.MeshStandardMaterial({
+    map: alpineRockTex,
+    bumpMap: alpineRockTex,
+    bumpScale: 1.55,
     vertexColors: true,
-    roughness: 0.90,
+    roughness: 0.92,
     metalness: 0.02,
-    envMapIntensity: 0.24,
+    envMapIntensity: 0.20,
     side: THREE.DoubleSide,
   });
   scene.add(new THREE.Mesh(mtnGeo, mtnMat));
@@ -1306,6 +1512,30 @@ export function createScene3D2027(canvas, options = {}) {
   activeBall.mesh.visible = false;
   scene.add(activeBall.mesh);
   const thrownBalls = [];
+  const icePatchTex = createIcePatchTexture();
+  const icePatchGeo = new THREE.PlaneGeometry(1, 1);
+  const icePatches = [];
+  const spawnIcePatch = (wx, wz, sizeScale = 1.0) => {
+    const mat = new THREE.MeshBasicMaterial({
+      map: icePatchTex,
+      transparent: true,
+      opacity: 0.92,
+      depthWrite: false,
+    });
+    const patch = new THREE.Mesh(icePatchGeo, mat);
+    patch.rotation.x = -Math.PI * 0.5;
+    patch.rotation.z = Math.random() * Math.PI * 2;
+    patch.position.set(wx, LAKE_Y + 0.015, wz);
+    const sz = Math.max(0.55, Math.min(1.45, 0.72 * sizeScale));
+    patch.scale.set(sz, sz, 1);
+    scene.add(patch);
+    icePatches.push({ mesh: patch, mat, baseSz: sz, life: 0, phase: Math.random() * Math.PI * 2 });
+    if (icePatches.length > 10) {
+      const oldest = icePatches.shift();
+      scene.remove(oldest.mesh);
+      oldest.mat.dispose();
+    }
+  };
   let solarOverrideHour = null;
   let lastSolarSync = -999;
 
@@ -1344,6 +1574,7 @@ export function createScene3D2027(canvas, options = {}) {
   });
   const barkMat = new THREE.MeshStandardMaterial({ color: '#1e1611', roughness: 0.95, metalness: 0.0 });
   const forestSpecs = [
+    // Berge gauche (cadrage hero autour de l'abri comme l'image OG)
     [-7.6, 0.25, -4.4, 1.18, 11],
     [-6.2, 0.3, -9.2, 1.28, 22],
     [-9.8, 0.4, -10.8, 1.38, 33],
@@ -1353,17 +1584,26 @@ export function createScene3D2027(canvas, options = {}) {
     [-8.6, 0.26, -1.8, 1.15, 15],
     [-8.2, 0.34, -6.8, 1.35, 29],
     [-3.1, 0.16, -20.5, 1.12, 41],
-    // Bosquets naturels asymetriques sur la berge lointaine
-    [-3.5, 0.0, -44.0, 1.25, 71],
-    [-0.8, 0.0, -47.5, 1.48, 77],
-    [1.6, 0.0, -45.2, 1.05, 83],
-    [4.4, 0.0, -49.0, 1.32, 88],
-    [6.1, 0.0, -46.5, 0.92, 91],
-    [14.2, 0.0, -47.5, 1.28, 93],
-    [17.8, 0.0, -46.0, 1.14, 94],
-    [22.5, 0.0, -45.5, 1.38, 95],
-    [25.2, 0.0, -48.0, 1.16, 99],
+    [-11.8, 0.32, -16.4, 1.44, 17],
+    [-12.6, 0.26, -23.0, 1.36, 23],
+    [-5.8, 0.18, -26.5, 1.30, 31],
+    [-10.4, 0.15, -31.0, 1.42, 37],
+    [-6.8, 0.12, -37.2, 1.34, 43],
+    // Couronne forestiere 360° continue (nord, est/droite, sud/arriere)
   ];
+  const ringTotal = isLite ? 28 : 42;
+  for (let i = 0; i < ringTotal; i += 1) {
+    const frac = i / ringTotal;
+    const ang = frac * Math.PI * 2;
+    // Laisse une belle ouverture lacustre vers la face nord (hero mountain massif) et evite le nez de la camera au sud
+    const diffNorth = Math.abs(((ang - 4.78 + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+    const rad = diffNorth < 0.34 ? 48.0 : (ang > 0.25 && ang < 2.35 ? 36.0 + (i % 3) * 4.5 : 42.0 + (i % 4) * 3.0);
+    const fx = 4 + Math.cos(ang) * rad;
+    const fz = -14 + Math.sin(ang) * rad;
+    // Evite de poser un sapin dans le ponton, l'abri ou devant la camera
+    if (fx > -8.5 && fx < 12.0 && fz > -8.5 && fz < 12.0) continue;
+    forestSpecs.push([fx, 0.0, fz, 1.02 + (i % 5) * 0.14, 101 + i * 7]);
+  }
   const swayingTrees = [];
   forestSpecs.forEach(([fx, fy, fz, sc, sd]) => {
     const tr = buildBotanicalSpruce(frondMat, barkMat, sd);
@@ -1372,6 +1612,33 @@ export function createScene3D2027(canvas, options = {}) {
     scene.add(tr);
     swayingTrees.push(tr);
   });
+
+  // Elements de berge ancres au pied des rives est & sud (jamais de gros rochers isoles au milieu du lac)
+  const sideRockMat = new THREE.MeshStandardMaterial({ color: '#2b3442', roughness: 0.95, metalness: 0.0, envMapIntensity: 0.06, bumpMap: alpineRockTex, bumpScale: 0.25 });
+  const sideSnowMat = new THREE.MeshStandardMaterial({ color: '#cbd9ea', roughness: 0.94, metalness: 0.0, envMapIntensity: 0.08 });
+  const sideRocks = [
+    [32.5, -36.0, 1.05], [37.0, -28.0, 1.25], [38.5, -14.0, 0.95],
+    [28.0, 14.5, 1.15], [-4.5, 18.0, 1.1], [-18.5, 11.5, 1.0],
+  ];
+  sideRocks.forEach(([rx, rz, rs], idx) => {
+    const rk = new THREE.Mesh(new THREE.DodecahedronGeometry(rs, 0), sideRockMat);
+    rk.scale.set(1.4, 0.48, 1.05);
+    rk.position.set(rx, LAKE_Y + 0.08 * rs, rz);
+    rk.rotation.set(idx * 0.2, idx * 1.1, idx * 0.15);
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(rs * 0.66, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.40), sideSnowMat);
+    cap.scale.set(1.32, 0.34, 0.98);
+    cap.position.set(rx, LAKE_Y + 0.30 * rs, rz);
+    scene.add(rk, cap);
+  });
+  // Balise bois + lanterne posee logiquement sur un ilot rocheux cote est
+  const eastIsland = new THREE.Mesh(new THREE.DodecahedronGeometry(1.45, 0), sideRockMat);
+  eastIsland.scale.set(1.4, 0.36, 1.2);
+  eastIsland.position.set(36.8, LAKE_Y + 0.12, -19.5);
+  const eastPost = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 1.55, 8), barkMat);
+  eastPost.position.set(36.8, LAKE_Y + 0.92, -19.5);
+  const eastLantern = buildPaperLantern('#ffcf76', 0.95, lanternTex);
+  eastLantern.group.position.set(36.8, LAKE_Y + 1.82, -19.5);
+  scene.add(eastIsland, eastPost, eastLantern.group);
 
   // Charge les VRAIES 6 Pierres 3D (infinity-stones.glb) habillees avec tes photos detourees (stone-*.png) — SANS halo flou !
   const STONE_SPECS = [
@@ -1455,11 +1722,12 @@ export function createScene3D2027(canvas, options = {}) {
     // Repli automatique sur les photos detourees stone-*.png deja affichees.
   });
 
-  // 3 personnages hivernaux proches sur le ponton : manteaux sculptes, echarpes, bonnets tricotes, bras articules
+  // 3 personnages hivernaux places logiquement devant l'arete exacte du ponton (PIER_END_X = 2.29)
+  const woolTex = createWoolFabricTexture();
   const characters = [
-    buildAnimatedCharacter({ id: 0, coat: '#341f24', beanie: '#231e1c', scarf: '#b89460', scale: 1.02, x: 0.55, z: -2.05 }, lanternTex, mistTex),
-    buildAnimatedCharacter({ id: 1, coat: '#1e2e3f', beanie: '#6e5845', scarf: '#cbd5e1', scale: 0.96, x: 1.35, z: -2.75 }, lanternTex, mistTex),
-    buildAnimatedCharacter({ id: 2, coat: '#4f3728', beanie: '#8c3f3b', scarf: '#ded2ba', scale: 0.70, x: -0.25, z: -2.85 }, lanternTex, mistTex),
+    buildAnimatedCharacter({ id: 0, coat: '#341f24', beanie: '#231e1c', scarf: '#b89460', scale: 1.02, x: 1.62, z: -2.02 }, lanternTex, mistTex, woolTex),
+    buildAnimatedCharacter({ id: 1, coat: '#1e2e3f', beanie: '#6e5845', scarf: '#cbd5e1', scale: 0.96, x: 1.56, z: -2.92 }, lanternTex, mistTex, woolTex),
+    buildAnimatedCharacter({ id: 2, coat: '#4f3728', beanie: '#8c3f3b', scarf: '#ded2ba', scale: 0.70, x: 0.72, z: -2.48 }, lanternTex, mistTex, woolTex),
   ];
   characters.forEach((c) => scene.add(c.root));
 
@@ -1896,21 +2164,30 @@ export function createScene3D2027(canvas, options = {}) {
       st.gem.rotation.x = Math.sin(elapsed * 0.7 + idx) * 0.18;
     });
 
-    // Animation logique des 3 personnages sur le ponton (pieds ancres strictement a y = 0.28 !)
+    // Animation logique au bord exact du ponton (pieds ancres a y = 0.28, jamais dans le vide ni enfonces)
     characters.forEach((ch) => {
       const cycle = ((elapsed + ch.cyclePhase) % 14.0) / 14.0;
-      const walkOff = cycle < 0.2 ? Math.sin(cycle / 0.2 * Math.PI * 0.5) * 0.22 : (cycle > 0.85 ? (1 - (cycle - 0.85) / 0.15) * 0.22 : 0.22);
-      const kneel = cycle > 0.22 && cycle < 0.72 ? Math.sin(((cycle - 0.22) / 0.5) * Math.PI) : 0;
-      ch.root.rotation.y = Math.PI * 0.42;
-      ch.root.position.set(ch.baseX + walkOff, 0.28 - kneel * 0.22 * ch.scale, ch.baseZ);
-      ch.torso.rotation.x = kneel * 0.48;
-      ch.armL.rotation.x = -0.55 - kneel * 0.72;
-      ch.armR.rotation.x = -0.55 - kneel * 0.72;
-      ch.heldLantern.group.visible = cycle < 0.5;
+      const isEdge = ch.id < 2;
+      const walkOff = isEdge
+        ? (cycle < 0.2 ? (cycle / 0.2) * 0.22 : (cycle > 0.85 ? (1 - (cycle - 0.85) / 0.15) * 0.22 : 0.22))
+        : (cycle < 0.2 ? (cycle / 0.2) * 0.16 : 0.16);
+      const kneel = isEdge && cycle > 0.22 && cycle < 0.72 ? Math.sin(((cycle - 0.22) / 0.5) * Math.PI) : 0;
+      const px = Math.min(PIER_END_X - 0.28, ch.baseX + walkOff);
+      ch.root.rotation.y = Math.PI * 0.5;
+      ch.root.position.set(px, 0.28, ch.baseZ);
+      // Flexion anatomique : hanches descendent legerement et genoux se flechissent sans enfoncer les bottes
+      ch.hip.position.y = (0.80 - kneel * 0.14) * ch.scale;
+      ch.legL.rotation.x = kneel * 0.18;
+      ch.legR.rotation.x = -kneel * 0.18;
+      ch.torso.rotation.x = kneel * 0.58;
+      ch.armL.rotation.x = -0.58 - kneel * 0.82;
+      ch.armR.rotation.x = -0.58 - kneel * 0.82;
+      ch.heldLantern.group.visible = isEdge ? cycle < 0.5 : true;
       ch.faceGlow.intensity = ch.heldLantern.group.visible ? 2.6 : 0.75;
-      if (cycle >= 0.48 && !ch.releasedThisCycle) {
+      if (isEdge && cycle >= 0.48 && !ch.releasedThisCycle) {
         ch.releasedThisCycle = true;
-        addWake(ch.root.position.x + 0.55, ch.root.position.z, 1.15);
+        // Pose exacte juste au-dela du bord du ponton dans l'eau
+        addWake(PIER_END_X + 0.34, ch.baseZ, 1.25);
       } else if (cycle < 0.1) {
         ch.releasedThisCycle = false;
       }
@@ -1962,9 +2239,10 @@ export function createScene3D2027(canvas, options = {}) {
       const bz = tb.mesh.position.z;
       const bankX = shorelineXAtZ(bz);
       if (bx > bankX && by <= LAKE_Y + tb.radius) {
-        addWake(bx, bz, 1.45 + tb.radius * 2.8);
+        addWake(bx, bz, 1.65 + tb.radius * 3.0);
+        spawnIcePatch(bx, bz, 0.9 + tb.radius * 3.4);
         sound?.playWaterPlop(0.95 + tb.radius);
-        emitSnowPuff(bx, LAKE_Y + 0.08, bz, 8);
+        emitSnowPuff(bx, LAKE_Y + 0.08, bz, 10);
         scene.remove(tb.mesh);
         thrownBalls.splice(i, 1);
         continue;
@@ -1980,6 +2258,23 @@ export function createScene3D2027(canvas, options = {}) {
         emitSnowPuff(bx, by, bz, 10);
         scene.remove(tb.mesh);
         thrownBalls.splice(i, 1);
+      }
+    }
+
+    // Plaques de glace et flaques flottantes formees par les boules de neige (ondulent + fondent doucement)
+    for (let i = icePatches.length - 1; i >= 0; i -= 1) {
+      const ip = icePatches[i];
+      ip.life += dt;
+      ip.mesh.position.y = LAKE_Y + 0.014 + Math.sin(elapsed * 1.45 + ip.phase) * 0.006;
+      ip.mesh.rotation.z += Math.sin(elapsed * 0.4 + ip.phase) * 0.0005;
+      const grow = Math.min(1, ip.life / 0.42);
+      const melt = ip.life > 45 ? Math.max(0, 1 - (ip.life - 45) / 14) : 1;
+      ip.mesh.scale.setScalar(ip.baseSz * (0.35 + 0.65 * grow) * Math.max(0.25, melt));
+      ip.mat.opacity = 0.92 * melt;
+      if (melt <= 0.01) {
+        scene.remove(ip.mesh);
+        ip.mat.dispose();
+        icePatches.splice(i, 1);
       }
     }
 
@@ -2226,6 +2521,15 @@ export function createScene3D2027(canvas, options = {}) {
     launchShellType: (type) => {
       fw.launchShell(2.5 + Math.random() * 6, 11.4 + Math.random() * 2.4, -22, { type, scale: 1.48 });
     },
+    isSnowAt: (cx, cy) => {
+      ndc.x = (cx / width) * 2 - 1;
+      ndc.y = -(cy / height) * 2 + 1;
+      raycaster.setFromCamera(ndc, camera);
+      const hits = raycaster.intersectObject(shoreObj.snowMesh, false);
+      if (hits.length === 0) return false;
+      const pt = hits[0].point;
+      return pt.x < shorelineXAtZ(pt.z) + 0.08 && pt.z > -18 && pt.z < 12;
+    },
     interactSnowAt: (cx, cy, dx, dy) => {
       ndc.x = (cx / width) * 2 - 1;
       ndc.y = -(cy / height) * 2 + 1;
@@ -2255,7 +2559,7 @@ export function createScene3D2027(canvas, options = {}) {
       }
       return false;
     },
-    releaseSnowAt: () => {
+    releaseSnowAt: (cx, cy) => {
       if (!activeBall.rolling) return false;
       activeBall.rolling = false;
       activeBall.mesh.visible = false;
@@ -2263,14 +2567,39 @@ export function createScene3D2027(canvas, options = {}) {
       proj.scale.setScalar(activeBall.radius);
       proj.position.set(activeBall.wx, activeBall.wy, activeBall.wz);
       scene.add(proj);
-      const spd = Math.hypot(activeBall.vx, activeBall.vz);
-      const vx = spd > 0.008 ? Math.max(-7.5, Math.min(9.5, activeBall.vx * 26)) : 4.2;
-      const vz = spd > 0.008 ? Math.max(-8.0, Math.min(6.0, activeBall.vz * 26)) : -1.2;
+      // Vise la direction exacte du lancer (ou vers le point du lac pointe par le curseur apres rotation !)
+      let vx = activeBall.vx * 24;
+      let vz = activeBall.vz * 24;
+      const spd = Math.hypot(vx, vz);
+      if (typeof cx === 'number' && typeof cy === 'number') {
+        ndc.x = (cx / width) * 2 - 1;
+        ndc.y = -(cy / height) * 2 + 1;
+        raycaster.setFromCamera(ndc, camera);
+        const target = new THREE.Vector3();
+        if (raycaster.ray.intersectPlane(lakeHitPlane, target)) {
+          const dx = target.x - activeBall.wx;
+          const dz = target.z - activeBall.wz;
+          const dist = Math.hypot(dx, dz);
+          if (dist > 0.8 && target.x > shorelineXAtZ(target.z) - 0.5) {
+            const airT = 0.72 + Math.min(0.45, dist * 0.032);
+            vx = dx / airT;
+            vz = dz / airT;
+          }
+        }
+      }
+      if (spd < 0.25 && Math.hypot(vx, vz) < 0.5) {
+        const fwd = new THREE.Vector3();
+        camera.getWorldDirection(fwd);
+        vx = fwd.x * 8.2;
+        vz = fwd.z * 8.2;
+      }
+      vx = Math.max(-14, Math.min(14, vx));
+      vz = Math.max(-14, Math.min(14, vz));
       thrownBalls.push({
         mesh: proj,
         radius: activeBall.radius,
-        vx: Math.max(2.2, vx),
-        vy: 3.8 + activeBall.radius * 6.0,
+        vx,
+        vy: 3.9 + activeBall.radius * 6.0,
         vz,
         life: 0,
       });

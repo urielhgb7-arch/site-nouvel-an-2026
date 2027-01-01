@@ -443,7 +443,7 @@ function bootstrap() {
       dx0 = lx = ev.clientX;
       dy0 = ly = ev.clientY;
       dist = 0;
-      dragMode = ev.clientX < window.innerWidth * 0.36 && ev.clientY > window.innerHeight * 0.56 ? 'snow' : 'look';
+      dragMode = activeEngine?.isSnowAt?.(ev.clientX, ev.clientY) ? 'snow' : 'look';
     });
     freshCanvas.addEventListener('pointermove', (ev) => {
       if (!dragging) return;
@@ -463,7 +463,7 @@ function bootstrap() {
     freshCanvas.addEventListener('pointerup', (ev) => {
       if (!dragging) return;
       dragging = false;
-      if (dragMode === 'snow' && activeEngine?.releaseSnowAt?.()) return;
+      if (dragMode === 'snow' && activeEngine?.releaseSnowAt?.(ev.clientX, ev.clientY)) return;
       if (dist < 10 && Math.hypot(ev.clientX - dx0, ev.clientY - dy0) < 10) {
         activeEngine?.tapAt(ev.clientX, ev.clientY, {
           onStoneClick: (slug) => {
