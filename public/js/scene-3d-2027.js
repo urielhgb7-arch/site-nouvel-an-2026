@@ -751,32 +751,32 @@ function buildAnimatedCharacter(cfg, lanternTex, mistTex) {
   shoulderCap.scale.set(1.18, 0.52, 0.76);
   shoulderCap.position.y = 0.62 * sc;
 
-  const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.115 * sc, 0.042 * sc, 10, 18), scarfMat);
+  const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.098 * sc, 0.036 * sc, 10, 18), scarfMat);
   scarf.rotation.x = Math.PI * 0.52;
-  scarf.position.y = 0.71 * sc;
-  const scarfTail = new THREE.Mesh(new THREE.BoxGeometry(0.068 * sc, 0.28 * sc, 0.026 * sc), scarfMat);
-  scarfTail.position.set(0.055 * sc, 0.54 * sc, 0.165 * sc);
+  scarf.position.y = 0.70 * sc;
+  const scarfTail = new THREE.Mesh(new THREE.BoxGeometry(0.064 * sc, 0.25 * sc, 0.024 * sc), scarfMat);
+  scarfTail.position.set(0.052 * sc, 0.54 * sc, 0.155 * sc);
   scarfTail.rotation.x = -0.14;
   scarfTail.rotation.z = 0.08;
 
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.056 * sc, 0.064 * sc, 0.12 * sc, 10), skinMat);
-  neck.position.y = 0.75 * sc;
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.052 * sc, 0.060 * sc, 0.11 * sc, 10), skinMat);
+  neck.position.y = 0.74 * sc;
 
   // Tete ovale proportionnee + nez discret + bonnet en laine a revers
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.118 * sc, 16, 14), skinMat);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.110 * sc, 16, 14), skinMat);
   head.scale.set(0.92, 1.08, 0.98);
-  head.position.y = 0.89 * sc;
-  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.018 * sc, 0.042 * sc, 6), skinMat);
+  head.position.y = 0.875 * sc;
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.016 * sc, 0.038 * sc, 6), skinMat);
   nose.rotation.x = Math.PI * 0.45;
-  nose.position.set(0, 0.88 * sc, 0.118 * sc);
-  const beanie = new THREE.Mesh(new THREE.SphereGeometry(0.124 * sc, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.58), knitMat);
-  beanie.scale.set(0.96, 1.08, 1.02);
-  beanie.position.set(0, 0.915 * sc, -0.008 * sc);
-  const beanieCuff = new THREE.Mesh(new THREE.TorusGeometry(0.118 * sc, 0.022 * sc, 8, 18), knitMat);
+  nose.position.set(0, 0.865 * sc, 0.108 * sc);
+  const beanie = new THREE.Mesh(new THREE.SphereGeometry(0.116 * sc, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.58), knitMat);
+  beanie.scale.set(0.96, 1.06, 1.02);
+  beanie.position.set(0, 0.898 * sc, -0.008 * sc);
+  const beanieCuff = new THREE.Mesh(new THREE.TorusGeometry(0.110 * sc, 0.020 * sc, 8, 18), knitMat);
   beanieCuff.rotation.x = Math.PI * 0.48;
-  beanieCuff.position.set(0, 0.925 * sc, -0.005 * sc);
-  const pom = new THREE.Mesh(new THREE.SphereGeometry(0.036 * sc, 10, 8), knitMat);
-  pom.position.set(0, 1.06 * sc, -0.035 * sc);
+  beanieCuff.position.set(0, 0.905 * sc, -0.005 * sc);
+  const pom = new THREE.Mesh(new THREE.SphereGeometry(0.032 * sc, 10, 8), knitMat);
+  pom.position.set(0, 1.028 * sc, -0.032 * sc);
 
   // Bras articules (epaule + coude flechi + avant-bras + moufle chaude)
   const buildArm = (side) => {
@@ -1455,78 +1455,13 @@ export function createScene3D2027(canvas, options = {}) {
     // Repli automatique sur les photos detourees stone-*.png deja affichees.
   });
 
-  // 3 personnages hivernaux proches sur le ponton (remplaces par les vraies silhouettes humaines Blender MPFB !)
+  // 3 personnages hivernaux proches sur le ponton : manteaux sculptes, echarpes, bonnets tricotes, bras articules
   const characters = [
-    buildAnimatedCharacter({ id: 0, coat: '#46262a', beanie: '#2b2420', scarf: '#c48f48', scale: 1.02, x: 0.55, z: -2.05 }, lanternTex, mistTex),
-    buildAnimatedCharacter({ id: 1, coat: '#243547', beanie: '#8c694a', scarf: '#cbd5e1', scale: 0.96, x: 1.35, z: -2.75 }, lanternTex, mistTex),
-    buildAnimatedCharacter({ id: 2, coat: '#70492e', beanie: '#b44d47', scarf: '#e5d4b6', scale: 0.68, x: -0.25, z: -2.85 }, lanternTex, mistTex),
+    buildAnimatedCharacter({ id: 0, coat: '#341f24', beanie: '#231e1c', scarf: '#b89460', scale: 1.02, x: 0.55, z: -2.05 }, lanternTex, mistTex),
+    buildAnimatedCharacter({ id: 1, coat: '#1e2e3f', beanie: '#6e5845', scarf: '#cbd5e1', scale: 0.96, x: 1.35, z: -2.75 }, lanternTex, mistTex),
+    buildAnimatedCharacter({ id: 2, coat: '#4f3728', beanie: '#8c3f3b', scarf: '#ded2ba', scale: 0.70, x: -0.25, z: -2.85 }, lanternTex, mistTex),
   ];
   characters.forEach((c) => scene.add(c.root));
-
-  // Charge les 3 vraies silhouettes humaines anatomiques exportees par Blender 5.3 + MPFB
-  const mpfbLoader = new GLTFLoader();
-  mpfbLoader.load('/assets/winter-humans.glb', (gltf) => {
-    const names = ['Human_Adult_A', 'Human_Adult_B', 'Human_Child'];
-    const tints = ['#1c2735', '#2a2220', '#23322e'];
-    const beanieTints = ['#4a2d2b', '#526275', '#8a6843'];
-    const scarfTints = ['#9aa7b8', '#c8a872', '#a8534d'];
-    const foundMeshes = [];
-    gltf.scene.traverse((obj) => {
-      if (obj.isMesh) foundMeshes.push(obj);
-    });
-    names.forEach((n, idx) => {
-      const ch = characters[idx];
-      const src = gltf.scene.getObjectByName(n) || foundMeshes[idx];
-      if (!ch || !src) return;
-      // Nettoie les pieces procedurales (garde la lanterne portee, la lumiere chaude et la buee)
-      const keep = new Set([ch.heldLantern.group, ch.faceGlow, ch.breath]);
-      ch.torso.children.slice().forEach((child) => {
-        if (!keep.has(child)) ch.torso.remove(child);
-      });
-      ch.hip.remove(ch.legL, ch.legR);
-      ch.hip.position.y = 0;
-
-      const clone = src.clone(true);
-      clone.traverse((m) => {
-        if (!m.isMesh) return;
-        // Silhouette hivernale mate sobre (zéro effet mannequin nu brillant)
-        m.material = new THREE.MeshStandardMaterial({
-          color: tints[idx],
-          roughness: 0.96,
-          metalness: 0.0,
-          envMapIntensity: 0.08,
-        });
-        m.userData = { characterId: ch.id };
-      });
-      // Centre localement, agrandit legerement l'enfant (proportion naturelle ~1.18m) et pose les pieds a y = 0
-      const boxRaw = new THREE.Box3().setFromObject(clone);
-      const rawH = boxRaw.max.y - boxRaw.min.y;
-      if (idx === 2 && rawH < 0.95) clone.scale.setScalar(1.38);
-      const box = new THREE.Box3().setFromObject(clone);
-      clone.position.x -= (box.min.x + box.max.x) * 0.5;
-      clone.position.z -= (box.min.z + box.max.z) * 0.5;
-      clone.position.y -= box.min.y;
-      const figH = box.max.y - box.min.y;
-
-      // Bonnet + echarpe 3D discrets poses sur la tete et le cou pour une silhouette hivernale naturelle
-      const beanieMat = new THREE.MeshStandardMaterial({ color: beanieTints[idx], roughness: 0.96 });
-      const scarfMat = new THREE.MeshStandardMaterial({ color: scarfTints[idx], roughness: 0.96 });
-      const beanie = new THREE.Mesh(new THREE.SphereGeometry(figH * 0.072, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.58), beanieMat);
-      beanie.position.set(0, figH * 0.945, -figH * 0.008);
-      const scarf = new THREE.Mesh(new THREE.TorusGeometry(figH * 0.068, figH * 0.022, 8, 16), scarfMat);
-      scarf.rotation.x = Math.PI * 0.5;
-      scarf.position.set(0, figH * 0.835, 0);
-
-      ch.torso.add(clone, beanie, scarf);
-      ch.isMpfb = true;
-      ch.figH = figH;
-      ch.heldLantern.group.position.set(0.06, figH * 0.44, figH * 0.24);
-      ch.faceGlow.position.set(0, figH * 0.64, figH * 0.28);
-      ch.breath.position.set(0, figH * 0.89, figH * 0.16);
-    });
-  }, undefined, () => {
-    // Repli automatique sur les silhouettes procedurales deja visibles.
-  });
 
   // Brume basse derivant sur le lac au loin
   const mistSprites = [];
@@ -1967,20 +1902,12 @@ export function createScene3D2027(canvas, options = {}) {
       const walkOff = cycle < 0.2 ? Math.sin(cycle / 0.2 * Math.PI * 0.5) * 0.22 : (cycle > 0.85 ? (1 - (cycle - 0.85) / 0.15) * 0.22 : 0.22);
       const kneel = cycle > 0.22 && cycle < 0.72 ? Math.sin(((cycle - 0.22) / 0.5) * Math.PI) : 0;
       ch.root.rotation.y = Math.PI * 0.42;
-      if (ch.isMpfb) {
-        // Silhouette MPFB : pieds STRICTEMENT poses a plat sur les planches (y=0.28, zero bascule cheville !)
-        const fh = ch.figH || 1.6;
-        ch.root.position.set(ch.baseX + walkOff * 0.35, 0.28, ch.baseZ);
-        ch.torso.rotation.x = Math.sin(elapsed * 1.1 + ch.id) * 0.018;
-        ch.heldLantern.group.position.set(0.06, fh * 0.44 - kneel * 0.10, fh * 0.24 + kneel * 0.05);
-      } else {
-        ch.root.position.set(ch.baseX + walkOff, 0.28 - kneel * 0.26 * ch.scale, ch.baseZ);
-        ch.torso.rotation.x = kneel * 0.52;
-        ch.armL.rotation.x = -0.55 - kneel * 0.78;
-        ch.armR.rotation.x = -0.55 - kneel * 0.78;
-      }
+      ch.root.position.set(ch.baseX + walkOff, 0.28 - kneel * 0.22 * ch.scale, ch.baseZ);
+      ch.torso.rotation.x = kneel * 0.48;
+      ch.armL.rotation.x = -0.55 - kneel * 0.72;
+      ch.armR.rotation.x = -0.55 - kneel * 0.72;
       ch.heldLantern.group.visible = cycle < 0.5;
-      ch.faceGlow.intensity = ch.heldLantern.group.visible ? 3.2 : 0.9;
+      ch.faceGlow.intensity = ch.heldLantern.group.visible ? 2.6 : 0.75;
       if (cycle >= 0.48 && !ch.releasedThisCycle) {
         ch.releasedThisCycle = true;
         addWake(ch.root.position.x + 0.55, ch.root.position.z, 1.15);
@@ -1991,7 +1918,7 @@ export function createScene3D2027(canvas, options = {}) {
       const br = (Math.sin(elapsed * 1.4 + ch.id * 2.1) * 0.5 + 0.5);
       ch.breath.material.opacity = br * 0.34;
       ch.breath.position.z = (0.24 + br * 0.26) * ch.scale;
-      ch.breath.position.y = (ch.isMpfb ? 1.48 : 0.86) * ch.scale + br * 0.06 * ch.scale;
+      ch.breath.position.y = 0.86 * ch.scale + br * 0.06 * ch.scale;
     });
 
     // Branches flexibles sous le vent : le tronc reste droit et enracine, il ne flechit legerement que par FORT vent !
