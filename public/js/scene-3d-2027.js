@@ -1498,11 +1498,17 @@ export function createScene3D2027(canvas, options = {}) {
     shoreObj.snowMesh.material.needsUpdate = true;
   }
 
+  let blenderShelterRoot = null;
+  let blenderPierRoot = null;
+  let inShelterView = false;
+  let shelterShowcaseBlend = 0;
+
   const assetLoader = new GLTFLoader();
   // 1) Hangar/Abri Blender habille en vraies textures photo PBR CC0 (bois, ecorce, pierre granit, neige) + ombres portees
   assetLoader.load('/assets/blender-shelter.glb', (gltf) => {
     const root = gltf.scene;
     root.position.set(-3.45, 0.0, -2.5);
+    blenderShelterRoot = root;
     root.traverse((o) => {
       if (!o.isMesh || !o.geometry) return;
       const n = (o.name || '').toLowerCase();
@@ -1542,6 +1548,7 @@ export function createScene3D2027(canvas, options = {}) {
   assetLoader.load('/assets/blender-pier.glb', (gltf) => {
     const root = gltf.scene;
     root.position.set(-0.35, 0.0, -2.5);
+    blenderPierRoot = root;
     root.traverse((o) => {
       if (!o.isMesh || !o.geometry) return;
       const n = (o.name || '').toLowerCase();
@@ -1833,7 +1840,7 @@ export function createScene3D2027(canvas, options = {}) {
 
   const stoneOrbitMeshes = [];
   const texLoader = new THREE.TextureLoader();
-  const stoneHitGeo = new THREE.SphereGeometry(0.36, 8, 8);
+  const stoneHitGeo = new THREE.SphereGeometry(0.44, 8, 8);
   const stoneHitMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
   const stoneHoldersByNode = new Map();
 
@@ -2214,7 +2221,18 @@ export function createScene3D2027(canvas, options = {}) {
     dragPitch = 0;
   };
 
+  const focusShelter = () => {
+    inShelterView = true;
+    // Entre droit devant l'ouverture de l'abri, face aux 6 pierres alignees devant le regard
+    camGoalPos.set(-1.12, 1.84, -1.12);
+    lookBiasYaw = 1.04;
+    lookBiasPitch = -0.02;
+    dragYaw = 0;
+    dragPitch = 0;
+  };
+
   const resetCamera = () => {
+    inShelterView = false;
     camGoalPos.copy(defaultCamPos);
     lookBiasYaw = 0.08;
     lookBiasPitch = 0.06;
@@ -2407,19 +2425,42 @@ export function createScene3D2027(canvas, options = {}) {
     camPitch = THREE.MathUtils.lerp(camPitch, lookBiasPitch + dragPitch, Math.min(1, dt * 6.5));
     camera.rotation.set(camPitch, camYaw, 0);
 
-    // Orbite horizontale des 6 Pierres d'Infinite sous l'abri sur leurs lignes de vie (sans halo flou)
-    lifeRing1.rotation.z = elapsed * 0.16;
-    lifeRing2.rotation.z = -elapsed * 0.12;
-    lifeRing3.rotation.z = elapsed * 0.24;
+    // Transition fluide des 6 Pierres : orbite calme au loin <-> plan face a l'utilisateur dans l'abri !
+    const distToShelter = camera.position.distanceTo(shelterStonesGroup.position);
+    const wantShowcase = inShelterView || distToShelter < 4.6;
+    shelterShowcaseBlend = THREE.MathUtils.lerp(shelterShowcaseBlend, wantShowcase ? 1 : 0, Math.min(1, dt * 4.2));
+    lifeRing1.rotation.z = elapsed * 0.14;
+    lifeRing2.rotation.z = -elapsed * 0.10;
+    lifeRing3.rotation.z = elapsed * 0.20;
+    ringMatA.opacity = 0.42 * (1 - shelterShowcaseBlend * 0.78);
+    ringMatB.opacity = 0.24 * (1 - shelterShowcaseBlend * 0.78);
+    // Plan face a la camera (perpendiculaire au rayon de vue shelter -> camera)
+    const dirToCam = new THREE.Vector3(
+      camera.position.x - shelterStonesGroup.position.x,
+      0,
+      camera.position.z - shelterStonesGroup.position.z,
+    ).normalize();
+    const rightAxis = new THREE.Vector3(-dirToCam.z, 0, dirToCam.x);
     stoneOrbitMeshes.forEach((st, idx) => {
-      const a = st.ang + elapsed * 0.28;
+      const a = st.ang + elapsed * 0.22;
+      const orbX = Math.cos(a) * 0.92;
+      const orbY = Math.sin(elapsed * 1.4 + idx * 1.1) * 0.08;
+      const orbZ = Math.sin(a) * 0.92;
+      // Disposition claire en 2 rangees de 3 pierres face au regard (zero rotation fuyante)
+      const col = (idx % 3) - 1; // -1, 0, +1
+      const row = idx < 3 ? 0.5 : -0.5;
+      const spreadX = col * 0.62;
+      const faceX = rightAxis.x * spreadX + dirToCam.x * 0.18;
+      const faceY = row * 0.50 + Math.sin(elapsed * 1.5 + idx * 0.9) * 0.035;
+      const faceZ = rightAxis.z * spreadX + dirToCam.z * 0.18;
       st.holder.position.set(
-        Math.cos(a) * 0.92,
-        Math.sin(elapsed * 1.4 + idx * 1.1) * 0.09,
-        Math.sin(a) * 0.92,
+        THREE.MathUtils.lerp(orbX, faceX, shelterShowcaseBlend),
+        THREE.MathUtils.lerp(orbY, faceY, shelterShowcaseBlend),
+        THREE.MathUtils.lerp(orbZ, faceZ, shelterShowcaseBlend),
       );
-      st.gem.rotation.y = elapsed * 0.95 + idx;
-      st.gem.rotation.x = Math.sin(elapsed * 0.7 + idx) * 0.18;
+      const spinSpeed = THREE.MathUtils.lerp(0.85, 0.28, shelterShowcaseBlend);
+      st.gem.rotation.y = elapsed * spinSpeed + idx;
+      st.gem.rotation.x = Math.sin(elapsed * 0.6 + idx) * 0.12;
     });
 
     const sockWorld = new THREE.Vector3();
@@ -2899,22 +2940,27 @@ export function createScene3D2027(canvas, options = {}) {
       ndc.y = -(cy / height) * 2 + 1;
       raycaster.setFromCamera(ndc, camera);
 
-      // 0) Appui sur une Pierre d'Infinite 3D sous l'abri -> glisse vers l'abri & ouvre sa carte
+      // 0) Appui sur une Pierre d'Infinite 3D sous l'abri -> entre face aux pierres & ouvre sa grande carte
       const stoneHits = raycaster.intersectObjects(shelterStonesGroup.children, true);
       const stoneFound = stoneHits.find((h) => typeof h.object.userData?.stoneSlug === 'string');
       if (stoneFound && handlers.onStoneClick) {
-        camGoalPos.set(-0.2, 1.85, 2.2);
-        lookBiasYaw = 0.54;
-        lookBiasPitch = -0.06;
-        dragYaw = 0;
-        dragPitch = 0;
+        focusShelter();
         handlers.onStoneClick(stoneFound.object.userData.stoneSlug);
+        return;
+      }
+
+      // 0B) Appui sur le hangar/abri Blender -> entre proprement devant l'abri face aux 6 pierres (jamais derriere !)
+      const shelterTargets = blenderShelterRoot ? [blenderShelterRoot] : [shelterObj];
+      const shelterHits = raycaster.intersectObjects(shelterTargets, true);
+      if (shelterHits.length > 0) {
+        focusShelter();
         return;
       }
 
       // 1) Appui sur un personnage -> rapproche la camera de son geste
       const charHits = raycaster.intersectObjects(characters.map((c) => c.root), true);
       if (charHits.length > 0 && typeof charHits[0].object.userData?.characterId === 'number') {
+        inShelterView = false;
         focusCharacter(charHits[0].object.userData.characterId);
         return;
       }
@@ -2937,8 +2983,9 @@ export function createScene3D2027(canvas, options = {}) {
         return;
       }
 
-      // 3) Clic sur le ponton, l'abri ou la berge enneigee -> deplacement fluide vers l'endroit choisi !
-      const walkHits = raycaster.intersectObjects([pier, shelterObj, shoreObj.snowMesh], true);
+      // 3) Clic sur le ponton ou la berge enneigee -> deplacement fluide vers l'endroit choisi !
+      const pierTarget = blenderPierRoot || pier;
+      const walkHits = raycaster.intersectObjects([pierTarget, shoreObj.snowMesh], true);
       const validWalk = walkHits.find((h) => {
         const pt = h.point;
         if (pt.y > 0.9 || pt.y < LAKE_Y - 0.1) return false;
@@ -2947,6 +2994,12 @@ export function createScene3D2027(canvas, options = {}) {
       });
       if (validWalk) {
         const sp = validWalk.point;
+        // Si le clic est tout pres de l'abri, entre proprement dans l'abri face aux 6 pierres
+        if (Math.hypot(sp.x + 3.45, sp.z + 2.5) < 2.65) {
+          focusShelter();
+          return;
+        }
+        inShelterView = false;
         const gx = Math.max(-7.8, Math.min(4.2, sp.x));
         const gz = Math.max(-14.0, Math.min(10.5, sp.z));
         const gy = Math.max(1.58, sp.y + 1.56);
