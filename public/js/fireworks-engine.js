@@ -18,12 +18,12 @@ export const SHELL_TYPES = Object.freeze([
 ]);
 
 const SHELL_PALETTES = Object.freeze([
-  { hot: [1.0, 0.96, 0.85], mid: [1.0, 0.78, 0.34], cool: [0.85, 0.34, 0.12] }, // Or champagne
-  { hot: [0.95, 0.98, 1.0], mid: [0.42, 0.76, 1.0], cool: [0.16, 0.34, 0.82] }, // Bleu glacier
-  { hot: [1.0, 0.92, 0.94], mid: [1.0, 0.34, 0.42], cool: [0.58, 0.10, 0.18] }, // Rubis
-  { hot: [0.96, 1.0, 0.96], mid: [0.36, 0.92, 0.68], cool: [0.08, 0.44, 0.34] }, // Emeraude
-  { hot: [1.0, 0.95, 1.0], mid: [0.76, 0.48, 1.0], cool: [0.34, 0.14, 0.62] }, // Ametyste
-  { hot: [1.0, 0.97, 0.90], mid: [1.0, 0.62, 0.24], cool: [0.74, 0.24, 0.08] }, // Ambre cuivre
+  { hot: [1.0, 0.98, 0.88], mid: [1.0, 0.78, 0.30], cool: [0.88, 0.38, 0.08] }, // Or brocade champagne
+  { hot: [0.94, 1.0, 0.96], mid: [0.16, 1.0, 0.44], cool: [0.05, 0.55, 0.22] }, // Emeraude intense (video)
+  { hot: [1.0, 0.92, 0.94], mid: [1.0, 0.16, 0.28], cool: [0.68, 0.05, 0.12] }, // Rubis cramoisi (video)
+  { hot: [0.96, 0.97, 1.0], mid: [0.46, 0.74, 1.0], cool: [0.16, 0.34, 0.88] }, // Bleu glacier
+  { hot: [1.0, 0.94, 1.0], mid: [0.82, 0.42, 1.0], cool: [0.42, 0.10, 0.74] }, // Violet electrique (video)
+  { hot: [1.0, 0.96, 0.86], mid: [1.0, 0.58, 0.18], cool: [0.78, 0.22, 0.06] }, // Ambre braise (video)
 ]);
 
 /**
@@ -93,10 +93,16 @@ export function createFireworksPhysics(options = {}) {
   const rockets = [];
   const stars = [];
   const smoke = [];
+  const flares = [];
   let flashStrength = 0;
   let flashColor = [1.0, 0.82, 0.48];
   let flashPos = { x: 4, y: 12, z: -20 };
   let shellCounter = 0;
+
+  const pushFlare = (x, y, z, col, size, maxLife = 0.55) => {
+    if (flares.length >= 24) flares.shift();
+    flares.push({ x, y, z, r: col[0], g: col[1], b: col[2], size, life: 0, maxLife });
+  };
 
   const pushStar = (st) => {
     if (stars.length >= maxStars) stars.shift();
@@ -121,14 +127,15 @@ export function createFireworksPhysics(options = {}) {
     const pal = SHELL_PALETTES[palIdx % SHELL_PALETTES.length];
     const goldPal = SHELL_PALETTES[0];
     const isHeavy = type === 'willow' || type === 'chrysanthemum' || type === 'double';
-    const baseCount = Math.round((type === 'palm' ? 56 : (type === 'ring' ? 96 : (isHeavy ? 172 : 128))) * scale);
+    const baseCount = Math.round((type === 'palm' ? 68 : (type === 'ring' ? 104 : (isHeavy ? 196 : 148))) * scale);
     const tiltX = (Math.random() - 0.5) * 1.1;
     const tiltZ = (Math.random() - 0.5) * 0.9;
 
-    // Flash lumineux puissant sur neige, montagnes, visages et lac
-    flashStrength = Math.min(1.0, 0.95 * scale);
+    // Flash lumineux puissant + starburst optique type video de reference
+    flashStrength = Math.min(1.0, 1.0 * scale);
     flashColor = [...pal.mid];
     flashPos = { ...origin };
+    pushFlare(origin.x, origin.y, origin.z, pal.mid, (isHeavy ? 9.5 : 7.8) * scale, isHeavy ? 0.68 : 0.54);
     onFlash(flashColor, flashStrength, flashPos);
 
     // Delai acoustique vitesse du son (distance ~25-45m)
@@ -138,14 +145,14 @@ export function createFireworksPhysics(options = {}) {
       crackle: type === 'crackle' || type === 'chrysanthemum',
     });
 
-    // Nuage de fumee persistante a l'endroit de l'eclat
-    for (let s = 0; s < 3; s += 1) {
+    // Halo volumetrique colore illumine de l'interieur (emeraude / rubis / or)
+    for (let s = 0; s < 4; s += 1) {
       pushSmoke(
-        origin.x + (Math.random() - 0.5) * 1.8,
-        origin.y + (Math.random() - 0.5) * 1.4,
+        origin.x + (Math.random() - 0.5) * 2.1,
+        origin.y + (Math.random() - 0.5) * 1.6,
         origin.z + (Math.random() - 0.5) * 1.2,
         pal.mid,
-        (2.4 + Math.random() * 1.8) * scale,
+        (3.4 + Math.random() * 2.4) * scale,
       );
     }
 
@@ -156,7 +163,7 @@ export function createFireworksPhysics(options = {}) {
         let vz = 0;
         if (type === 'ring') {
           const a = (i / count) * Math.PI * 2;
-          const sp = (10.6 + Math.random() * 0.9) * scale * speedMul;
+          const sp = (11.2 + Math.random() * 0.9) * scale * speedMul;
           const rx = Math.cos(a) * sp;
           const ry = Math.sin(a) * sp;
           vx = rx;
@@ -167,43 +174,46 @@ export function createFireworksPhysics(options = {}) {
           const v = Math.random();
           const theta = 2 * Math.PI * u;
           const phi = Math.acos(2 * v - 1);
-          const jitter = type === 'peony' || type === 'chrysanthemum' ? (0.90 + Math.random() * 0.16) : (0.58 + Math.random() * 0.58);
-          const sp = (type === 'willow' ? 10.2 : (type === 'palm' ? 12.2 : 11.4)) * jitter * scale * speedMul;
+          const jitter = type === 'peony' || type === 'chrysanthemum' ? (0.86 + Math.random() * 0.24) : (0.52 + Math.random() * 0.64);
+          const sp = (type === 'willow' ? 11.4 : (type === 'palm' ? 13.0 : 12.2)) * jitter * scale * speedMul;
           vx = Math.sin(phi) * Math.cos(theta) * sp;
-          vy = Math.cos(phi) * sp * (type === 'palm' ? 1.18 : 1.0);
+          vy = Math.cos(phi) * sp * (type === 'palm' ? 1.22 : 1.0);
           vz = Math.sin(phi) * Math.sin(theta) * sp;
         }
         pushStar({
           x: origin.x, y: origin.y, z: origin.z,
           px: origin.x, py: origin.y, pz: origin.z,
+          tx: origin.x, ty: origin.y, tz: origin.z,
           vx, vy, vz,
-          drag: dragVal * 0.88,
+          drag: dragVal * 0.86,
           grav: gravVal,
           pal: usePal,
           trail: trailLen,
           crackle: crackleChild,
           crackleDone: false,
           life: 0,
-          maxLife: (1.95 + Math.random() * 1.05) * lifeMul,
-          size: (type === 'palm' ? 2.1 : 1.45) * scale,
+          maxLife: (2.05 + Math.random() * 1.2) * lifeMul,
+          size: (type === 'palm' ? 2.25 : 1.55) * scale,
           twinkle: Math.random() * 12,
         });
       }
     };
 
     if (type === 'willow') {
-      emitShellRing(baseCount, 0.92, goldPal, true, 1.55, 3.85, 1.55, false);
+      emitShellRing(baseCount, 0.98, goldPal, true, 1.48, 3.65, 1.7, false);
+      emitShellRing(Math.round(baseCount * 0.22), 0.42, goldPal, false, 2.2, 1.6, 1.2, true);
     } else if (type === 'palm') {
-      emitShellRing(baseCount, 1.05, goldPal, true, 1.15, 4.6, 1.15, true);
+      emitShellRing(baseCount, 1.08, goldPal, true, 1.12, 4.4, 1.28, true);
     } else if (type === 'chrysanthemum') {
-      emitShellRing(baseCount, 1.0, pal, true, 1.85, 3.1, 1.25, false);
+      emitShellRing(baseCount, 1.06, pal, true, 1.68, 2.95, 1.42, false);
+      emitShellRing(Math.round(baseCount * 0.2), 0.52, goldPal, false, 2.1, 2.4, 1.0, false);
     } else if (type === 'crackle') {
-      emitShellRing(baseCount, 0.95, pal, false, 1.9, 3.2, 0.95, true);
+      emitShellRing(baseCount, 0.96, pal, true, 1.85, 3.0, 1.05, true);
     } else if (type === 'double') {
-      emitShellRing(Math.round(baseCount * 0.72), 1.05, pal, true, 1.8, 3.2, 1.15, false);
-      emitShellRing(Math.round(baseCount * 0.45), 0.56, goldPal, false, 2.0, 2.9, 1.05, false);
+      emitShellRing(Math.round(baseCount * 0.72), 1.08, pal, true, 1.72, 3.0, 1.32, false);
+      emitShellRing(Math.round(baseCount * 0.5), 0.58, goldPal, true, 1.9, 2.7, 1.18, true);
     } else {
-      emitShellRing(baseCount, 1.0, pal, type === 'ring', 1.85, 3.1, 1.0, false);
+      emitShellRing(baseCount, 1.02, pal, type === 'ring' || type === 'peony', 1.8, 3.0, 1.12, type === 'peony');
     }
   };
 
@@ -337,6 +347,9 @@ export function createFireworksPhysics(options = {}) {
         stars.splice(i, 1);
         continue;
       }
+      s.tx = s.px;
+      s.ty = s.py;
+      s.tz = s.pz;
       s.px = s.x;
       s.py = s.y;
       s.pz = s.z;
@@ -376,28 +389,30 @@ export function createFireworksPhysics(options = {}) {
         });
       }
 
-      if (s.crackle && !s.crackleDone && s.life > s.maxLife * 0.62) {
+      if (s.crackle && !s.crackleDone && s.life > s.maxLife * 0.56) {
         s.crackleDone = true;
-        for (let c = 0; c < 4; c += 1) {
+        pushFlare(s.x, s.y, s.z, s.pal.hot, 2.4, 0.24);
+        for (let c = 0; c < 6; c += 1) {
           pushStar({
             x: s.x, y: s.y, z: s.z,
             px: s.x, py: s.y, pz: s.z,
-            vx: (Math.random() - 0.5) * 4.4,
-            vy: (Math.random() - 0.5) * 4.4,
-            vz: (Math.random() - 0.5) * 3.8,
-            drag: 3.2, grav: 2.2,
+            tx: s.x, ty: s.y, tz: s.z,
+            vx: (Math.random() - 0.5) * 5.6,
+            vy: (Math.random() - 0.5) * 5.2,
+            vz: (Math.random() - 0.5) * 4.4,
+            drag: 2.9, grav: 2.1,
             pal: SHELL_PALETTES[0],
             trail: false,
             life: 0,
-            maxLife: 0.26 + Math.random() * 0.12,
-            size: 0.85,
-            twinkle: Math.random() * 16,
+            maxLife: 0.42 + Math.random() * 0.28,
+            size: 1.05,
+            twinkle: Math.random() * 18,
           });
         }
       }
     }
 
-    // 3) Fumee derivante
+    // 3) Fumee derivante et halos optiques starburst
     for (let i = smoke.length - 1; i >= 0; i -= 1) {
       const m = smoke[i];
       m.life += dt;
@@ -409,6 +424,14 @@ export function createFireworksPhysics(options = {}) {
       m.y += m.vy * dt;
       m.z += m.vz * dt;
       m.size += dt * 0.85;
+    }
+
+    for (let i = flares.length - 1; i >= 0; i -= 1) {
+      const f = flares[i];
+      f.life += dt;
+      if (f.life >= f.maxLife) {
+        flares.splice(i, 1);
+      }
     }
   };
 
@@ -440,6 +463,7 @@ export function createFireworksPhysics(options = {}) {
     rockets,
     stars,
     smoke,
+    flares,
     launchShell,
     spawnBurst,
     spawnSparkText,
@@ -450,6 +474,7 @@ export function createFireworksPhysics(options = {}) {
       rockets.length = 0;
       stars.length = 0;
       smoke.length = 0;
+      flares.length = 0;
       flashStrength = 0;
     },
   };

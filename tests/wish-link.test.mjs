@@ -65,6 +65,7 @@ describe('fireworks-engine.js - 7 types physiques & cycle complet', () => {
     assert.ok(flashCount >= 7, 'Chaque type doit produire un flash a l’eclat');
     assert.ok(fw.smoke.length > 0, 'La fumee persistante doit apparaitre');
     assert.ok(fw.stars.length > 50, 'Les etoiles doivent briller');
+    assert.ok(Array.isArray(fw.flares), 'Les halos optiques starburst doivent etre exposes');
     for (let t = 0; t < 160; t += 1) fw.step(0.05);
     assert.equal(fw.stars.length, 0, 'Toutes les etoiles doivent s’eteindre proprement');
   });

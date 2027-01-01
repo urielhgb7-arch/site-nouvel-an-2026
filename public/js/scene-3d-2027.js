@@ -202,21 +202,29 @@ function buildBotanicalSpruce(frondMat, barkMat, seed) {
   g.add(new THREE.Mesh(trunkGeo, barkMat));
 
   const boughs = [];
-  const boughGeo = new THREE.PlaneGeometry(1.0, 1.0);
-  boughGeo.translate(0, 0.45, 0);
-  for (let t = 0; t < 14; t += 1) {
-    const u = t / 13;
-    const pt = trunkCurve.getPoint(Math.min(0.98, 0.11 + u * 0.86));
-    const reach = (2.35 * Math.pow(1 - u * 0.82, 0.74) + 0.36) * (0.88 + rnd() * 0.24);
-    const count = Math.max(4, Math.round(9 - u * 4.5));
+  const boughGeo = new THREE.PlaneGeometry(1.0, 1.0, 2, 4);
+  boughGeo.translate(0, 0.46, 0);
+  // Courbure 3D naturelle vers le bas sous le poids de la neige (plus jamais de planches plates)
+  const bp = boughGeo.attributes.position;
+  for (let i = 0; i < bp.count; i += 1) {
+    const bu = Math.max(0, bp.getY(i));
+    const bx = bp.getX(i);
+    bp.setZ(i, -bu * bu * 0.26 - Math.abs(bx) * 0.06);
+  }
+  boughGeo.computeVertexNormals();
+  for (let t = 0; t < 16; t += 1) {
+    const u = t / 15;
+    const pt = trunkCurve.getPoint(Math.min(0.985, 0.10 + u * 0.88));
+    const reach = (2.38 * Math.pow(1 - u * 0.80, 0.72) + 0.38) * (0.88 + rnd() * 0.24);
+    const count = Math.max(5, Math.round(9 - u * 3.8));
     const phase = t * 2.39996 + rnd() * 0.4;
     for (let k = 0; k < count; k += 1) {
       const m = new THREE.Mesh(boughGeo, frondMat);
       m.position.set(pt.x, pt.y, pt.z);
-      m.scale.set(reach * 0.96, reach, 1);
+      m.scale.set(reach * 0.96, reach, reach * 0.78);
       m.rotation.order = 'YXZ';
       const az = phase + (k / count) * Math.PI * 2 + (rnd() - 0.5) * 0.28;
-      const baseRotX = Math.PI * 0.58 + (1 - u) * 0.22 + (rnd() - 0.5) * 0.10;
+      const baseRotX = Math.PI * 0.64 + (1 - u) * 0.14 + (rnd() - 0.5) * 0.08;
       const baseRotZ = (rnd() - 0.5) * 0.08;
       m.rotation.set(baseRotX, az, baseRotZ);
       g.add(m);

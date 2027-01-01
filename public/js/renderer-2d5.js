@@ -214,14 +214,32 @@ export function createRenderer2D5(canvas, options = {}) {
       const [r, gr, b, a] = fw.starColor(s);
       const sx = tw * 0.56 + (s.x - 4.0) * (tw * 0.036);
       const sy = th * 0.86 - s.y * (th * 0.056);
-      const psx = tw * 0.56 + (s.px - 4.0) * (tw * 0.036);
-      const psy = th * 0.86 - s.py * (th * 0.056);
+      const tailX = s.tx ?? s.px;
+      const tailY = s.ty ?? s.py;
+      const psx = tw * 0.56 + (tailX - 4.0) * (tw * 0.036);
+      const psy = th * 0.86 - tailY * (th * 0.056);
       g.strokeStyle = `rgba(${Math.round(r * 255)},${Math.round(gr * 255)},${Math.round(b * 255)},${(a * 0.94).toFixed(3)})`;
-      g.lineWidth = s.size * 1.95;
+      g.lineWidth = s.size * (s.trail ? 1.75 : 1.45);
       g.beginPath();
-      g.moveTo(psx, psy);
+      g.moveTo(psx + (psx - sx) * (s.trail ? 2.2 : 0.8), psy + (psy - sy) * (s.trail ? 2.2 : 0.8));
       g.lineTo(sx, sy);
       g.stroke();
+    }
+
+    for (const f of fw.flares) {
+      const u = f.life / f.maxLife;
+      const alpha = Math.pow(1 - u, 1.8) * 0.85;
+      const fx = tw * 0.56 + (f.x - 4.0) * (tw * 0.036);
+      const fy = th * 0.86 - f.y * (th * 0.056);
+      const rad = f.size * tw * 0.024 * (0.65 + u * 0.65);
+      const fg = g.createRadialGradient(fx, fy, 1, fx, fy, rad);
+      fg.addColorStop(0, `rgba(255,255,255,${alpha.toFixed(3)})`);
+      fg.addColorStop(0.28, `rgba(${Math.round(f.r * 255)},${Math.round(f.g * 255)},${Math.round(f.b * 255)},${(alpha * 0.65).toFixed(3)})`);
+      fg.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = fg;
+      g.beginPath();
+      g.arc(fx, fy, rad, 0, Math.PI * 2);
+      g.fill();
     }
   };
 
